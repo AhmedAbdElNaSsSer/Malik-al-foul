@@ -1,0 +1,316 @@
+[gd_scene load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.36
+height = 1.68
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_galabeya"]
+albedo_color = Color(0.937255, 0.909804, 0.847059, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_apron"]
+albedo_color = Color(0.172549, 0.290196, 0.431373, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_apron_dark"]
+albedo_color = Color(0.12549, 0.215686, 0.329412, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_skin"]
+albedo_color = Color(0.72549, 0.494118, 0.321569, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nose"]
+albedo_color = Color(0.658824, 0.431373, 0.27451, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ink"]
+albedo_color = Color(0.117647, 0.094118, 0.078431, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hair"]
+albedo_color = Color(0.141176, 0.109804, 0.094118, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_taqeya"]
+albedo_color = Color(0.956863, 0.937255, 0.886275, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sandal"]
+albedo_color = Color(0.419608, 0.290196, 0.180392, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wood"]
+albedo_color = Color(0.541176, 0.352941, 0.203922, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_robe"]
+top_radius = 0.258
+bottom_radius = 0.36
+height = 0.58
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_torso"]
+top_radius = 0.23
+bottom_radius = 0.258
+height = 0.62
+radial_segments = 8
+rings = 1
+
+[sub_resource type="SphereMesh" id="SphereMesh_shoulders"]
+radius = 0.23
+height = 0.46
+radial_segments = 8
+rings = 4
+
+[sub_resource type="BoxMesh" id="BoxMesh_apron_bib"]
+size = Vector3(0.36, 0.52, 0.04)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_apron_skirt"]
+top_radius = 0.265
+bottom_radius = 0.355
+height = 0.48
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_apron_pocket"]
+size = Vector3(0.16, 0.12, 0.025)
+
+[sub_resource type="BoxMesh" id="BoxMesh_collar_skin"]
+size = Vector3(0.08, 0.14, 0.035)
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+radius = 0.23
+height = 0.46
+radial_segments = 8
+rings = 4
+
+[sub_resource type="BoxMesh" id="BoxMesh_nose"]
+size = Vector3(0.05, 0.07, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eye"]
+size = Vector3(0.045, 0.05, 0.025)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mustache"]
+size = Vector3(0.16, 0.035, 0.035)
+
+[sub_resource type="SphereMesh" id="SphereMesh_hair"]
+radius = 0.239
+height = 0.478
+radial_segments = 8
+rings = 4
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_taqeya_base"]
+top_radius = 0.215
+bottom_radius = 0.232
+height = 0.09
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_taqeya_stripe"]
+top_radius = 0.212
+bottom_radius = 0.22
+height = 0.045
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_taqeya_top"]
+top_radius = 0.16
+bottom_radius = 0.212
+height = 0.04
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sleeve"]
+top_radius = 0.095
+bottom_radius = 0.085
+height = 0.48
+radial_segments = 6
+rings = 1
+
+[sub_resource type="SphereMesh" id="SphereMesh_hand"]
+radius = 0.075
+height = 0.15
+radial_segments = 6
+rings = 3
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ankle"]
+top_radius = 0.06
+bottom_radius = 0.055
+height = 0.22
+radial_segments = 6
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_sandal"]
+size = Vector3(0.14, 0.07, 0.24)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tray"]
+top_radius = 0.34
+bottom_radius = 0.34
+height = 0.05
+radial_segments = 10
+rings = 1
+
+[node name="Player" type="CharacterBody3D" groups=["player"]]
+floor_max_angle = 0.785398
+floor_snap_length = 0.15
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.84, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Body" type="Node3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+
+[node name="Robe" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.29, 0)
+mesh = SubResource("CylinderMesh_robe")
+surface_material_override/0 = SubResource("StandardMaterial3D_galabeya")
+
+[node name="Torso" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.31, 0)
+mesh = SubResource("CylinderMesh_torso")
+surface_material_override/0 = SubResource("StandardMaterial3D_galabeya")
+
+[node name="Shoulders" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1.05, 0, 0, 0, 0.55, 0, 0, 0, 0.85, 0, 0.6, 0)
+mesh = SubResource("SphereMesh_shoulders")
+surface_material_override/0 = SubResource("StandardMaterial3D_galabeya")
+
+[node name="ApronBib" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0.23)
+mesh = SubResource("BoxMesh_apron_bib")
+surface_material_override/0 = SubResource("StandardMaterial3D_apron")
+
+[node name="ApronSkirt" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.26, 0.03)
+mesh = SubResource("CylinderMesh_apron_skirt")
+surface_material_override/0 = SubResource("StandardMaterial3D_apron")
+
+[node name="ApronPocket" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0.31)
+mesh = SubResource("BoxMesh_apron_pocket")
+surface_material_override/0 = SubResource("StandardMaterial3D_apron_dark")
+
+[node name="CollarSkin" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.51, 0.23)
+mesh = SubResource("BoxMesh_collar_skin")
+surface_material_override/0 = SubResource("StandardMaterial3D_skin")
+
+[node name="Head" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1.08, 0, 0, 0, 0.98, 0, 0.82, 0)
+mesh = SubResource("SphereMesh_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_skin")
+
+[node name="Nose" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.79, 0.218)
+mesh = SubResource("BoxMesh_nose")
+surface_material_override/0 = SubResource("StandardMaterial3D_nose")
+
+[node name="EyeL" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0.85, 0.214)
+mesh = SubResource("BoxMesh_eye")
+surface_material_override/0 = SubResource("StandardMaterial3D_ink")
+
+[node name="EyeR" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 0.85, 0.214)
+mesh = SubResource("BoxMesh_eye")
+surface_material_override/0 = SubResource("StandardMaterial3D_ink")
+
+[node name="Mustache" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.73, 0.212)
+mesh = SubResource("BoxMesh_mustache")
+surface_material_override/0 = SubResource("StandardMaterial3D_hair")
+
+[node name="Hair" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 0.62, 0, 0, 0, 1, 0, 0.945, -0.005)
+mesh = SubResource("SphereMesh_hair")
+surface_material_override/0 = SubResource("StandardMaterial3D_hair")
+
+[node name="TaqiyahBase" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.99, 0)
+mesh = SubResource("CylinderMesh_taqeya_base")
+surface_material_override/0 = SubResource("StandardMaterial3D_taqeya")
+
+[node name="TaqiyahStripe" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.045, 0)
+mesh = SubResource("CylinderMesh_taqeya_stripe")
+surface_material_override/0 = SubResource("StandardMaterial3D_hair")
+
+[node name="TaqiyahTop" type="MeshInstance3D" parent="Visual/Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.085, 0)
+mesh = SubResource("CylinderMesh_taqeya_top")
+surface_material_override/0 = SubResource("StandardMaterial3D_taqeya")
+
+[node name="ArmL" type="Node3D" parent="Visual/Body"]
+transform = Transform3D(0.992809, 0.119712, 0, -0.119712, 0.992809, 0, 0, 0, 1, -0.26, 0.54, 0)
+
+[node name="Sleeve" type="MeshInstance3D" parent="Visual/Body/ArmL"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
+mesh = SubResource("CylinderMesh_sleeve")
+surface_material_override/0 = SubResource("StandardMaterial3D_galabeya")
+
+[node name="Hand" type="MeshInstance3D" parent="Visual/Body/ArmL"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("SphereMesh_hand")
+surface_material_override/0 = SubResource("StandardMaterial3D_skin")
+
+[node name="ArmR" type="Node3D" parent="Visual/Body"]
+transform = Transform3D(0.992809, -0.119712, 0, 0.119712, 0.992809, 0, 0, 0, 1, 0.26, 0.54, 0)
+
+[node name="Sleeve" type="MeshInstance3D" parent="Visual/Body/ArmR"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
+mesh = SubResource("CylinderMesh_sleeve")
+surface_material_override/0 = SubResource("StandardMaterial3D_galabeya")
+
+[node name="Hand" type="MeshInstance3D" parent="Visual/Body/ArmR"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+mesh = SubResource("SphereMesh_hand")
+surface_material_override/0 = SubResource("StandardMaterial3D_skin")
+
+[node name="LegL" type="Node3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 0.62, 0)
+
+[node name="Ankle" type="MeshInstance3D" parent="Visual/LegL"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, 0)
+mesh = SubResource("CylinderMesh_ankle")
+surface_material_override/0 = SubResource("StandardMaterial3D_skin")
+
+[node name="Sandal" type="MeshInstance3D" parent="Visual/LegL"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.585, 0.04)
+mesh = SubResource("BoxMesh_sandal")
+surface_material_override/0 = SubResource("StandardMaterial3D_sandal")
+
+[node name="LegR" type="Node3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.62, 0)
+
+[node name="Ankle" type="MeshInstance3D" parent="Visual/LegR"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, 0)
+mesh = SubResource("CylinderMesh_ankle")
+surface_material_override/0 = SubResource("StandardMaterial3D_skin")
+
+[node name="Sandal" type="MeshInstance3D" parent="Visual/LegR"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.585, 0.04)
+mesh = SubResource("BoxMesh_sandal")
+surface_material_override/0 = SubResource("StandardMaterial3D_sandal")
+
+[node name="StackAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.02, -0.36)
+
+[node name="StackTray" type="MeshInstance3D" parent="StackAnchor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+visible = false
+mesh = SubResource("CylinderMesh_tray")
+surface_material_override/0 = SubResource("StandardMaterial3D_wood")
+
+[node name="StackBreadMultiMesh" type="MultiMeshInstance3D" parent="StackAnchor"]
+
+[node name="StackTaameyaMultiMesh" type="MultiMeshInstance3D" parent="StackAnchor"]
+
+[node name="StackSandwichMultiMesh" type="MultiMeshInstance3D" parent="StackAnchor"]

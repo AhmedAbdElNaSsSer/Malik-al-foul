@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/helpers/helper_manager.gd" id="1_mgr"]
+
+[node name="Helpers" type="Node3D" groups=["helpers"]]
+script = ExtResource("1_mgr")

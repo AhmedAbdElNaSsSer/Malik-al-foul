@@ -1,0 +1,105 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/stage1_world.gd" id="1_world"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_warm"]
+sky_top_color = Color(1, 0.913725, 0.784314, 1)
+sky_horizon_color = Color(0.960784, 0.87451, 0.745098, 1)
+ground_bottom_color = Color(0.541176, 0.415686, 0.313725, 1)
+ground_horizon_color = Color(0.709804, 0.592157, 0.462745, 1)
+
+[sub_resource type="Sky" id="Sky_warm"]
+sky_material = SubResource("ProceduralSkyMaterial_warm")
+
+[sub_resource type="Environment" id="Environment_stage1"]
+background_mode = 1
+background_color = Color(0.603922, 0.545098, 0.470588, 1)
+sky = SubResource("Sky_warm")
+ambient_light_source = 3
+ambient_light_color = Color(0.95, 0.86, 0.75, 1)
+ambient_light_sky_contribution = 0.85
+ambient_light_energy = 0.85
+tonemap_mode = 0
+glow_enabled = false
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_back_wall"]
+size = Vector3(24, 6, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_left_wall"]
+size = Vector3(1, 6, 20)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_right_bound"]
+size = Vector3(1, 6, 20)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_front_bound"]
+size = Vector3(24, 6, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cart"]
+size = Vector3(2.8, 2.2, 1.36)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pan_stand"]
+size = Vector3(1.4, 1.5, 1.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_table"]
+size = Vector3(1.6, 1.2, 1.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bakery"]
+size = Vector3(1.4, 1.5, 1.1)
+
+[node name="World" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_stage1")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.759256, 0.516066, -0.396491, 0, 0.609244, 0.792982, 0.650791, -0.602077, 0.462573, -6, 12, 7)
+light_color = Color(1, 0.945098, 0.839216, 1)
+light_energy = 1.45
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.0
+shadow_blur = 1.5
+directional_shadow_mode = 1
+directional_shadow_max_distance = 45.0
+
+[node name="WorldCollision" type="StaticBody3D" parent="."]
+
+[node name="GroundCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_ground")
+
+[node name="BackWallCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -8.1)
+shape = SubResource("BoxShape3D_back_wall")
+
+[node name="LeftWallCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.1, 3, 0)
+shape = SubResource("BoxShape3D_left_wall")
+
+[node name="RightBoundCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 3, 0)
+shape = SubResource("BoxShape3D_right_bound")
+
+[node name="FrontBoundCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 7.0)
+shape = SubResource("BoxShape3D_front_bound")
+
+[node name="CartCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 1.1, -5.6)
+shape = SubResource("BoxShape3D_cart")
+
+[node name="PanStandCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.85, 0.75, -5.2)
+shape = SubResource("BoxShape3D_pan_stand")
+
+[node name="TableCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0.6, -4.2)
+shape = SubResource("BoxShape3D_table")
+
+[node name="BakeryCollider" type="CollisionShape3D" parent="WorldCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 0.75, -5.5)
+shape = SubResource("BoxShape3D_bakery")

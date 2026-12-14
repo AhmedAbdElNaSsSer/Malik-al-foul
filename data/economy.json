@@ -1,0 +1,877 @@
+{
+  "starting_cash": 0,
+  "sandwich_price": 15,
+  "base_carry_capacity": 10,
+  "base_player_speed": 4.2,
+  "base_collect_radius": 2.0,
+  "base_tool_power": 1.0,
+  "items": {
+    "bread": {
+      "label": "عيش",
+      "value": 3
+    },
+    "taameya": {
+      "label": "طعمية",
+      "value": 5
+    },
+    "sandwich": {
+      "label": "ساندوتش",
+      "value": 15
+    },
+    "potato": {
+      "label": "بطاطس",
+      "value": 25
+    },
+    "egg": {
+      "label": "بيض",
+      "value": 30
+    },
+    "pickles": {
+      "label": "مخلل",
+      "value": 40
+    },
+    "platter": {
+      "label": "طبق عائلي",
+      "value": 110
+    }
+  },
+  "bakery": {
+    "base_interval": 2.2,
+    "min_interval": 0.45,
+    "capacity": 6,
+    "initial_bread": 1
+  },
+  "assembly": {
+    "base_cook_time": 0.85,
+    "min_cook_time": 0.25,
+    "max_bread_buffer": 12,
+    "max_taameya_buffer": 12,
+    "max_output_tray": 12
+  },
+  "taameya_fryer": {
+    "base_pickup_interval": 0.24,
+    "min_pickup_interval": 0.10
+  },
+  "stage": {
+    "number": 1,
+    "name": "عربية الفول"
+  },
+  "stages": [
+    {
+      "number": 1,
+      "name": "عربية الفول",
+      "target_minutes": 15,
+      "income_rate_k": 1.0,
+      "growth_g": 1.35,
+      "price_mult": 1.0,
+      "player_levels": 7,
+      "station_levels": 8,
+      "pads": [
+        {
+          "id": "upgrade_bakery_speed",
+          "cost": 30,
+          "upgrade_id": "bakery_speed",
+          "label": "فرن أسرع"
+        },
+        {
+          "id": "upgrade_capacity",
+          "cost": 60,
+          "upgrade_id": "capacity",
+          "label": "سعة أكبر"
+        },
+        {
+          "id": "upgrade_production_speed",
+          "cost": 120,
+          "upgrade_id": "production_speed",
+          "label": "تحضير أسرع"
+        },
+        {
+          "id": "stage_1_transform",
+          "cost": 240,
+          "is_transform": true,
+          "next_stage": 2,
+          "label": "الكشك"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "name": "الكشك",
+      "target_minutes": 35,
+      "income_rate_k": 1.1,
+      "growth_g": 1.35,
+      "price_mult": 1.5,
+      "player_levels": 8,
+      "station_levels": 9,
+      "pads": [
+        {
+          "id": "unlock_shop_boy",
+          "cost": 75,
+          "helper_id": "shop_boy",
+          "label": "صبي المحل"
+        },
+        {
+          "id": "unlock_foul_oil",
+          "cost": 150,
+          "upgrade_id": "foul_oil",
+          "label": "زيت حار"
+        },
+        {
+          "id": "unlock_server",
+          "cost": 300,
+          "helper_id": "server",
+          "label": "عامل تقديم"
+        },
+        {
+          "id": "stage_2_transform",
+          "cost": 600,
+          "is_transform": true,
+          "next_stage": 3,
+          "label": "المحل الصغير"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "name": "المحل الصغير",
+      "target_minutes": 70,
+      "income_rate_k": 1.25,
+      "growth_g": 1.4,
+      "price_mult": 2.2,
+      "player_levels": 9,
+      "station_levels": 9,
+      "pads": [
+        {
+          "id": "unlock_conveyor",
+          "cost": 175,
+          "helper_id": "conveyor",
+          "label": "سير متحرك"
+        },
+        {
+          "id": "upgrade_bakery_s3",
+          "cost": 350,
+          "station_id": "bakery",
+          "axis": "speed",
+          "label": "فرن العيش"
+        },
+        {
+          "id": "upgrade_counter_s3",
+          "cost": 700,
+          "station_id": "counter",
+          "axis": "quality",
+          "label": "كاونتر أوسع"
+        },
+        {
+          "id": "stage_3_transform",
+          "cost": 1400,
+          "is_transform": true,
+          "next_stage": 4,
+          "label": "محل الحي"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "name": "محل الحي",
+      "target_minutes": 150,
+      "income_rate_k": 1.45,
+      "growth_g": 1.45,
+      "price_mult": 3.3,
+      "player_levels": 10,
+      "station_levels": 10,
+      "pads": [
+        {
+          "id": "unlock_potato",
+          "cost": 435,
+          "station_unlock": "potato",
+          "label": "قلاية بطاطس"
+        },
+        {
+          "id": "unlock_waiter",
+          "cost": 870,
+          "helper_id": "waiter",
+          "label": "جرسون"
+        },
+        {
+          "id": "unlock_egg",
+          "cost": 1740,
+          "station_unlock": "egg",
+          "label": "محطة بيض"
+        },
+        {
+          "id": "stage_4_transform",
+          "cost": 3480,
+          "is_transform": true,
+          "next_stage": 5,
+          "label": "المطعم الشعبي"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "name": "المطعم الشعبي",
+      "target_minutes": 240,
+      "income_rate_k": 1.7,
+      "growth_g": 1.5,
+      "price_mult": 4.8,
+      "player_levels": 11,
+      "station_levels": 10,
+      "pads": [
+        {
+          "id": "unlock_pickles",
+          "cost": 815,
+          "station_unlock": "pickles",
+          "label": "ركن المخلل"
+        },
+        {
+          "id": "unlock_manager_bakery",
+          "cost": 1630,
+          "helper_id": "manager_bakery",
+          "label": "معلم الفرن"
+        },
+        {
+          "id": "unlock_manager_cart",
+          "cost": 3260,
+          "helper_id": "manager_cart",
+          "label": "معلم القدرة"
+        },
+        {
+          "id": "stage_5_transform",
+          "cost": 6520,
+          "is_transform": true,
+          "next_stage": 6,
+          "label": "المطعم الكبير"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "name": "المطعم الكبير",
+      "target_minutes": 330,
+      "income_rate_k": 2.0,
+      "growth_g": 1.55,
+      "price_mult": 7.0,
+      "player_levels": 12,
+      "station_levels": 11,
+      "pads": [
+        {
+          "id": "unlock_platter",
+          "cost": 1320,
+          "station_unlock": "platter",
+          "label": "أطباق عائلية"
+        },
+        {
+          "id": "unlock_delivery",
+          "cost": 2640,
+          "helper_id": "delivery_rider",
+          "station_unlock": "delivery",
+          "label": "الدليفري"
+        },
+        {
+          "id": "unlock_manager_kitchen",
+          "cost": 5280,
+          "helper_id": "manager_kitchen",
+          "label": "معلم المطبخ"
+        },
+        {
+          "id": "stage_6_transform",
+          "cost": 10560,
+          "is_transform": true,
+          "next_stage": 7,
+          "label": "فرع وسط البلد"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "name": "فرع وسط البلد",
+      "target_minutes": 420,
+      "income_rate_k": 2.4,
+      "growth_g": 1.6,
+      "price_mult": 10.0,
+      "player_levels": 13,
+      "station_levels": 11,
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_7",
+          "cost": 2015,
+          "helper_id": "branch_manager_7",
+          "label": "مدير وسط البلد"
+        },
+        {
+          "id": "unlock_shakshuka",
+          "cost": 4030,
+          "upgrade_id": "shakshuka_menu",
+          "label": "شكشوكة"
+        },
+        {
+          "id": "upgrade_branch_7",
+          "cost": 8060,
+          "station_id": "assembly",
+          "axis": "quality",
+          "label": "توسعة الفرع"
+        },
+        {
+          "id": "stage_7_transform",
+          "cost": 16120,
+          "is_transform": true,
+          "next_stage": 8,
+          "label": "فرع مصر الجديدة"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "name": "فرع مصر الجديدة",
+      "target_minutes": 510,
+      "income_rate_k": 2.9,
+      "growth_g": 1.6,
+      "price_mult": 14.5,
+      "player_levels": 14,
+      "station_levels": 12,
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_8",
+          "cost": 2960,
+          "helper_id": "branch_manager_8",
+          "label": "مدير مصر الجديدة"
+        },
+        {
+          "id": "unlock_ghee_foul",
+          "cost": 5920,
+          "upgrade_id": "ghee_foul_menu",
+          "label": "سمنة بلدي"
+        },
+        {
+          "id": "unlock_stuffed_taameya",
+          "cost": 11840,
+          "upgrade_id": "stuffed_taameya_menu",
+          "label": "طعمية محشية"
+        },
+        {
+          "id": "stage_8_transform",
+          "cost": 23680,
+          "is_transform": true,
+          "next_stage": 9,
+          "label": "فرع المعادي"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "name": "فرع المعادي",
+      "target_minutes": 600,
+      "income_rate_k": 3.5,
+      "growth_g": 1.65,
+      "price_mult": 21.0,
+      "player_levels": 15,
+      "station_levels": 12,
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_9",
+          "cost": 4200,
+          "helper_id": "branch_manager_9",
+          "label": "مدير المعادي"
+        },
+        {
+          "id": "unlock_pastrami_foul",
+          "cost": 8400,
+          "upgrade_id": "pastrami_menu",
+          "label": "فول بالبسطرمة"
+        },
+        {
+          "id": "unlock_vip_lounge",
+          "cost": 16800,
+          "upgrade_id": "vip_lounge",
+          "label": "ركن كبار الزوار"
+        },
+        {
+          "id": "stage_9_transform",
+          "cost": 33600,
+          "is_transform": true,
+          "next_stage": 10,
+          "label": "المقر على النيل"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "name": "السلسلة على النيل",
+      "target_minutes": 720,
+      "income_rate_k": 4.2,
+      "growth_g": 1.65,
+      "price_mult": 30.0,
+      "player_levels": 16,
+      "station_levels": 13,
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_10",
+          "cost": 6050,
+          "helper_id": "branch_manager_10",
+          "label": "مدير المقر"
+        },
+        {
+          "id": "unlock_royal_menu",
+          "cost": 12100,
+          "upgrade_id": "royal_menu",
+          "label": "القائمة الملكية"
+        },
+        {
+          "id": "unlock_nile_terrace",
+          "cost": 24200,
+          "upgrade_id": "nile_terrace",
+          "label": "تراس النيل"
+        },
+        {
+          "id": "stage_10_flagship",
+          "cost": 48400,
+          "upgrade_id": "flagship_crown",
+          "label": "افتتاح السلسلة"
+        }
+      ]
+    }
+  ],
+  "upgrades": {
+    "capacity": {
+      "label": "سعة أكبر",
+      "base_cost": 40,
+      "growth": 1.35,
+      "step": 2,
+      "unlock_level": 1,
+      "max_level": 20,
+      "is_player_track": true
+    },
+    "bakery_speed": {
+      "label": "فرن أسرع",
+      "base_cost": 30,
+      "growth": 1.35,
+      "step": 0.5,
+      "unlock_level": 1,
+      "max_level": 15,
+      "is_player_track": true
+    },
+    "production_speed": {
+      "label": "تحضير أسرع",
+      "base_cost": 50,
+      "growth": 1.35,
+      "step": 0.4,
+      "unlock_level": 1,
+      "max_level": 15,
+      "is_player_track": true
+    },
+    "speed": {
+      "label": "سرعة أكبر",
+      "base_cost": 60,
+      "growth": 1.35,
+      "step": 0.4,
+      "unlock_level": 2,
+      "max_level": 15,
+      "is_player_track": true
+    },
+    "collect_radius": {
+      "label": "نطاق الجمع",
+      "base_cost": 45,
+      "growth": 1.35,
+      "step": 0.25,
+      "unlock_level": 2,
+      "max_level": 15,
+      "is_player_track": true
+    },
+    "more_customers": {
+      "label": "زباين أكتر",
+      "base_cost": 50,
+      "growth": 2.0,
+      "step": 1,
+      "unlock_level": 2,
+      "max_level": 8,
+      "is_player_track": true
+    },
+    "tool_power": {
+      "label": "قوة الأدوات",
+      "base_cost": 55,
+      "growth": 1.35,
+      "step": 0.2,
+      "unlock_level": 3,
+      "max_level": 15,
+      "is_player_track": true
+    },
+    "foul_oil": {
+      "label": "زيت حار",
+      "base_cost": 150,
+      "growth": 1.45,
+      "price_bonus": 0.15,
+      "unlock_level": 2,
+      "max_level": 5
+    },
+    "shakshuka_menu": {
+      "label": "شكشوكة",
+      "base_cost": 4030,
+      "growth": 1.6,
+      "price_bonus": 0.2,
+      "unlock_level": 7,
+      "max_level": 5
+    },
+    "ghee_foul_menu": {
+      "label": "سمنة بلدي",
+      "base_cost": 5920,
+      "growth": 1.6,
+      "price_bonus": 0.22,
+      "unlock_level": 8,
+      "max_level": 5
+    },
+    "stuffed_taameya_menu": {
+      "label": "طعمية محشية",
+      "base_cost": 11840,
+      "growth": 1.6,
+      "price_bonus": 0.25,
+      "unlock_level": 8,
+      "max_level": 5
+    },
+    "pastrami_menu": {
+      "label": "فول بالبسطرمة",
+      "base_cost": 8400,
+      "growth": 1.65,
+      "price_bonus": 0.3,
+      "unlock_level": 9,
+      "max_level": 5
+    },
+    "vip_lounge": {
+      "label": "ركن كبار الزوار",
+      "base_cost": 16800,
+      "growth": 1.65,
+      "price_bonus": 0.25,
+      "unlock_level": 9,
+      "max_level": 5
+    },
+    "royal_menu": {
+      "label": "القائمة الملكية",
+      "base_cost": 12100,
+      "growth": 1.65,
+      "price_bonus": 0.35,
+      "unlock_level": 10,
+      "max_level": 5
+    },
+    "nile_terrace": {
+      "label": "تراس النيل",
+      "base_cost": 24200,
+      "growth": 1.65,
+      "price_bonus": 0.3,
+      "unlock_level": 10,
+      "max_level": 5
+    },
+    "flagship_crown": {
+      "label": "افتتاح السلسلة",
+      "base_cost": 48400,
+      "growth": 1.65,
+      "price_bonus": 0.5,
+      "unlock_level": 10,
+      "max_level": 3
+    }
+  },
+  "stations": {
+    "bakery": {
+      "label": "فرن العيش",
+      "unlock_stage": 1,
+      "unlock_level": 1,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 45, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 50, "capacity_per_level": 2 },
+        "quality": { "label": "الجودة", "base_cost": 60, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "taameya": {
+      "label": "طاسة الطعمية",
+      "unlock_stage": 1,
+      "unlock_level": 1,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 50, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 55, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 65, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "assembly": {
+      "label": "ترابيزة التحضير",
+      "unlock_stage": 1,
+      "unlock_level": 1,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 55, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 60, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 70, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "counter": {
+      "label": "الكاونتر",
+      "unlock_stage": 1,
+      "unlock_level": 1,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 60, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 65, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 75, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "tables": {
+      "label": "الترابيزات",
+      "unlock_stage": 1,
+      "unlock_level": 1,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 70, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 80, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 85, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "potato": {
+      "label": "قلاية البطاطس",
+      "unlock_stage": 4,
+      "unlock_level": 4,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 220, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 240, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 260, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "egg": {
+      "label": "محطة البيض",
+      "unlock_stage": 4,
+      "unlock_level": 4,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 300, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 320, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 340, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "pickles": {
+      "label": "ركن المخلل",
+      "unlock_stage": 5,
+      "unlock_level": 5,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 450, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 480, "capacity_per_level": 2 },
+        "quality": { "label": "الجودة", "base_cost": 520, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "platter": {
+      "label": "أطباق عائلية",
+      "unlock_stage": 6,
+      "unlock_level": 6,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 750, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 800, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 880, "price_bonus_per_level": 0.08 }
+      }
+    },
+    "delivery": {
+      "label": "الدليفري",
+      "unlock_stage": 6,
+      "unlock_level": 6,
+      "max_level": 13,
+      "axes": {
+        "speed": { "label": "السرعة", "base_cost": 900, "time_reduction_per_level": 0.06 },
+        "capacity": { "label": "السعة", "base_cost": 950, "capacity_per_level": 1 },
+        "quality": { "label": "الجودة", "base_cost": 1050, "price_bonus_per_level": 0.08 }
+      }
+    }
+  },
+  "helpers": {
+    "shop_boy": {
+      "label": "صبي المحل",
+      "intro_stage": 2,
+      "unlock_level": 2,
+      "base_cost": 80,
+      "max_level": 5,
+      "role": "يجمع العيش والخامات ويغذي محطة التحضير"
+    },
+    "server": {
+      "label": "عامل التقديم",
+      "intro_stage": 2,
+      "unlock_level": 2,
+      "base_cost": 140,
+      "max_level": 5,
+      "role": "ينقل الساندوتشات من الصينية إلى الكاونتر"
+    },
+    "conveyor": {
+      "label": "سير متحرك",
+      "intro_stage": 3,
+      "unlock_level": 3,
+      "base_cost": 220,
+      "max_level": 5,
+      "role": "ينقل العيش تلقائياً من الفرن إلى التحضير"
+    },
+    "waiter": {
+      "label": "جرسون",
+      "intro_stage": 4,
+      "unlock_level": 4,
+      "base_cost": 520,
+      "max_level": 5,
+      "role": "يخدم الترابيزات ويجمع النقود تلقائياً"
+    },
+    "delivery_rider": {
+      "label": "الدليفري",
+      "intro_stage": 6,
+      "unlock_level": 6,
+      "base_cost": 1600,
+      "max_level": 5,
+      "role": "يوصل الطلبات الخارجية بدراجة نارية"
+    },
+    "manager_bakery": {
+      "label": "معلم الفرن",
+      "intro_stage": 5,
+      "unlock_level": 5,
+      "base_cost": 980,
+      "max_level": 5,
+      "role": "يشرف على فرن العيش ويرفع الإنتاج والدخل"
+    },
+    "manager_cart": {
+      "label": "معلم القدرة",
+      "intro_stage": 5,
+      "unlock_level": 5,
+      "base_cost": 1350,
+      "max_level": 5,
+      "role": "يشرف على القدرة والتحضير ويرفع الجودة"
+    },
+    "manager_kitchen": {
+      "label": "معلم المطبخ",
+      "intro_stage": 6,
+      "unlock_level": 6,
+      "base_cost": 2400,
+      "max_level": 5,
+      "role": "يشرف على المحطات الجانبية والمطبخ بالكامل"
+    },
+    "branch_manager_7": {
+      "label": "مدير وسط البلد",
+      "intro_stage": 7,
+      "unlock_level": 7,
+      "branch_stage": 7,
+      "base_cost": 2200,
+      "max_level": 3,
+      "role": "يدير فرع وسط البلد ويدر دخلاً تلقائياً أثناء غيابك"
+    },
+    "branch_manager_8": {
+      "label": "مدير مصر الجديدة",
+      "intro_stage": 8,
+      "unlock_level": 8,
+      "branch_stage": 8,
+      "base_cost": 3200,
+      "max_level": 3,
+      "role": "يدير فرع مصر الجديدة ويدر دخلاً تلقائياً أثناء غيابك"
+    },
+    "branch_manager_9": {
+      "label": "مدير المعادي",
+      "intro_stage": 9,
+      "unlock_level": 9,
+      "branch_stage": 9,
+      "base_cost": 4600,
+      "max_level": 3,
+      "role": "يدير فرع المعادي ويدر دخلاً تلقائياً أثناء غيابك"
+    },
+    "branch_manager_10": {
+      "label": "مدير المقر",
+      "intro_stage": 10,
+      "unlock_level": 10,
+      "branch_stage": 10,
+      "base_cost": 6500,
+      "max_level": 3,
+      "role": "يدير المقر الرئيسي على النيل ويدر دخلاً تلقائياً"
+    }
+  },
+  "decor_sets": {
+    "lights": {
+      "label": "أضواء وزينة",
+      "cash_cost": 120,
+      "token_cost": 2,
+      "bonus": 0.03,
+      "unlock_level": 1
+    },
+    "plants": {
+      "label": "زرع وأشجار",
+      "cash_cost": 180,
+      "token_cost": 3,
+      "bonus": 0.02,
+      "unlock_level": 2
+    },
+    "banners": {
+      "label": "لافتات وقماش",
+      "cash_cost": 260,
+      "token_cost": 4,
+      "bonus": 0.03,
+      "unlock_level": 3
+    },
+    "lanterns": {
+      "label": "فوانيس القاهرة",
+      "cash_cost": 350,
+      "token_cost": 5,
+      "bonus": 0.03,
+      "unlock_level": 4
+    }
+  },
+  "prestige_perks": {
+    "start_helper": {
+      "label": "بداية بصبي المحل",
+      "star_cost": 2,
+      "max_level": 1,
+      "description": "تبدأ كل جولة جديدة بصبي المحل جاهزاً للعمل"
+    },
+    "offline_cap": {
+      "label": "سعة الأوفلاين +1 ساعة",
+      "star_cost": 1,
+      "max_level": 2,
+      "description": "يزيد حد أرباح الأوفلاين ساعة إضافية لكل مستوى"
+    },
+    "income_boost": {
+      "label": "بركة السلسلة +15%",
+      "star_cost": 2,
+      "max_level": 5,
+      "description": "يرفع جميع الأرباح بنسبة 15% بشكل دائم"
+    }
+  },
+  "pads": {
+    "upgrade_bakery_speed": { "cost": 30, "upgrade_id": "bakery_speed", "label": "فرن أسرع" },
+    "upgrade_capacity": { "cost": 60, "upgrade_id": "capacity", "label": "سعة أكبر" },
+    "upgrade_production_speed": { "cost": 120, "upgrade_id": "production_speed", "label": "تحضير أسرع" },
+    "stage_1_transform": { "cost": 240, "is_transform": true, "next_stage": 2, "label": "الكشك" },
+    "unlock_shop_boy": { "cost": 75, "helper_id": "shop_boy", "label": "صبي المحل" },
+    "unlock_foul_oil": { "cost": 150, "upgrade_id": "foul_oil", "label": "زيت حار" },
+    "unlock_server": { "cost": 300, "helper_id": "server", "label": "عامل تقديم" },
+    "stage_2_transform": { "cost": 600, "is_transform": true, "next_stage": 3, "label": "المحل الصغير" },
+    "unlock_conveyor": { "cost": 175, "helper_id": "conveyor", "label": "سير متحرك" },
+    "upgrade_bakery_s3": { "cost": 350, "station_id": "bakery", "axis": "speed", "label": "فرن العيش" },
+    "upgrade_counter_s3": { "cost": 700, "station_id": "counter", "axis": "quality", "label": "كاونتر أوسع" },
+    "stage_3_transform": { "cost": 1400, "is_transform": true, "next_stage": 4, "label": "محل الحي" },
+    "unlock_potato": { "cost": 435, "station_unlock": "potato", "label": "قلاية بطاطس" },
+    "unlock_waiter": { "cost": 870, "helper_id": "waiter", "label": "جرسون" },
+    "unlock_egg": { "cost": 1740, "station_unlock": "egg", "label": "محطة بيض" },
+    "stage_4_transform": { "cost": 3480, "is_transform": true, "next_stage": 5, "label": "المطعم الشعبي" },
+    "unlock_pickles": { "cost": 815, "station_unlock": "pickles", "label": "ركن المخلل" },
+    "unlock_manager_bakery": { "cost": 1630, "helper_id": "manager_bakery", "label": "معلم الفرن" },
+    "unlock_manager_cart": { "cost": 3260, "helper_id": "manager_cart", "label": "معلم القدرة" },
+    "stage_5_transform": { "cost": 6520, "is_transform": true, "next_stage": 6, "label": "المطعم الكبير" },
+    "unlock_platter": { "cost": 1320, "station_unlock": "platter", "label": "أطباق عائلية" },
+    "unlock_delivery": { "cost": 2640, "helper_id": "delivery_rider", "station_unlock": "delivery", "label": "الدليفري" },
+    "unlock_manager_kitchen": { "cost": 5280, "helper_id": "manager_kitchen", "label": "معلم المطبخ" },
+    "stage_6_transform": { "cost": 10560, "is_transform": true, "next_stage": 7, "label": "فرع وسط البلد" },
+    "unlock_branch_mgr_7": { "cost": 2015, "helper_id": "branch_manager_7", "label": "مدير وسط البلد" },
+    "unlock_shakshuka": { "cost": 4030, "upgrade_id": "shakshuka_menu", "label": "شكشوكة" },
+    "upgrade_branch_7": { "cost": 8060, "station_id": "assembly", "axis": "quality", "label": "توسعة الفرع" },
+    "stage_7_transform": { "cost": 16120, "is_transform": true, "next_stage": 8, "label": "فرع مصر الجديدة" },
+    "unlock_branch_mgr_8": { "cost": 2960, "helper_id": "branch_manager_8", "label": "مدير مصر الجديدة" },
+    "unlock_ghee_foul": { "cost": 5920, "upgrade_id": "ghee_foul_menu", "label": "سمنة بلدي" },
+    "unlock_stuffed_taameya": { "cost": 11840, "upgrade_id": "stuffed_taameya_menu", "label": "طعمية محشية" },
+    "stage_8_transform": { "cost": 23680, "is_transform": true, "next_stage": 9, "label": "فرع المعادي" },
+    "unlock_branch_mgr_9": { "cost": 4200, "helper_id": "branch_manager_9", "label": "مدير المعادي" },
+    "unlock_pastrami_foul": { "cost": 8400, "upgrade_id": "pastrami_menu", "label": "فول بالبسطرمة" },
+    "unlock_vip_lounge": { "cost": 16800, "upgrade_id": "vip_lounge", "label": "ركن كبار الزوار" },
+    "stage_9_transform": { "cost": 33600, "is_transform": true, "next_stage": 10, "label": "المقر على النيل" },
+    "unlock_branch_mgr_10": { "cost": 6050, "helper_id": "branch_manager_10", "label": "مدير المقر" },
+    "unlock_royal_menu": { "cost": 12100, "upgrade_id": "royal_menu", "label": "القائمة الملكية" },
+    "unlock_nile_terrace": { "cost": 24200, "upgrade_id": "nile_terrace", "label": "تراس النيل" },
+    "stage_10_flagship": { "cost": 48400, "upgrade_id": "flagship_crown", "label": "افتتاح السلسلة" }
+  }
+}

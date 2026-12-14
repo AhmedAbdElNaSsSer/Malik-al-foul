@@ -1,0 +1,18 @@
+You are the ORCHESTRATOR (Pro) for the Godot 4.8 Android game "ملك الفول" in D:\game. The owner reports: in the upgrades (الترقيات), buying a new worker/helper has NO visible effect in the game. He wants EVERY upgrade tested, a list of what works and what doesn't, and everything broken fixed. Do NOT use adb and do not install anything. Do not run npm. Do not delete user files; make a backup of scripts/scenes/data/project.godot in D:\game\logs\backup_before_upgrade_audit. Do not git push. Godot console exe: D:\tools\godot\Godot_v4.8-stable_win64_console.exe. Keep the approved gameplay cycle, the 10 stages, pinch zoom, touch fixes and smooth scrolling working. Latin digits only. Target 120 fps.
+
+Orchestration: you orchestrate, integrate and review. Use up to 3 parallel worker sessions with model gemini-4-hydrogen-high on separate files if it helps (e.g. one writes the audit test harness, one fixes helpers, one fixes economy/pads), with clear file ownership. Pass prompts to agy through stdin (Get-Content -Raw file | agy --model ...), not -p.
+
+STEPS:
+1. INVENTORY every upgrade and purchasable across all 10 stages: upgrades drawer items (player tracks: capacity, speed, bakery_speed, production_speed, collect_radius, tool_power; station speed/capacity/quality axes; specialty menu upgrades), unlock pads (helpers, stations, conveyors, managers, transformations), helpers/workers (shop boy, server, waiter, conveyor, station managers, delivery rider, branch managers), decor sets, branch switching and prestige. List them from data\economy.json and the code.
+2. For EACH one, write an automated test (D:\game\logs\upgrade_audit.gd, windowed SceneTree script) that buys it through the SAME code path the UI/pad uses (drawer buy button handler or pad payment), then asserts a REAL observable gameplay effect:
+   - a helper spawns (its node exists and is visible in the scene) and actually does its job over simulated time: carries items between stations, serves customers, collects/moves cash;
+   - speed/capacity upgrades really change the measured production rate, interval, or stack limit;
+   - unlock pads make their station/feature appear and work;
+   - cash is deducted exactly once (not twice, not zero);
+   - the effect persists after save and reload (save, reload state, re-check);
+   - the worker model appears and animates (visible, and its position or animation changes over time).
+   Use debug stage jumps only to reach later stages; purchases themselves must go through the real purchase functions. Record BEFORE-fix results first (run the audit on the current code before changing gameplay code), with the reason for each failure.
+3. FIX every broken upgrade. Likely suspects to check: helper unlock state not connected to the helper manager, helpers hidden or spawned off-screen, helpers not instantiated for later stages, purchase ids mismatched between drawer and Game, drawer buying a level that nothing reads, stage gating hiding helpers, save/load dropping helper state.
+4. Produce the table: upgrade | expected effect | result before fix (works/broken + why) | status after fix. Save to D:\game\status\upgrades_audit.md (English).
+5. After fixes: headless load (Godot --headless --path D:\game --quit) with no errors; rerun the upgrade audit, the 27-check D:\game\logs\flowtest.gd and D:\game\logs\touchtest.gd. Delete the save %APPDATA%\Godot\app_userdata\ملك الفول\save.json before clean runs. Save screenshots D:\game\logs\audit_helper_shopboy.png, audit_helper_server.png, audit_helper_waiter.png and look at them to confirm workers are visible.
+6. Re-export debug APK headless: Godot --headless --path D:\game --export-debug Android D:\game\build\malik-el-foul-debug.apk (do not install).

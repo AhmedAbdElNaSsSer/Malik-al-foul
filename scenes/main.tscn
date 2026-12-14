@@ -1,0 +1,37 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/world/stage1_world.tscn" id="2_world"]
+[ext_resource type="Script" path="res://scripts/world/camera_rig.gd" id="3_camrig"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="PackedScene" path="res://scenes/loop/loop.tscn" id="5_loop"]
+[ext_resource type="PackedScene" path="res://scenes/pads/pads.tscn" id="6_pads"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="7_ui"]
+[ext_resource type="PackedScene" path="res://scenes/helpers/helpers.tscn" id="8_helpers"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="World" parent="." instance=ExtResource("2_world")]
+
+[node name="CameraRig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0.6, -1.4)
+script = ExtResource("3_camrig")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+transform = Transform3D(0.927184, -0.286965, 0.240794, 0, 0.642788, 0.766044, -0.374607, -0.710264, 0.595985, 5.7791, 18.3851, 14.3036)
+current = true
+fov = 30.0
+near = 0.5
+far = 120.0
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0, -1.6)
+
+[node name="Loop" parent="." instance=ExtResource("5_loop")]
+
+[node name="Helpers" parent="." instance=ExtResource("8_helpers")]
+
+[node name="Pads" parent="." instance=ExtResource("6_pads")]
+
+[node name="UI" parent="." instance=ExtResource("7_ui")]

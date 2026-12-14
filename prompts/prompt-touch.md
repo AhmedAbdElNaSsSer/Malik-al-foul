@@ -1,0 +1,25 @@
+You are the ORCHESTRATOR (Pro) for the Godot 4.8 Android game "ملك الفول" in D:\game. The owner played the full build on his phone and reported three issues. Fix all three. Do NOT use adb and do not install anything. Do not run npm. Do not delete user files; put backups in D:\game\logs. Do not git push. Godot console exe: D:\tools\godot\Godot_v4.8-stable_win64_console.exe. Keep the approved gameplay cycle and all 10 stages working. Latin digits only in UI. Target 120 fps, mobile renderer, no per-frame allocations in hot paths.
+
+Orchestration: you orchestrate, integrate and review. You may spawn up to 3 parallel worker sessions with model gemini-4-hydrogen-high on separate files (e.g. joystick/touch + pinch zoom input, camera rig zoom, branch map scrolling). Pass prompts to agy through stdin (Get-Content -Raw file | agy --model ...), not -p.
+
+ISSUE 1 - ZOOM: add pinch-to-zoom with two fingers controlling the camera (scripts\world\camera_rig.gd), smooth (damped), clamped to sensible min/max zoom (e.g. 0.65x to 1.6x of the stage default distance, keeping the player framed). While two fingers are down, the player must NOT move (joystick suspended until both fingers lift; after lifting, a remaining finger must not cause a sudden jump: require a fresh touch to start moving again, or re-anchor the joystick origin). Optional: small zoom + / - buttons in the HUD that do not block walking elsewhere.
+Also make sure the pinch handling never ends or steals the joystick finger.
+
+ISSUE 2 - TOUCH DROPS: while walking, the player suddenly stops. Find the ROOT CAUSE in the joystick/touch handling and fix it. Investigate at least:
+- scripts\ui\drag_joystick.gd: it tracks _touch_index; check touch.canceled handling (a canceled touch currently ends the drag), release handling for other indices, and the is_input_blocked() check which ends the drag if ANY node in group "ui_modal" is visible (check whether any modal/drawer/offline modal/rush banner is visible or in that group unexpectedly, or flickers visible).
+- NOTIFICATION_APPLICATION_PAUSED / focus out ending the drag.
+- mouse emulation from touch (project.godot input_devices/pointing/emulate_mouse_from_touch, emulate_touch_from_mouse) interfering.
+- UI Controls with mouse_filter STOP (HUD side buttons ترقيات/مهام/فروع, cheapest-upgrade button, zoom buttons) eating drags or releases.
+- drag cancelled when finger leaves joystick radius (it must not: the base should follow / clamp, never end).
+- _input vs _unhandled_input, and event coordinates vs canvas transform / stretch.
+Requirement: the joystick keeps following the SAME finger index from press until THAT finger lifts, wherever it moves on screen (even across UI buttons, even outside the base radius). Other fingers pressing/lifting, UI taps by another finger, or canceled events for other indices must not stop it. Only a real lift of the tracked finger (or app pause) ends it. A canceled event for the tracked finger on Android can happen when the system takes over; handle it sensibly but do not end on unrelated events.
+Add temporary diagnostic prints if useful, but remove them before finishing.
+
+ISSUE 3 - BRANCHES SCROLL: scrolling in the branches screen (فروع, scripts\ui\branch_map_drawer.gd) is not smooth. Make it a smooth touch-friendly drag scroll with inertia/kinetic scrolling and no jitter; item buttons (انتقال etc.) must not swallow the drag: use a ScrollContainer with scroll_deadzone and buttons that react on release only if not dragged, or custom kinetic scrolling. Apply the same to the upgrades and daily goals drawers if they share the problem.
+
+TESTING:
+- Headless load: Godot --headless --path D:\game --quit, no errors.
+- Windowed simulated-touch test (extend D:\game\logs\flowtest.gd or write D:\game\logs\touchtest.gd) using InputEventScreenTouch/ScreenDrag via Input.parse_input_event only, never setting player position. It must include: a long continuous drag (several seconds) while a SECOND touch presses and lifts elsewhere and a UI button is tapped by the second finger in the middle; assert the player keeps moving the whole time and the tracked finger index keeps controlling movement. Also simulate a touch.canceled event for a different index and assert movement continues. Also test pinch: two fingers moving apart/together changes zoom within clamps and the player does not move during pinch. Also test branch map drag scroll moves the scroll offset smoothly and a drag starting on an item button scrolls instead of activating it. Keep the existing full-flow checks passing. Delete the save %APPDATA%\Godot\app_userdata\ملك الفول\save.json before clean runs.
+- Save screenshots D:\game\logs\touch_zoom_in.png, touch_zoom_out.png, touch_branches_scrolled.png and look at them.
+- Re-export the debug APK headless: Godot --headless --path D:\game --export-debug Android D:\game\build\malik-el-foul-debug.apk (do not install).
+- Write D:\game\status\touch_zoom_scroll.md (English): root cause of the touch drops with file/line evidence, what changed, test results, APK size.

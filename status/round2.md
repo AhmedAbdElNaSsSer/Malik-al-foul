@@ -118,3 +118,53 @@ All 10 screenshots were captured at `540x960` and visually inspected; 3 UI/visib
 - **Items 4 & 11 (Final Visual Redesign & Art Polish):** Intentionally paused per `design_ref/STOP_REDESIGN.md` for the team's UI/UX designer to deliver final scene dressing, lighting/material direction, UI restyle, and character/outfit art assets.
 - **Stage 11–16 Custom World Art:** Currently use distinct Minya / Cairo / Alexandria derived playable layouts ready for designer art passes.
 - **Audio & Real Monetization SDKs:** Out of scope for Round 2 (same as baseline).
+
+
+---
+
+## Main menu
+
+Added the placeholder Main Menu, Reset Confirm dialog, in-game `☰` Menu Button + Pause Sheet, Settings persistence, and Credits screen using the existing `UIStyle` helpers (no visual redesign per `design_ref/STOP_REDESIGN.md`).
+
+### What Was Done
+- **Main Menu at Launch (`scripts/ui/main_menu_overlay.gd`):**
+  - Shown automatically at boot over the paused 3D world using the current `"ملك الفول"` tin-plaque title (no new logo).
+  - **Save detection (`scripts/autoload/game.gd`):** `inspect_save_file()` / `has_valid_save()` validates `user://save.json`. Missing, empty, or corrupt saves are treated as no save; corrupt saves are backed up to `user://save.bak.json` with zero error popups.
+  - **«كمل» (Continue):** Shown **only** when a valid save exists; loads saved progress and enters gameplay. When no valid save exists, «كمل» is hidden and «لعبة جديدة» is promoted to the primary gold button.
+  - **Offline-earnings timing (`scripts/ui/offline_modal.gd`, `scripts/autoload/game.gd`):** Offline earnings are deferred while on the Main Menu and appear only after pressing «كمل».
+  - **«لعبة جديدة» (New Game) & Confirm Dialog:** Starts fresh directly when no save exists. When a valid save exists, opens a confirmation dialog containing «متأكد؟ هتبدأ من الأول» with current-save summary, destructive confirm, and safe cancel (cancel button, tap outside, or Back keeps the save). Confirming wipes save + all runtime state (cash, stages, upgrades, sub-upgrades, helpers, conveyors, cooked food, player stack/position, customers, pads, decor, character customization) while preserving sound/music settings, starts at Stage 1, and writes a fresh save immediately.
+- **In-Game `☰` Menu Button & Pause Sheet (`scripts/ui/hud.gd`, `scripts/ui/menu_icon.gd`, `scripts/ui/pause_sheet.gd`):**
+  - Added a procedural `☰` `MenuButton` in the top-right HUD under the wallet (replacing any HUD settings gear).
+  - Pressing `☰` opens the `«إيقاف مؤقت»` pause sheet and freezes gameplay via `SceneTree.paused` (customers, helpers, conveyors, stations, pads, and timers freeze while overlays remain interactive via `PROCESS_MODE_ALWAYS`).
+  - Contains «كمّل اللعب» (resume), Settings toggles («الصوت» and «الموسيقى», persisted in `user://settings.json` and also accessible from Main Menu «الإعدادات»), «الحقوق» (Credits), and «القائمة الرئيسية» (autosaves atomically via temp file + backup first, with inline retry/leave fallback on error, then returns to Main Menu where «كمل» is shown).
+- **Credits Screen (`scripts/ui/credits_overlay.gd`):**
+  - Reachable from both the Main Menu and the Pause Sheet; displays `res://assets/CREDITS.txt` when present or a clean Arabic placeholder list («ملك الفول», «الحقوق هتتضاف هنا», fonts list) with a «رجوع» back button.
+- **Automated Test Support & Suite:**
+  - Added menu-skip hooks (`--skip-menu` / `--skip-main-menu`, `MALIK_SKIP_MENU=1`, `Game.set_skip_main_menu(true)`) and updated `logs/flowtest.gd`, `logs/touchtest.gd`, `logs/upgrade_audit.gd`, `logs/feature_audit.gd`, and `logs/capture_r2_screenshots.gd` without weakening any checks.
+  - Added `logs/menu_test.gd` (16 simulated-touch checks covering launch state, no-save/empty/corrupt-backup handling, Credits open/close, New Game direct start, HUD `☰` replacing gear, Pause Sheet freezing timers/entities, Sound/Music toggles, Resume, Return to Main Menu autosave, Continue state restore + deferred offline popup, Reset Confirm text/cancel/tap-outside/full reset, and Latin-only digits).
+  - Pre-edit backup created at `D:\game_backups\before_main_menu`.
+
+### Test Counts (Clean Save Runs, Zero Script/Runtime Errors)
+| Suite | Mode | Passed | Failed | Total |
+|---|---|---|---|---|
+| Headless Load (`--headless --quit`) | Headless | 1 | 0 | 1 |
+| `logs/menu_test.gd` | Windowed `540x960` | **16** | **0** | **16** |
+| `logs/flowtest.gd` | Windowed `540x960` | **27** | **0** | **27** |
+| `logs/touchtest.gd` | Windowed `540x960` | **18** | **0** | **18** |
+| `logs/upgrade_audit.gd` | Headless | **132** | **0** | **132** |
+| `logs/feature_audit.gd` | Headless | **37** | **0** | **37** |
+| `logs/economy_sim.gd` | Headless | **PASS** | **0** | All 3 targets |
+| **Combined Automated Checks** | — | **230** | **0** | **230** |
+
+### Verified Screenshots (`D:\game\logs\`, `540x960`)
+1. `D:\game\logs\r2_main_menu_save.png` — Main menu with valid save («كمل» gold primary + «لعبة جديدة» secondary + save summary line, current «ملك الفول» title plaque, top «الإعدادات» / «الحقوق»).
+2. `D:\game\logs\r2_main_menu_nosave.png` — Main menu with no save («كمل» hidden; «لعبة جديدة» as sole gold primary button).
+3. `D:\game\logs\r2_main_menu_confirm.png` — Reset confirm dialog showing «متأكد؟ هتبدأ من الأول», current save card, «امسح وابدأ من جديد», and «إلغاء».
+4. `D:\game\logs\r2_pause_sheet.png` — Pause sheet («إيقاف مؤقت») with «كمّل اللعب», «الصوت»/«الموسيقى» toggles, «الحقوق», and «القائمة الرئيسية».
+5. `D:\game\logs\r2_credits.png` — Credits screen («الحقوق») with «ملك الفول», placeholder attribution text, and «رجوع» back button.
+6. `D:\game\logs\r2_hud_menu_button.png` — In-game HUD showing the top-right `☰` menu button under the wallet (no settings gear in HUD).
+
+### Git Commit & Debug APK
+- **Implementation Commit:** `dc5984a` (`Add main menu, pause sheet, reset confirm, credits, and HUD menu button`) pushed to `origin/main` (followed by this report update commit).
+- **Debug APK Path:** `D:\game\build\malik-el-foul-debug.apk`
+- **Debug APK Size:** `34,152,420 bytes` (`32.57 MB`) — exported headless (`EXIT=0`), aligned, signed, and verified (not installed on any device).

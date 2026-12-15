@@ -15,9 +15,12 @@ There is one autoload: `Game` (`scripts/autoload/game.gd`, registered in `projec
 | `stage_changed(stage_number, stage_name, is_transformation)` | `advance_stage()` (transformation = true), `switch_stage()`, debug jump, load, reset, prestige |
 | `helper_unlocked(helper_id, level)` | `buy_helper_upgrade()` or a pad that grants a helper |
 | `conveyor_unlocked(conveyor_id, machine_id)` | `buy_conveyor_upgrade()` |
+| `sub_upgrade_completed(sub_id)` | Declared on `Game` (note: `buy_sub_upgrade()` currently emits `upgrade_changed(sub_id, 1)`) |
 | `decor_unlocked(stage_num, decor_id)` | `buy_decor()` |
 | `rush_hour_changed(active, remaining_sec, multiplier)` | Rush hour starts/ends, load, reset |
 | `daily_goals_updated()` | Daily goal claimed, load, reset |
+| `mission_progress(mission_id, current, target)` | Active mission progress advances in `_evaluate_missions()` |
+| `mission_completed(mission_id)` | Mission reaches target once in `_evaluate_missions()` |
 | `offline_earnings_ready(amount, elapsed_sec)` | Offline earnings computed on load (elapsed >= 60 s) |
 | `prestige_completed(generation, multiplier)` | `do_prestige()` |
 | `character_customized(char_id, skin_id, outfit_id, display_name)` | Name/character/skin/outfit changed, load, reset |
@@ -26,7 +29,7 @@ There is one autoload: `Game` (`scripts/autoload/game.gd`, registered in `projec
 | `game_reset()` | `reset_save()` |
 | `gameplay_entered(from_continue)` | Main menu Continue / New Game finished (`notify_gameplay_entered`) |
 
-Note: the HUD and upgrades drawer check `Game.has_signal("sub_upgrade_completed")` and would connect to it, but `Game` does not declare that signal, so they refresh through `upgrade_changed` instead.
+Note: `hud.gd` and `unlock_pad.gd` connect to `sub_upgrade_completed` when present and also refresh through `upgrade_changed`.
 
 ## Other signals
 

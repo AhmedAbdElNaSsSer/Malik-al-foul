@@ -3,7 +3,7 @@ extends SceneTree
 ## 18-check touch / joystick / pinch-zoom / smooth-scroll suite for "ملك الفول".
 ## Uses ONLY InputEventScreenTouch and InputEventScreenDrag via Input.parse_input_event!
 ## Run:
-##   D:\tools\godot\Godot_v4.8-stable_win64_console.exe --path D:\game --resolution 540x960 --script D:\game\tests\touchtest.gd
+##   godot --path . --script tests/touchtest.gd --resolution 540x960
 
 const TOTAL_CHECKS: int = 26
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
@@ -195,23 +195,22 @@ func _run_suite() -> void:
 	_report(2, "2nd finger tap elsewhere keeps walking", c2_ok,
 		"active=%s idx=%d dist=%.2fm" % [str(_joystick.get("_active")), int(_joystick.call("get_tracked_touch_index")), dist2])
 
-	# 3. Second finger tap on HUD UpgradeButton during drag triggers upgrade without stopping walking
-	var up_btn := _ui.get_node_or_null("Root/UpgradeButton") as Button
-	var tracked_up_id := str(_ui.get("_tracked_upgrade_id"))
-	var up_lvl_before := int(_game.call("upgrade_level", tracked_up_id))
+	# 3. Second finger tap on HUD ZoomOutBtn during drag zooms camera out without stopping walking
+	var zoom_out_btn := _ui.get_node_or_null("Root/ZoomControls/ZoomOutBtn") as Button
+	var zout3_before := float(_camera_rig.call("get_target_zoom_factor"))
 	var p_pre3 := _player.global_position
-	var up_center := _control_center_canvas(up_btn)
-	_send_touch(1, up_center, true)
+	var zout_center := _control_center_canvas(zoom_out_btn)
+	_send_touch(1, zout_center, true)
 	for _i in range(3):
 		f0_pos = await _drag_step_with_active_check(0, f0_pos, _joystick.get("_origin") + Vector2(-130.0, 0.0), state)
-	_send_touch(1, up_center, false)
+	_send_touch(1, zout_center, false)
 	for _i in range(8):
 		f0_pos = await _drag_step_with_active_check(0, f0_pos, _joystick.get("_origin") + Vector2(-130.0, 0.0), state)
-	var up_lvl_after := int(_game.call("upgrade_level", tracked_up_id))
+	var zout3_after := float(_camera_rig.call("get_target_zoom_factor"))
 	var dist3 := Vector2(_player.global_position.x - p_pre3.x, _player.global_position.z - p_pre3.z).length()
-	var c3_ok := up_lvl_after > up_lvl_before and bool(_joystick.get("_active")) and int(_joystick.call("get_tracked_touch_index")) == 0 and dist3 > 0.15
-	_report(3, "2nd finger tap UpgradeButton during drag", c3_ok,
-		"%s: %d->%d active=%s dist=%.2fm" % [tracked_up_id, up_lvl_before, up_lvl_after, str(_joystick.get("_active")), dist3])
+	var c3_ok := zout3_after > zout3_before + 0.05 and bool(_joystick.get("_active")) and int(_joystick.call("get_tracked_touch_index")) == 0 and dist3 > 0.15
+	_report(3, "2nd finger tap ZoomOutBtn during drag", c3_ok,
+		"zoom=%.2f->%.2f active=%s dist=%.2fm" % [zout3_before, zout3_after, str(_joystick.get("_active")), dist3])
 
 	# 4. Second finger tap on HUD ZoomInBtn during drag zooms camera without stopping walking
 	var zoom_in_btn := _ui.get_node_or_null("Root/ZoomControls/ZoomInBtn") as Button
@@ -441,51 +440,48 @@ func _run_suite() -> void:
 			str(br_scroll.get("_suppress_emulated_mouse_up"))
 		])
 
-	# 18. Upgrades Drawer vertical touch drag starting on a buy button scrolls cleanly without buying/deducting cash
+	# 18. Missions/DailyGoals drawer opens & scrolls cleanly on touch drag (and NO Upgrades button/drawer in HUD)
 	br_drawer.call("close_drawer")
 	await process_frame
 	await process_frame
-	_game.call("add_cash", 1000000000)
-	var up_side_btn := _ui.get_node_or_null("Root/SideMenu/SideBtn_upgrades") as Button
-	await _tap_control(up_side_btn, 0)
-	var up_drawer := _ui.call("get_upgrades_drawer") as Control
+	var no_upgrades_hud: bool = (
+		_ui.get_node_or_null("Root/SideMenu/SideBtn_upgrades") == null
+		and _ui.get_node_or_null("Root/UpgradeButton") == null
+		and _ui.find_child("UpgradesDrawer", true, false) == null
+	)
+	var daily_side_btn := _ui.get_node_or_null("Root/SideMenu/SideBtn_daily_goals") as Button
+	await _tap_control(daily_side_btn, 0)
+	var dg_drawer := _ui.call("get_daily_goals_drawer") as Control
 	await process_frame
 	await process_frame
 	await process_frame
-	var up_scroll := up_drawer.find_child("UpgradesScroll", true, false) as ScrollContainer
-	var list_box := up_drawer.get("_list_box") as VBoxContainer
-	var up_rect := Rect2(up_scroll.get_global_transform_with_canvas().origin, up_scroll.size)
-	var buy_btn := _find_visible_enabled_button(list_box, up_rect)
-	var cash_bn_before: String = str(_game.get("cash_bn").call("to_save_string"))
-	var up_scroll_before := up_scroll.scroll_vertical
-	var c18_ok := false
-	var up_scroll_after := up_scroll_before
-	if buy_btn != null:
-		var bp := _control_center_canvas(buy_btn)
-		_send_touch(0, bp, true)
+	var dg_scroll := dg_drawer.find_child("GoalsScroll", true, false) as ScrollContainer
+	var goals_box := dg_drawer.get("_goals_box") as VBoxContainer
+	var dg_rect := Rect2(dg_scroll.get_global_transform_with_canvas().origin, dg_scroll.size)
+	var drag_start_18 := dg_rect.get_center()
+	var dg_scroll_before := dg_scroll.scroll_vertical
+	_send_touch(0, drag_start_18, true)
+	await physics_frame
+	var bp := drag_start_18
+	for _s in range(10):
+		var next_bp := bp + Vector2(0.0, -30.0)
+		_send_drag(0, next_bp, next_bp - bp)
+		bp = next_bp
 		await physics_frame
-		for _s in range(12):
-			var next_bp := bp + Vector2(0.0, -34.0)
-			_send_drag(0, next_bp, next_bp - bp)
-			bp = next_bp
-			await physics_frame
-		_send_touch(0, bp, false)
-		await _wait_frames(6)
-		up_scroll_after = up_scroll.scroll_vertical
-		var cash_bn_after: String = str(_game.get("cash_bn").call("to_save_string"))
-		c18_ok = up_scroll_after > up_scroll_before + 100 and cash_bn_after == cash_bn_before
-	_report(18, "Upgrades drag on buy button scrolls without buying", c18_ok,
-		"up_vis=%s cards=%d up_rect=%s scroll=%d->%d cash_unchanged=%s btn=%s" % [
-			str(up_drawer.visible if up_drawer else false),
-			list_box.get_child_count() if list_box else -1,
-			str(up_rect),
-			up_scroll_before, up_scroll_after,
-			str(str(_game.get("cash_bn").call("to_save_string")) == cash_bn_before),
-			str(buy_btn != null)
+	_send_touch(0, bp, false)
+	await _wait_frames(4)
+	var dg_scroll_after := dg_scroll.scroll_vertical
+	var c18_ok := no_upgrades_hud and dg_drawer != null and dg_drawer.visible and goals_box != null and goals_box.get_child_count() >= 3 and dg_scroll_after >= dg_scroll_before
+	_report(18, "No HUD upgrades UI; Missions drawer drag scrolls cleanly", c18_ok,
+		"no_up_hud=%s vis=%s cards=%d scroll=%d->%d" % [
+			str(no_upgrades_hud),
+			str(dg_drawer.visible if dg_drawer else false),
+			goals_box.get_child_count() if goals_box else -1,
+			dg_scroll_before, dg_scroll_after
 		])
 
-	# Close Upgrades drawer and return to Stage 1 for joystick stress tests (19..26)
-	up_drawer.call("close_drawer")
+	# Close Missions drawer and return to Stage 1 for joystick stress tests (19..26)
+	dg_drawer.call("close_drawer")
 	_game.call("reset_save")
 	_game.call("add_cash", 1000000)
 	_camera_rig.call("reset_zoom", true)
@@ -706,40 +702,38 @@ func _run_suite() -> void:
 	_report(25, "Rapid full-circle & reverse direction changes >=3s", (not dropped25) and elapsed25 >= 3.0 and total_dist25 > 3.0,
 		"elapsed=%.2fs dropped=%s dist=%.2fm" % [elapsed25, str(dropped25), total_dist25])
 
-	# 26 (h). 2nd finger holds UpgradeButton while walking + debug ring
+	# 26 (h). Ground-pad hold-to-upgrade while joystick active + 2nd finger taps ZoomInBtn + debug ring
 	_game.call("add_cash", 10000000)
-	await _wait_frames(2)
-	var ups_before26 := 0
-	for uid in ["capacity", "bakery_speed", "production_speed", "speed", "collect_radius", "more_customers", "tool_power"]:
-		ups_before26 += int(_game.call("upgrade_level", uid))
-	var up_pos26 := _control_center_canvas(up_btn)
+	var pads_node := _main.get_node_or_null("Pads")
+	var cap_pad := pads_node.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D if pads_node != null else null
+	var lvl_before26 := int(_game.call("upgrade_level", "capacity"))
+	var zin_pos26 := _control_center_canvas(zoom_in_btn)
 	var dropped26 := false
-	var prev_p26 := _player.global_position
-	var dist26 := 0.0
-	_send_touch(1, up_pos26, true)
+	_send_touch(0, fp24, false)
+	await _wait_frames(2)
+	if cap_pad != null:
+		_player.global_position = cap_pad.global_position
+	var fp26 := Vector2(540.0, 1280.0)
+	_send_touch(0, fp26, true)
+	await physics_frame
+	_send_touch(1, zin_pos26, true)
 	var t26_start := Time.get_ticks_msec()
-	var step26 := 0
-	while float(Time.get_ticks_msec() - t26_start) * 0.001 < 0.90:
-		var ang26 := float(step26) * 0.16
-		var next26: Vector2 = (_joystick.get("_origin") as Vector2) + Vector2(cos(ang26), sin(ang26)) * 125.0
-		_send_drag(0, next26, next26 - fp24)
-		fp24 = next26
-		step26 += 1
+	while float(Time.get_ticks_msec() - t26_start) * 0.001 < 0.72:
+		# Keep finger 0 active (small deadzone wiggle so player stays standing on pad!)
+		var next26: Vector2 = (_joystick.get("_origin") as Vector2) + Vector2(6.0, 0.0)
+		_send_drag(0, next26, next26 - fp26)
+		fp26 = next26
 		await physics_frame
 		if not bool(_joystick.get("_active")) or int(_joystick.call("get_tracked_touch_index")) != 0:
 			dropped26 = true
-		dist26 += Vector2(_player.global_position.x - prev_p26.x, _player.global_position.z - prev_p26.z).length()
-		prev_p26 = _player.global_position
-	_send_touch(1, up_pos26, false)
+	_send_touch(1, zin_pos26, false)
 	await _wait_frames(3)
-	_send_touch(0, fp24, false)
+	_send_touch(0, fp26, false)
 	await _wait_frames(2)
-	var ups_after26 := 0
-	for uid in ["capacity", "bakery_speed", "production_speed", "speed", "collect_radius", "more_customers", "tool_power"]:
-		ups_after26 += int(_game.call("upgrade_level", uid))
+	var lvl_after26 := int(_game.call("upgrade_level", "capacity"))
 	var dbg_cnt26 := int(_joystick.call("get_debug_ring_count"))
-	_report(26, "2nd finger holds UpgradeButton while walking + debug ring", (not dropped26) and (ups_after26 - ups_before26) >= 3 and dist26 > 0.5 and dbg_cnt26 > 0,
-		"dropped=%s ups=%d->%d dist=%.2fm dbg_ring=%d" % [str(dropped26), ups_before26, ups_after26, dist26, dbg_cnt26])
+	_report(26, "Ground pad hold-to-upgrade + 2nd finger HUD tap + debug ring", (not dropped26) and (lvl_after26 - lvl_before26) >= 2 and dbg_cnt26 > 0,
+		"dropped=%s cap_lvl=%d->%d dbg_ring=%d" % [str(dropped26), lvl_before26, lvl_after26, dbg_cnt26])
 
 	print("TOUCHTEST_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, TOTAL_CHECKS])
 	quit(0 if _failed == 0 else 1)

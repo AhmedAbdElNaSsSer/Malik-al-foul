@@ -23,16 +23,16 @@ Main (Node3D, scripts/main.gd)
 │   └── GuideArrow
 ├── Helpers (instance scenes/helpers/helpers.tscn, scripts/helpers/helper_manager.gd, group "helpers")
 ├── Pads (instance scenes/pads/pads.tscn, scripts/pads/pad_manager.gd)
-│   └── 4 pooled UnlockPad instances (scenes/pads/unlock_pad.tscn)
+│   └── Pooled stage UnlockPad instances + clustered ground upgrade pads (scenes/pads/unlock_pad.tscn)
 └── UI (instance scenes/ui/hud.tscn, scripts/ui/hud.gd, CanvasLayer)
     └── Root (Control)
         ├── Joystick (scripts/ui/drag_joystick.gd, group "joystick")
+        ├── TopProgressBar (stage progress bar toward next shop/stage)
         ├── StageTag, Wallet, StackBadge
-        ├── UpgradeButton (cheapest player-track upgrade, hold to repeat)
         └── FloatingLayer
 ```
 
-The HUD builds more nodes at runtime in code: the ☰ `MenuButton`, the `SideMenu` (buttons «ترقيات», «مهام», «فروع», «شخصيتي»), a `ModalsLayer` holding the drawers, and a `MenuOverlayLayer` (CanvasLayer 20, `PROCESS_MODE_ALWAYS`) holding `MainMenuOverlay`, `PauseSheet` and `CreditsOverlay`. See [UI](ui.md).
+The HUD builds more nodes at runtime in code: the ☰ `MenuButton`, the `SideMenu` (buttons «مهام», «فروع», «شخصيتي»), a `ModalsLayer` holding the drawers, and a `MenuOverlayLayer` (CanvasLayer 20, `PROCESS_MODE_ALWAYS`) holding `MainMenuOverlay`, `PauseSheet` and `CreditsOverlay`. See [UI](ui.md).
 
 `Loop` also creates the extra stations (`potato`, `egg`, `pickles`, `platter`) and the delivery station on demand (`_ensure_extra_stations()`, `_ensure_delivery_station()`).
 

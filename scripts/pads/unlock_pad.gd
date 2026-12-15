@@ -70,6 +70,7 @@ var _cluster_entries: Array = []
 var _active_entry: Dictionary = {}
 var _focused_entry_id: String = ""
 var _hold_pinned_entry_id: String = ""
+var _hold_wait_for_exit: bool = false
 var _hold_active: bool = false
 var _hold_accum: float = 0.0
 var _hold_first_bought: bool = false
@@ -362,10 +363,16 @@ func _physics_process_upgrade_pad(delta: float) -> void:
 		return
 
 	if not _is_player_near_pad():
-		if _hold_active or _upgrade_fill_progress > 0.0 or not _hold_pinned_entry_id.is_empty():
+		if _hold_active or _upgrade_fill_progress > 0.0 or not _hold_pinned_entry_id.is_empty() or _hold_wait_for_exit:
 			_reset_hold_state()
 			_refresh_upgrade_target()
 			_update_visuals()
+		return
+
+	if _hold_wait_for_exit:
+		_hold_active = false
+		_hold_accum = 0.0
+		_upgrade_fill_progress = 0.0
 		return
 
 	if _active_entry.is_empty():
@@ -408,7 +415,8 @@ func _physics_process_upgrade_pad(delta: float) -> void:
 		_hold_purchase_count += 1
 		_upgrade_fill_progress = 0.0
 		if _is_entry_maxed(_active_entry):
-			# If a one-time item or maxed track just finished, release pin so cluster advances
+			# Stop hold cleanly until player exits pad (or focus_entry is called)
+			_hold_wait_for_exit = true
 			if _focused_entry_id == str(_active_entry.get("id", "")):
 				_focused_entry_id = ""
 			_hold_pinned_entry_id = ""
@@ -431,6 +439,7 @@ func _reset_hold_state() -> void:
 	_hold_accum = 0.0
 	_hold_first_bought = false
 	_hold_pinned_entry_id = ""
+	_hold_wait_for_exit = false
 	_upgrade_fill_progress = 0.0
 
 

@@ -105,13 +105,13 @@ func _run_sanity_checks(game: Node) -> bool:
 		print("SANITY FAIL: bakery quality cap=%d expected 13" % b_qual)
 		return false
 
-	# 3. Check 60% station_upgrades_share gate on stage_1_transform
+	# 3. Check 60% station_upgrades_share + missions gate on stage_1_transform
 	game.call("reset_save")
 	game.call("complete_pad", "upgrade_bakery_speed")
 	game.call("complete_pad", "upgrade_capacity")
 	game.call("complete_pad", "upgrade_production_speed")
 	if bool(game.call("is_pad_soft_gate_met", "stage_1_transform")):
-		print("SANITY FAIL: stage_1_transform should be locked at 0% station upgrades")
+		print("SANITY FAIL: stage_1_transform should be locked at 0% station upgrades & incomplete missions")
 		return false
 	var req_txt: String = str(game.call("get_pad_requirement_text", "stage_1_transform"))
 	if not req_txt.contains("60%"):
@@ -125,9 +125,50 @@ func _run_sanity_checks(game: Node) -> bool:
 			for _k in range(3):
 				if bool(game.call("buy_station_upgrade", st_id, ax)):
 					bought_cnt += 1
-	if bought_cnt != 45 or not bool(game.call("is_pad_soft_gate_met", "stage_1_transform")):
-		print("SANITY FAIL: stage_1_transform gate not met after %d/75 (60%%) station upgrades" % bought_cnt)
+	# Should STILL be locked until m_s1_serve is done!
+	if bought_cnt != 45 or bool(game.call("is_pad_soft_gate_met", "stage_1_transform")):
+		print("SANITY FAIL: stage_1_transform should stay locked until Stage 1 serve mission is done (bought=%d)" % bought_cnt)
 		return false
+	game.call("record_customers_served_batch", 5)
+	if not bool(game.call("is_pad_soft_gate_met", "stage_1_transform")):
+		print("SANITY FAIL: stage_1_transform gate not met after 60%% station upgrades + missions (%s)" % str(game.call("get_pad_requirement_text", "stage_1_transform")))
+		return false
+
+	# 4. Check every stage 1..16's missions are achievable with that stage's own content
+	var all_missions: Array = game.call("get_all_missions_config")
+	var ups_cfg: Dictionary = game.get("_upgrades_cfg")
+	var sts_cfg: Dictionary = game.get("_stations_cfg")
+	var hlps_cfg: Dictionary = game.get("_helpers_cfg")
+	for m_var in all_missions:
+		if not (m_var is Dictionary):
+			continue
+		var m: Dictionary = m_var
+		var ms: int = int(m.get("stage", 0))
+		if ms <= 0:
+			continue
+		var mtype: String = str(m.get("type", ""))
+		var tid: String = str(m.get("target_id", ""))
+		match mtype:
+			"hire_helper":
+				if not tid.is_empty():
+					if not hlps_cfg.has(tid) or int(game.call("get_helper_unlock_level", tid)) > ms:
+						print("SANITY FAIL: stage %d mission %s requires helper %s unlock_level > %d" % [ms, str(m.get("id")), tid, ms])
+						return false
+			"unlock_station":
+				if not tid.is_empty():
+					if not sts_cfg.has(tid) or int(game.call("get_station_unlock_level", tid)) > ms:
+						print("SANITY FAIL: stage %d mission %s requires station %s unlock_level > %d" % [ms, str(m.get("id")), tid, ms])
+						return false
+			"upgrade_level":
+				var kind: String = str(m.get("target_kind", "upgrade"))
+				if kind == "upgrade":
+					if not ups_cfg.has(tid) or int(game.call("get_upgrade_unlock_level", tid)) > ms:
+						print("SANITY FAIL: stage %d mission %s requires upgrade %s unlock_level > %d" % [ms, str(m.get("id")), tid, ms])
+						return false
+				elif kind == "station":
+					if not sts_cfg.has(tid) or int(game.call("get_station_unlock_level", tid)) > ms:
+						print("SANITY FAIL: stage %d mission %s requires station %s unlock_level > %d" % [ms, str(m.get("id")), tid, ms])
+						return false
 
 	return true
 
@@ -171,6 +212,17 @@ func _run_full_simulation(game: Node) -> Dictionary:
 
 			var cand := _pick_next_purchase(game, cur_stage, stage_final_pad)
 			if cand.is_empty():
+				# If only active-play missions (serve_customers / earn_cash) remain for this stage, simulate serving
+				if not bool(game.call("is_pad_soft_gate_met", stage_final_pad)):
+					var ips_m: BigNumberScript = _estimate_income_per_sec_bn(game)
+					game.call("add_cash_bn", ips_m.mul_float(5.0))
+					game.call("record_customers_served_batch", 2)
+					gen_minutes += 5.0 / 60.0
+					total_minutes += 5.0 / 60.0
+					stage_total_minutes[cur_stage] += 5.0 / 60.0
+					if gen_num == GENERATIONS_TARGET_STAGES.size():
+						last_gen_stage_minutes[cur_stage] += 5.0 / 60.0
+					continue
 				print("EMPTY_CANDIDATES at Gen %d Stage %d" % [gen_num, cur_stage])
 				completed_all = false
 				break
@@ -200,6 +252,8 @@ func _run_full_simulation(game: Node) -> Dictionary:
 
 				var earned_bn: BigNumberScript = ips_bn.mul_float(dt_sec)
 				game.call("add_cash_bn", earned_bn)
+				var served_cnt: int = maxi(1, int(floor(dt_sec * 0.45)))
+				game.call("record_customers_served_batch", served_cnt)
 
 			gen_minutes += dt_min
 			total_minutes += dt_min

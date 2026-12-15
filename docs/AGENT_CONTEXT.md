@@ -6,7 +6,7 @@ Godot 4.8 Android idle tycoon, portrait 1080x1920, mobile renderer. Entry scene 
 
 ## Architecture summary
 
-- `Game` holds cash (`BigNumber`), stages, upgrades, stations, helpers, conveyors, pads, decor, prestige, daily goals, character, settings, and save/load. Other nodes talk to it through its signals and methods.
+- `Game` holds cash (`BigNumber`), stages, upgrades, stations, helpers, conveyors, pads, decor, prestige, stage missions, daily goals, character, settings, and save/load. Other nodes talk to it through its signals and methods.
 - `Main` contains `World`, `CameraRig`, `Player`, `Loop`, `Helpers`, `Pads`, `UI` (HUD). Nodes find each other by groups: `player`, `loop`, `helpers`, `joystick`, `pad_manager`, `camera_rig`.
 - Everything tunable is data in `data/economy.json`; per-stage positions come from `StageLayouts.get_layout(n)` in `scripts/world/stage_layouts.gd`.
 
@@ -19,11 +19,11 @@ Godot 4.8 Android idle tycoon, portrait 1080x1920, mobile renderer. Entry scene 
 | Loop / stations | `scripts/loop/loop.gd`, `bakery_station.gd`, `taameya_station.gd`, `cooking_station.gd`, `extra_station.gd`, `delivery_station.gd`, `cash_manager.gd`, `trash_bin.gd`, `guide_arrow.gd` |
 | Customers | `scripts/loop/customer.gd`, `scripts/loop/customer_manager.gd` |
 | Helpers / conveyors | `scripts/helpers/helper_manager.gd`, `helper_worker.gd`, `conveyor_belt.gd` |
-| Pads | `scripts/pads/pad_manager.gd`, `scripts/pads/unlock_pad.gd` |
+| Pads | `scripts/pads/pad_manager.gd`, `scripts/pads/unlock_pad.gd` (stage pads + ground upgrade pads) |
 | Player | `scripts/player/player.gd` |
 | Input | `scripts/ui/drag_joystick.gd` |
-| HUD / menus | `scripts/ui/hud.gd`, `scenes/ui/hud.tscn`, `main_menu_overlay.gd`, `pause_sheet.gd`, `credits_overlay.gd` |
-| Drawers | `upgrades_drawer.gd`, `daily_goals_drawer.gd`, `branch_map_drawer.gd`, `character_drawer.gd`, `offline_modal.gd`, `smooth_scroll_container.gd`, `ui_style.gd` |
+| HUD / menus | `scripts/ui/hud.gd` (includes top progress bar), `scenes/ui/hud.tscn`, `main_menu_overlay.gd`, `pause_sheet.gd`, `credits_overlay.gd` |
+| Drawers | `daily_goals_drawer.gd` (missions + daily goals), `branch_map_drawer.gd`, `character_drawer.gd`, `offline_modal.gd`, `smooth_scroll_container.gd`, `ui_style.gd` |
 | Tests | `tests/flowtest.gd`, `tests/touchtest.gd`, `tests/upgrade_audit.gd`, `tests/feature_audit.gd`, `tests/menu_test.gd`, `tests/economy_sim.gd`, `tests/profile_upgraded.gd` |
 
 ## Skills

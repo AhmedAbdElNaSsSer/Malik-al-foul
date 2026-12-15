@@ -11,7 +11,7 @@
 
 ## Stage pads
 
-Each stage lists 4 pads in `stages[i].pads`; their definitions also live in the top-level `pads` dictionary. `pad_manager.gd` keeps a pool of 4 `UnlockPad` instances and reconfigures them (`reconfigure(pid)`) on `stage_changed`, `game_loaded` and `game_reset`, placing them at `layout.pad_positions`.
+Each stage lists 4 pads in `stages[i].pads`; their definitions also live in the top-level `pads` dictionary. `pad_manager.gd` keeps a pool of 4 `UnlockPad` instances and reconfigures them (`reconfigure(pid)`) on `stage_changed`, `game_loaded`, `game_reset` and `prestige_completed`, placing them at `layout.pad_positions`.
 
 Pad fields: `id`, `cost`, `label`, and one effect:
 
@@ -24,7 +24,17 @@ Pad fields: `id`, `cost`, `label`, and one effect:
 | `is_transform` + `next_stage` | Calls `advance_stage()` |
 | `is_final_pad` | Marks the stage's final pad (carries `requires`) |
 
-Payment: while the player stands on the pad (Area3D overlap or distance <= `interact_radius`), `unlock_pad.gd` pays in batches every `PAY_BATCH_INTERVAL` (0.10 s), each batch a fraction `batch_dt / pay_duration` of the total, and stores partial payment with `set_pad_paid_bn` so progress survives saving. The chip UI refreshes at `UI_REFRESH_INTERVAL` (0.12 s). A pad whose gate is not met does not accept payment and shows the missing requirements.
+Payment: while the player stands on a stage pad (Area3D overlap or distance <= `interact_radius`), `unlock_pad.gd` pays in batches every `PAY_BATCH_INTERVAL` (0.10 s), each batch a fraction `batch_dt / pay_duration` of the total, and stores partial payment with `set_pad_paid_bn` so progress survives saving. The chip UI refreshes at `UI_REFRESH_INTERVAL` (0.12 s). A pad whose gate is not met does not accept payment and shows the lock icon and missing requirements.
+
+## Ground upgrade pads (all purchases in-world)
+
+All upgrades, station axes, sub-upgrades, per-machine conveyor upgrades, helpers and decor are purchased directly on pooled ground upgrade pads (`Mode.UPGRADE_PAD` in `scripts/pads/unlock_pad.gd`) rather than in a HUD drawer or HUD upgrade button:
+
+- `upgrade_pads` in `data/economy.json` defines entries grouped by `cluster` (`player`, `sub_menu`, `bakery`, `taameya`, `cart`, `service`, `extras_west`, `extras_east`, `helpers`, `decor`).
+- `PadManager` (`scripts/pads/pad_manager.gd`) pools one `UnlockPad` per cluster in `CLUSTER_ORDER`, fetching entries via `Game.get_upgrade_pads_for_cluster(cid)` and positions via `StageLayouts.get_upgrade_pad_slots(stage_num)` (8 core slots on all stages, plus `extras_west` on stages >= 4 and `extras_east` on stages >= 5). `find_upgrade_pad_for(target_type, target_id, axis, focus)` locates and optionally focuses a specific entry.
+- Cluster target selection (`_refresh_upgrade_target()`): picks the lowest-cost unlocked, unmaxed entry in the cluster (prioritizing current-stage branch managers and low-priority prerequisite sub-upgrades/conveyors), or displays the next level-gated / requirement-gated entry with a lock icon («يفتح في لفل N» or «يتطلب: ...») when none are unlocked.
+- Hold-to-buy on upgrade pads (`_physics_process_upgrade_pad`): standing on an unlocked, affordable pad buys the first level after `UPGRADE_FIRST_BUY_DELAY` (0.12 s) and repeats every `HOLD_REPEAT_INTERVAL` (0.16 s) via the exact `Game.buy_*()` method (`buy_upgrade`, `buy_sub_upgrade`, `buy_station_upgrade`, `buy_conveyor_upgrade`, `buy_helper_upgrade`, `buy_decor`).
+- Hold stops cleanly when cash runs out, when the pad is locked (`not is_soft_gate_met()`), when the player leaves the pad (`_reset_hold_state()`), or when the active entry hits max (`_hold_wait_for_exit` prevents buying the next entry in the same cluster until the player steps off and back on or `focus_entry()` is called).
 
 ## requires[] gating
 
@@ -38,25 +48,16 @@ Payment: while the player stands on the pad (Area3D overlap or distance <= `inte
 | `station_unlocked` | `id` | `is_station_unlocked(id)` |
 | `helper` | `id`, `level` | `helper_level(id) >= level` |
 | `pad` | `id` | `is_pad_completed(id)` |
+| `mission` | `id` | `is_mission_completed(id)` |
 | `stage` | `stage` (or `level`) | `max_stage_unlocked >= stage` |
 | `station_upgrades_share` | `stage`, `share` | Share of bought station axis levels in that stage >= `share` (`get_stage_station_upgrade_progress`) |
 
-Used by: upgrade `requires`, sub-upgrade `requires`, conveyor `requires`, and pad `requires` (plus a legacy single `requirement` object) via `is_pad_soft_gate_met(id)`.
+Used by: upgrade `requires`, sub-upgrade `requires`, conveyor `requires`, mission `requires`, and pad `requires` (plus a legacy single `requirement` object) via `is_pad_soft_gate_met(id)`.
 
-Every stage's final pad requires the stage's other three pads plus `{"type": "station_upgrades_share", "share": 0.6}` (default from `final_pad_station_gate_share`).
+Every stage's final pad requires the stage's other three pads, stage mission(s), and `{"type": "station_upgrades_share", "share": 0.6}` (default from `final_pad_station_gate_share`).
 
 `unlock_level` on upgrades, stations, helpers, conveyors, decor and sub-upgrades is compared with `get_player_level()` (= `max_stage_unlocked`).
 
 ## Sub-upgrades
 
-`sub_upgrades` are one-time purchases tied to a `parent_upgrade`. `get_sub_upgrades_for(parent)` lists them. `buy_sub_upgrade(sub_id)` checks `is_sub_upgrade_unlocked` (unlock level and `requires`), charges `sub_upgrade_cost_bn`, marks completion and emits `upgrade_changed(sub_id, 1)`. Completed sub-upgrades with `price_bonus` add to income. Some specialty upgrades require specific sub-upgrades first (e.g. `foul_oil` requires `sub_tahini_mix` and `sub_lemon_cumin`). Ids starting with `sub_s` are treated as minor filler entries by the upgrades drawer.
-
-## Where purchases happen (current main)
-
-- Stage pads on the ground (one level per pad completion).
-- The HUD `UpgradeButton` buys the cheapest available player-track upgrade (`get_cheapest_upgrade_id()`); holding it repeats purchases after `HOLD_INITIAL_DELAY` 0.32 s every `HOLD_REPEAT_INTERVAL` 0.08 s.
-- The upgrades drawer («ترقيات») sells player upgrades, station axes, sub-upgrades, conveyor upgrades, helpers and decor in four tabs (`player`, `stations`, `helpers`, `decor`), with hold-to-repeat on price buttons (`HOLD_INITIAL_DELAY` 0.30 s, `HOLD_REPEAT_INTERVAL` 0.075 s).
-
-## In progress on another branch
-
-The branch `wip-ground-pads-missions` holds unfinished work that removes the upgrades drawer and the HUD upgrade button, moves every purchase to ground upgrade pads (new `upgrade_pads` data, clustered per station), and adds missions with a top progress bar. It is not merged into main; main still has the drawer and the upgrade button described above.
+`sub_upgrades` are one-time purchases tied to a `parent_upgrade`. `get_sub_upgrades_for(parent)` lists them. `buy_sub_upgrade(sub_id)` checks `is_sub_upgrade_unlocked` (unlock level and `requires`), charges `sub_upgrade_cost_bn`, marks completion and emits `upgrade_changed(sub_id, 1)`. Completed sub-upgrades with `price_bonus` add to income. Some specialty upgrades require specific sub-upgrades first (e.g. `foul_oil` requires `sub_tahini_mix` and `sub_lemon_cumin`). Ids starting with `sub_s` (marked `is_minor: true` in `upgrade_pads`) are hidden on ground upgrade pads until `unlock_level <= get_player_level()`.

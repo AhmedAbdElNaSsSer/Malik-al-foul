@@ -142,16 +142,20 @@ func _process(_delta: float) -> bool:
 			_wait_frames = 15
 			_step = 9
 		9:
-			var up_drawer: Control = _hud.call("get_upgrades_drawer")
-			up_drawer.call("open_drawer", "player")
+			if _hud.has_method("get_upgrades_drawer"):
+				var up_drawer: Control = _hud.call("get_upgrades_drawer")
+				if up_drawer != null:
+					up_drawer.call("open_drawer", "player")
 			_wait_frames = 12
 			_step = 10
 		10:
 			# Scroll cleanly so tool_power + foul_oil sub-upgrades & locked indicators are visible
-			var up_drawer_node: Node = _hud.call("get_upgrades_drawer")
-			var scroll: Node = up_drawer_node.find_child("UpgradesScroll", true, false)
-			if scroll != null and scroll.has_method("set_scroll_y"):
-				scroll.call("set_scroll_y", 720.0)
+			if _hud.has_method("get_upgrades_drawer"):
+				var up_drawer_node: Node = _hud.call("get_upgrades_drawer")
+				if up_drawer_node != null:
+					var scroll: Node = up_drawer_node.find_child("UpgradesScroll", true, false)
+					if scroll != null and scroll.has_method("set_scroll_y"):
+						scroll.call("set_scroll_y", 720.0)
 			_wait_frames = 10
 			_step = 11
 		11:

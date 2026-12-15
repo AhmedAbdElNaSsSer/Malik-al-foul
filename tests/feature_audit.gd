@@ -2,12 +2,13 @@ extends SceneTree
 
 ## Worker 3B — Comprehensive Feature & CTO Fix Audit Script for "ملك الفول"
 ## Runs in headless or windowed mode:
-##   Godot --headless --path D:\game --script D:\game\tests\feature_audit.gd
-##   Godot --path D:\game --resolution 540x960 --script D:\game\tests\feature_audit.gd
+##   godot --headless --path . --script tests/feature_audit.gd
+##   godot --path . --resolution 540x960 --script tests/feature_audit.gd
 
 const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CustomerScript := preload("res://scripts/loop/customer.gd")
 const HelperWorkerScript := preload("res://scripts/helpers/helper_worker.gd")
+const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
 
 var _main: Node = null
 var _game: Node = null
@@ -132,6 +133,9 @@ func _run_all_features() -> void:
 	await _test_feature_10_character_customization()
 	await _test_cto_bug_fixes()
 	await _test_cto_bignumber_and_save_v2()
+	await _test_pad_layouts_all_16_stages()
+	await _test_missions_system()
+	await _test_top_hud_progress_bar()
 
 	_finish()
 
@@ -628,62 +632,80 @@ func _test_feature_6_despawn_off_street() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Feature 7: Hold-to-upgrade repeats (HUD button + UpgradesDrawer + stop on release/cash/max)
+# Feature 7: Ground-pad-only upgrades + Hold-to-upgrade on ground pads
 # ---------------------------------------------------------------------------
 func _test_feature_7_hold_to_upgrade() -> void:
 	await _reset_clean()
 	_game.call("add_cash", "1e12")
 	await _advance_process_frames(3)
 
-	var up_btn := _hud.get_node_or_null("Root/UpgradeButton") as Button
-	var total_before: int = _sum_player_track_levels()
-	up_btn.button_down.emit()
-	await _wait_process_seconds(0.95)
-	var total_during: int = _sum_player_track_levels()
-	up_btn.button_up.emit()
-	await _wait_process_seconds(0.35)
-	var total_after_release: int = _sum_player_track_levels()
+	# 1. Verify HUD has NO upgrades button or UpgradesDrawer
+	var no_hud_upgrades: bool = (
+		_hud.get_node_or_null("Root/UpgradeButton") == null
+		and _hud.get_node_or_null("Root/SideMenu/SideBtn_upgrades") == null
+		and _hud.find_child("UpgradesDrawer", true, false) == null
+		and not _hud.has_method("get_upgrades_drawer")
+	)
+	_check("Feature 7: HUD has NO upgrades button or UpgradesDrawer (ground-pad-only)", no_hud_upgrades)
 
+	# 2. Ground pad hold-to-upgrade repeats fast (>=3 levels) & stops immediately when leaving pad
+	var cap_pad: Area3D = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
+	var lvl_before: int = int(_game.call("upgrade_level", "capacity"))
+	if cap_pad != null:
+		_player.global_position = cap_pad.global_position
+	await _advance_physics_frames(46) # ~0.76s -> 1st buy (0.12s) + 3-4 repeats (0.16s)
+	var lvl_during: int = int(_game.call("upgrade_level", "capacity"))
+	_player.global_position = Vector3(-0.3, 0.0, -1.6)
+	await _advance_physics_frames(20)
+	var lvl_after_leave: int = int(_game.call("upgrade_level", "capacity"))
 	_check(
-		"Feature 7: HUD UpgradeButton hold repeats (>=3 levels) & stops on release",
-		(total_during - total_before) >= 3 and total_after_release == total_during,
-		"levels=%d->%d->%d" % [total_before, total_during, total_after_release]
+		"Feature 7: Ground pad hold-to-upgrade repeats (>=3 levels) & stops when leaving pad",
+		cap_pad != null and (lvl_during - lvl_before) >= 3 and lvl_after_leave == lvl_during,
+		"levels=%d->%d->%d" % [lvl_before, lvl_during, lvl_after_leave]
 	)
 
-	# Test UpgradesDrawer hold stops when cash runs out and stops when maxed
+	# 3. Ground pad hold stops when cash runs out and stops when maxed
 	await _reset_clean()
-	var drawer: Control = _hud.call("get_upgrades_drawer") as Control
-	drawer.call("open_drawer", "player")
-	await _advance_process_frames(3)
-
-	# Give exact cash for 2 upgrades of capacity (at Stage 1: 20 + 30 = 50)
+	cap_pad = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
 	var c1: BigNumberScript = _game.call("upgrade_cost_bn", "capacity")
-	_game.call("add_cash_bn", c1)
+	var c2: BigNumberScript = c1.mul_float(1.45).round5()
+	_game.call("add_cash_bn", c1.add(c2))
 	var cap_lvl1: int = int(_game.call("upgrade_level", "capacity"))
-	_game.call("add_cash_bn", c1.mul_float(1.45).round5())
-	await _wait_process_seconds(0.16)
-	var cap_btn: Button = _find_first_card_buy_button(drawer)
-	var hold_poor_ok := false
-	if cap_btn != null:
-		cap_btn.button_down.emit()
-		await _wait_process_seconds(0.75)
-		cap_btn.button_up.emit()
-		hold_poor_ok = (int(_game.call("upgrade_level", "capacity")) >= cap_lvl1 + 2) and (not bool(drawer.call("is_hold_upgrading")))
+	_player.global_position = cap_pad.global_position
+	await _advance_physics_frames(45)
+	var hold_poor_ok: bool = (int(_game.call("upgrade_level", "capacity")) == cap_lvl1 + 2) and (not bool(cap_pad.call("is_hold_repeating")))
+	_player.global_position = Vector3(-0.3, 0.0, -1.6)
+	await _advance_physics_frames(3)
 
-	# Maxed stop check
+	# Maxed stop check on ground pad
 	_game.call("add_cash", "1e20")
-	await _wait_process_seconds(0.16)
-	if cap_btn != null:
-		cap_btn.button_down.emit()
-		var t_waited := 0.0
-		while not bool(_game.call("is_upgrade_maxed", "capacity")) and t_waited < 3.0:
-			await _wait_process_seconds(0.1)
-			t_waited += 0.1
-		await _wait_process_seconds(0.2)
-		cap_btn.button_up.emit()
-	var maxed_ok: bool = bool(_game.call("is_upgrade_maxed", "capacity")) and (not bool(drawer.call("is_hold_upgrading")))
-	drawer.call("close_drawer")
-	_check("Feature 7: UpgradesDrawer hold stops when cash runs out & when maxed", hold_poor_ok and maxed_ok, "poor=%s maxed=%s lvl=%d" % [str(hold_poor_ok), str(maxed_ok), int(_game.call("upgrade_level", "capacity"))])
+	cap_pad = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
+	_player.global_position = cap_pad.global_position
+	var guard_f: int = 0
+	while not bool(_game.call("is_upgrade_maxed", "capacity")) and guard_f < 480:
+		await _advance_physics_frames(3)
+		guard_f += 3
+	await _advance_physics_frames(6)
+	_player.global_position = Vector3(-0.3, 0.0, -1.6)
+	var maxed_ok: bool = bool(_game.call("is_upgrade_maxed", "capacity")) and (not bool(cap_pad.call("is_hold_repeating")))
+	_check("Feature 7: Ground pad hold stops when cash runs out & when maxed", hold_poor_ok and maxed_ok, "poor=%s maxed=%s lvl=%d" % [str(hold_poor_ok), str(maxed_ok), int(_game.call("upgrade_level", "capacity"))])
+
+	# Locked stop check on ground pad (level/req gated entry refuses hold)
+	await _reset_clean()
+	_game.call("add_cash", "1e12")
+	var locked_pad: Area3D = _pads.call("find_upgrade_pad_for", "upgrade", "speed", "", true) as Area3D
+	var spd_lvl0: int = int(_game.call("upgrade_level", "speed"))
+	if locked_pad != null:
+		_player.global_position = locked_pad.global_position
+	await _advance_physics_frames(30)
+	var locked_ok: bool = (
+		locked_pad != null
+		and bool(locked_pad.call("is_locked_display"))
+		and (not bool(locked_pad.call("is_hold_repeating")))
+		and int(_game.call("upgrade_level", "speed")) == spd_lvl0
+	)
+	_player.global_position = Vector3(-0.3, 0.0, -1.6)
+	_check("Feature 7: Ground pad hold stops when locked", locked_ok, "locked_disp=%s hold=%s lvl=%d" % [str(locked_pad.call("is_locked_display") if locked_pad else false), str(locked_pad.call("is_hold_repeating") if locked_pad else false), int(_game.call("upgrade_level", "speed"))])
 
 
 func _sum_player_track_levels() -> int:
@@ -909,13 +931,15 @@ func _test_cto_bug_fixes() -> void:
 		for ax in ["speed", "capacity", "quality"]:
 			for _k in range(3):
 				_game.call("buy_station_upgrade", st_id, ax)
-	var unlocked_after_60: bool = bool(_game.call("is_pad_soft_gate_met", "stage_1_transform"))
+	var still_locked_no_missions: bool = not bool(_game.call("is_pad_soft_gate_met", "stage_1_transform"))
+	_game.call("record_customers_served_batch", 5)
+	var unlocked_after_all: bool = bool(_game.call("is_pad_soft_gate_met", "stage_1_transform"))
 	await _advance_physics_frames(90)
 	var paid_after_unlock: bool = bool(_game.call("is_pad_completed", "stage_1_transform"))
 	_check(
-		"CTO Fix: stage_1_transform pad requires 3 pads + 60% station upgrades before payment",
-		gated_start and unpaid_while_locked and still_locked_no_stations and unlocked_after_60 and paid_after_unlock,
-		"start=%s unpaid=%s no_st=%s after60=%s paid=%s" % [str(gated_start), str(unpaid_while_locked), str(still_locked_no_stations), str(unlocked_after_60), str(paid_after_unlock)]
+		"CTO Fix: stage_1_transform pad requires 3 pads + 60% station upgrades + missions before payment",
+		gated_start and unpaid_while_locked and still_locked_no_stations and still_locked_no_missions and unlocked_after_all and paid_after_unlock,
+		"start=%s unpaid=%s no_st=%s no_mis=%s after=%s paid=%s" % [str(gated_start), str(unpaid_while_locked), str(still_locked_no_stations), str(still_locked_no_missions), str(unlocked_after_all), str(paid_after_unlock)]
 	)
 
 
@@ -1002,3 +1026,189 @@ func _test_cto_bignumber_and_save_v2() -> void:
 		and (resaved as Dictionary).get("cash", null) is String
 	)
 	_check("CTO Save v1 -> v2 migration", mig_ok, "resaved=%s" % str(resaved))
+
+
+# ---------------------------------------------------------------------------
+# Pad Layout Validation across all 16 Stages (no overlap, in bounds, clear lanes)
+# ---------------------------------------------------------------------------
+func _test_pad_layouts_all_16_stages() -> void:
+	var all_ok := true
+	var bad: Array[String] = []
+	for s in range(1, 17):
+		var res: Dictionary = StageLayoutsScript.validate_pad_layout(s)
+		if not bool(res.get("ok", false)):
+			all_ok = false
+			var v_arr: Array = res.get("violations", [])
+			for v in v_arr:
+				bad.append(str(v))
+	_check(
+		"Pad Layout Validation: all 16 stages (no overlaps, in bounds, clear walk/cook/waiting/tables)",
+		all_ok,
+		"; ".join(bad.slice(0, 4))
+	)
+
+
+# ---------------------------------------------------------------------------
+# Missions System (all types, fire-once, reward-once, save/load, prestige, transform gate)
+# ---------------------------------------------------------------------------
+func _test_missions_system() -> void:
+	await _reset_clean()
+	var completed_counts: Dictionary = {}
+	var progress_count := [0]
+	var on_comp := func(mid: String) -> void:
+		completed_counts[mid] = int(completed_counts.get(mid, 0)) + 1
+	var on_prog := func(_mid: String, _cur: Variant, _tgt: Variant) -> void:
+		progress_count[0] += 1
+	_game.connect("mission_completed", on_comp)
+	_game.connect("mission_progress", on_prog)
+
+	# 1. serve_customers + fire once + reward granted exact once
+	var c0: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
+	_game.call("record_customer_served", "sandwich", 0)
+	var after_1: bool = not bool(_game.call("is_mission_completed", "m_s1_serve"))
+	_game.call("record_customer_served", "sandwich", 0)
+	var after_2: bool = bool(_game.call("is_mission_completed", "m_s1_serve"))
+	var c_after_rew: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
+	var rew_expected: int = int((_game.call("get_mission_config", "m_s1_serve") as Dictionary).get("reward_cash", 25))
+	var rew_once_ok: bool = c_after_rew.sub(c0).to_int() == rew_expected
+	# Extra serves and duplicate claim_mission must NOT fire again or grant extra cash
+	_game.call("record_customer_served", "sandwich", 0)
+	var dup_claim: bool = bool(_game.call("claim_mission", "m_s1_serve"))
+	var c_after_dup: BigNumberScript = _game.get("cash_bn") as BigNumberScript
+	_check(
+		"Missions: serve_customers tracks, completes once, grants reward exact once",
+		after_1 and after_2 and rew_once_ok and (not dup_claim) and c_after_dup.eq(c_after_rew) and int(completed_counts.get("m_s1_serve", 0)) == 1 and progress_count[0] >= 1,
+		"a1=%s a2=%s rew=%s dup=%s cnt=%d" % [str(after_1), str(after_2), str(rew_once_ok), str(dup_claim), int(completed_counts.get("m_s1_serve", 0))]
+	)
+
+	# 2. buy_upgrade + upgrade_level
+	_game.call("add_cash", 10000)
+	_game.call("buy_upgrade", "bakery_speed")
+	_game.call("buy_upgrade", "capacity")
+	var buy_and_lvl_ok: bool = bool(_game.call("is_mission_completed", "m_s1_buy")) and bool(_game.call("is_mission_completed", "m_s1_level"))
+	_check("Missions: buy_upgrade & upgrade_level track and complete", buy_and_lvl_ok)
+
+	# 3. earn_cash (BigNumber) + hire_helper + unlock_station
+	_game.call("debug_jump_to_stage", 4, 0)
+	_game.call("add_cash_bn", BigNumberScript.from_string("50000"))
+	_game.call("buy_helper_upgrade", "shop_boy")
+	_game.call("buy_helper_upgrade", "waiter")
+	var helper_and_station_ok: bool = (
+		bool(_game.call("is_mission_completed", "m_s2_helper"))
+		and bool(_game.call("is_mission_completed", "m_s4_helper"))
+		and bool(_game.call("is_mission_completed", "m_s4_station"))
+	)
+	_game.call("debug_jump_to_stage", 7, 0)
+	_game.call("add_cash_bn", BigNumberScript.from_string("1e9"))
+	var earn_bn_ok: bool = bool(_game.call("is_mission_completed", "m_s7_earn"))
+	_check(
+		"Missions: earn_cash (BigNumber), hire_helper & unlock_station track accurately",
+		helper_and_station_ok and earn_bn_ok,
+		"hlp_st=%s earn_bn=%s" % [str(helper_and_station_ok), str(earn_bn_ok)]
+	)
+
+	# 4. Save/Load persistence + Prestige reset
+	_game.call("save_game")
+	(_game.get("_completed_missions") as Dictionary).clear()
+	_game.call("load_game")
+	var persist_ok: bool = bool(_game.call("is_mission_completed", "m_s1_serve")) and bool(_game.call("is_mission_completed", "m_s7_earn"))
+	_game.call("do_prestige")
+	var prestige_reset_ok: bool = (
+		(not bool(_game.call("is_mission_completed", "m_s1_serve")))
+		and (not bool(_game.call("is_mission_completed", "m_s7_earn")))
+		and int(_game.get("_mission_lifetime_customers")) == 0
+	)
+	_check(
+		"Missions: persist across save/load and reset cleanly on prestige",
+		persist_ok and prestige_reset_ok,
+		"persist=%s prestige_reset=%s" % [str(persist_ok), str(prestige_reset_ok)]
+	)
+
+	# 5. Missions tab in DailyGoalsDrawer displays stage missions cleanly with Latin digits
+	var dg_drawer: Control = _hud.call("get_daily_goals_drawer") as Control
+	dg_drawer.call("open_drawer", "missions")
+	await _advance_process_frames(3)
+	var m_cards := dg_drawer.find_children("MissionCard_*", "PanelContainer", true, false)
+	var drawer_ok: bool = dg_drawer.visible and m_cards.size() >= 3
+	dg_drawer.call("close_drawer")
+	_check("Missions: DailyGoalsDrawer Missions tab renders stage missions (%d cards)" % m_cards.size(), drawer_ok)
+
+	_game.disconnect("mission_completed", on_comp)
+	_game.disconnect("mission_progress", on_prog)
+
+
+# ---------------------------------------------------------------------------
+# Top HUD Progress Bar (no overlap, 0% -> monotonic -> 100% only at gate ready)
+# ---------------------------------------------------------------------------
+func _test_top_hud_progress_bar() -> void:
+	await _reset_clean()
+	await _advance_process_frames(4)
+
+	var prog_panel: Control = _hud.call("get_stage_progress_panel") as Control
+	var pct_lbl: Label = _hud.call("get_stage_progress_percent_label") as Label
+	var miss_lbl: Label = _hud.call("get_stage_progress_missing_label") as Label
+	var stage_tag: Control = _hud.get_node_or_null("Root/StageTag") as Control
+	var wallet: Control = _hud.get_node_or_null("Root/Wallet") as Control
+	var menu_btn: Control = _hud.call("get_menu_button") as Control
+	var stack_badge: Control = _hud.get_node_or_null("Root/StackBadge") as Control
+	var name_plaque: Control = _hud.get_node_or_null("Root/PlayerNamePlaque") as Control
+
+	var p_rect: Rect2 = prog_panel.get_global_rect() if prog_panel != null else Rect2()
+	var top_ok: bool = prog_panel != null and prog_panel.is_visible_in_tree() and p_rect.position.y < 100.0 and p_rect.size.x > 300.0
+	var no_overlap: bool = true
+	for other in [stage_tag, wallet, menu_btn, stack_badge, name_plaque]:
+		if other != null and other.is_visible_in_tree():
+			if p_rect.intersects(other.get_global_rect()):
+				no_overlap = false
+	_check(
+		"Top HUD Progress Bar: exists at top and does NOT overlap StageTag/Wallet/Menu/Stack/Name",
+		top_ok and no_overlap,
+		"rect=%s no_overlap=%s" % [str(p_rect), str(no_overlap)]
+	)
+
+	# Fresh Stage 1 -> exact 0% and missing text names a real missing requirement
+	var pct0: int = int(_hud.call("get_stage_progress_percent"))
+	var miss0: String = miss_lbl.text if miss_lbl != null else ""
+	var fresh_ok: bool = pct0 == 0 and pct_lbl.text == "0%" and miss0.begins_with("ناقص:") and miss0.length() > 8
+
+	# Advance monotonically through missions, pads, and 60% station upgrades
+	_game.call("add_cash", 1000000)
+	_game.call("record_customer_served", "sandwich", 0)
+	await _wait_process_seconds(0.24)
+	var pct1: int = int(_hud.call("get_stage_progress_percent"))
+
+	_game.call("record_customer_served", "sandwich", 0)
+	_game.call("complete_pad", "upgrade_bakery_speed")
+	_game.call("complete_pad", "upgrade_capacity")
+	await _wait_process_seconds(0.24)
+	var pct2: int = int(_hud.call("get_stage_progress_percent"))
+
+	_game.call("complete_pad", "upgrade_production_speed")
+	for st_id in ["bakery", "taameya", "assembly"]:
+		for ax in ["speed", "capacity", "quality"]:
+			for _k in range(3):
+				_game.call("buy_station_upgrade", st_id, ax)
+	await _wait_process_seconds(0.24)
+	var pct3: int = int(_hud.call("get_stage_progress_percent"))
+	var not_100_yet: bool = pct3 < 100 and (not bool(_game.call("is_pad_soft_gate_met", "stage_1_transform")))
+
+	# Complete remaining station upgrades to hit 60% -> hits exact 100% & shows ready text & guide arrow guides to transform pad!
+	for st_id in ["counter", "tables"]:
+		for ax in ["speed", "capacity", "quality"]:
+			for _k in range(3):
+				_game.call("buy_station_upgrade", st_id, ax)
+	await _wait_process_seconds(0.26)
+	var pct4: int = int(_hud.call("get_stage_progress_percent"))
+	var miss4: String = miss_lbl.text if miss_lbl != null else ""
+	var guide: Node = _loop.get_node_or_null("GuideArrow")
+	if guide != null:
+		guide.call("_update_target")
+	var guiding_transform: bool = guide != null and bool(guide.call("is_guiding_to_transform_pad"))
+	var mono_ok: bool = pct0 == 0 and pct1 > pct0 and pct2 > pct1 and pct3 > pct2 and not_100_yet and pct4 == 100
+	var ready_txt_ok: bool = miss4 == "جاهز: افتح المرحلة الجديدة" and pct_lbl.text == "100%"
+
+	_check(
+		"Top HUD Progress Bar: 0% -> monotonic rise -> 100% only at gate ready + GuideArrow to transform",
+		fresh_ok and mono_ok and ready_txt_ok and guiding_transform,
+		"pcts=%d->%d->%d->%d->%d miss0='%s' miss4='%s' guide=%s" % [pct0, pct1, pct2, pct3, pct4, miss0, miss4, str(guiding_transform)]
+	)

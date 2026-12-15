@@ -9,6 +9,8 @@ Read: `docs/testing.md`.
 
 Suites are tracked in `tests/` (`logs/` holds gitignored outputs and screenshots). `godot` below is the Godot 4.8 console executable.
 
+**Rule: run every Godot test headless.** Every Godot test (touchtest, unit tests, screenshot captures, anything else) must run with `--headless`. Never open a visible game window for testing, and never launch anything on a phone for testing. If a test needs rendering, run it with `--headless` or an offscreen display driver, never a visible window.
+
 ## Steps
 
 1. Load check: `godot --headless --path . --quit`. Any `SCRIPT ERROR` / parse error must be fixed first.
@@ -23,10 +25,10 @@ Suites are tracked in `tests/` (`logs/` holds gitignored outputs and screenshots
    - `godot --headless --path . --script tests/feature_audit.gd`
    - `godot --headless --path . --script tests/upgrade_audit.gd`
    - `godot --headless --path . --script tests/economy_sim.gd`
-   - `godot --path . --resolution 540x960 --script tests/flowtest.gd`
-   - `godot --path . --resolution 540x960 --script tests/touchtest.gd`
-   - `godot --path . --resolution 540x960 --script tests/menu_test.gd`
-   - `godot --path . --resolution 540x960 --script tests/profile_upgraded.gd`
+   - `godot --headless --path . --script tests/flowtest.gd`
+   - `godot --headless --path . --script tests/touchtest.gd`
+   - `godot --headless --path . --script tests/menu_test.gd`
+   - `godot --headless --path . --script tests/profile_upgraded.gd`
 4. Read the `*_SUMMARY passed=.. failed=.. total=..` line (or the per-generation report from `economy_sim`). Exit code 0 means no failures.
 5. If a suite fails, open only the script under test named in the failing check.
 

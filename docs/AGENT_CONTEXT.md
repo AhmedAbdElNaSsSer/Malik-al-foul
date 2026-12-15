@@ -52,6 +52,7 @@ Workspace skills live in `.agents/skills/<name>/SKILL.md`:
 - Performance: batch static geometry, pool repeated nodes, no per-frame allocations, throttle UI (0.12 s) and AI (~15 Hz). See [performance.md](performance.md).
 - Do not change the visual design language; reuse `UIStyle`.
 - `.md` documentation is written in English.
+- Run every Godot test headless (`--headless`): never open a visible game window for testing, and never launch anything on a phone for testing. See [testing.md](testing.md).
 
 ## Checks
 

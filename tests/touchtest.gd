@@ -2,8 +2,9 @@ extends SceneTree
 
 ## 18-check touch / joystick / pinch-zoom / smooth-scroll suite for "ملك الفول".
 ## Uses ONLY InputEventScreenTouch and InputEventScreenDrag via Input.parse_input_event!
+## Each synthetic event is flushed immediately so it is delivered before the test continues.
 ## Run:
-##   godot --path . --script tests/touchtest.gd --resolution 540x960
+##   godot --headless --path . --script tests/touchtest.gd
 
 const TOTAL_CHECKS: int = 26
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
@@ -47,6 +48,8 @@ func _send_touch(index: int, canvas_pos: Vector2, pressed: bool, canceled: bool 
 	ev.pressed = pressed
 	ev.canceled = canceled
 	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	# Deliver the synthetic event now; otherwise it can stay queued until a later frame and reach the game after the checks that follow it.
 
 
 func _send_drag(index: int, canvas_pos: Vector2, rel_canvas: Vector2 = Vector2.ZERO) -> void:
@@ -55,6 +58,8 @@ func _send_drag(index: int, canvas_pos: Vector2, rel_canvas: Vector2 = Vector2.Z
 	ev.position = _canvas_to_event_pos(canvas_pos)
 	ev.relative = root.get_screen_transform().basis_xform(rel_canvas)
 	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	# Deliver the synthetic event now; otherwise it can stay queued until a later frame and reach the game after the checks that follow it.
 
 
 func _send_mouse_button(canvas_pos: Vector2, pressed: bool, button_idx: int = MOUSE_BUTTON_LEFT) -> void:
@@ -65,6 +70,8 @@ func _send_mouse_button(canvas_pos: Vector2, pressed: bool, button_idx: int = MO
 	ev.global_position = ev.position
 	ev.pressed = pressed
 	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	# Deliver the synthetic event now; otherwise it can stay queued until a later frame and reach the game after the checks that follow it.
 
 
 func _send_mouse_motion(canvas_pos: Vector2, rel_canvas: Vector2 = Vector2.ZERO) -> void:
@@ -74,6 +81,8 @@ func _send_mouse_motion(canvas_pos: Vector2, rel_canvas: Vector2 = Vector2.ZERO)
 	ev.global_position = ev.position
 	ev.relative = root.get_screen_transform().basis_xform(rel_canvas)
 	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	# Deliver the synthetic event now; otherwise it can stay queued until a later frame and reach the game after the checks that follow it.
 
 
 func _tap_control(ctrl: Control, finger: int = 0) -> void:

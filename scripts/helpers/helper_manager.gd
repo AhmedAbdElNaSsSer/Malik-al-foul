@@ -72,6 +72,8 @@ func _connect_game_signals() -> void:
 		return
 	if game.has_signal("helper_unlocked") and not game.is_connected("helper_unlocked", _on_helper_unlocked):
 		game.connect("helper_unlocked", _on_helper_unlocked)
+	if game.has_signal("conveyor_unlocked") and not game.is_connected("conveyor_unlocked", _on_conveyor_unlocked):
+		game.connect("conveyor_unlocked", _on_conveyor_unlocked)
 	if game.has_signal("pad_completed") and not game.is_connected("pad_completed", _on_pad_completed):
 		game.connect("pad_completed", _on_pad_completed)
 	if game.has_signal("stage_changed") and not game.is_connected("stage_changed", _on_stage_changed):
@@ -88,6 +90,11 @@ func _connect_game_signals() -> void:
 
 func _on_helper_unlocked(_helper_id: String, _level: int) -> void:
 	refresh_helpers()
+
+
+func _on_conveyor_unlocked(_conveyor_id: String, _machine_id: String) -> void:
+	if _conveyor != null:
+		_conveyor.refresh_machine_visibility()
 
 
 func _on_pad_completed(_id: String) -> void:

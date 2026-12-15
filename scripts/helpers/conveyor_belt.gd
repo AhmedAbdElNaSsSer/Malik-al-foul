@@ -1,7 +1,9 @@
 extends Node3D
-## Flat-shaded low-poly Rear Conveyor Belt Network behind EVERY active/unlocked machine.
-## All spurs connect into a rear wall trunk (z = -7.35, behind the behind-cart cook lane)
-## and feed cleanly into the cart's left/right rear intake chutes, keeping cook_spot unobstructed.
+## Flat-shaded low-poly Rear Conveyor Belt Network behind machines whose conveyor upgrade is owned.
+## At game start (before buying any conveyor upgrade), NO belt meshes are visible or active.
+## Each machine ("bakery", "taameya", "potato", "egg", "pickles", "platter") reveals its own
+## rear spur + trunk link immediately upon purchasing its conveyor upgrade (zero world rebuild).
+## The "conveyor" helper (Levels 1..5) boosts transport speed across all installed belts.
 ## Uses pooled MultiMeshInstance3D per item kind with zero per-frame heap allocations.
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
@@ -15,10 +17,22 @@ var _active: bool = false
 var _level: int = 0
 var _configured: bool = false
 
-# Mesh container nodes
-var _core_root: Node3D
-var _core_matte: MeshInstance3D
-var _core_metal: MeshInstance3D
+# Independent per-machine & shared-trunk mesh container nodes (all hidden until bought)
+var _bakery_spur_root: Node3D
+var _bakery_spur_matte: MeshInstance3D
+var _bakery_spur_metal: MeshInstance3D
+
+var _left_cart_trunk_root: Node3D
+var _left_cart_trunk_matte: MeshInstance3D
+var _left_cart_trunk_metal: MeshInstance3D
+
+var _taameya_spur_root: Node3D
+var _taameya_spur_matte: MeshInstance3D
+var _taameya_spur_metal: MeshInstance3D
+
+var _right_cart_trunk_root: Node3D
+var _right_cart_trunk_matte: MeshInstance3D
+var _right_cart_trunk_metal: MeshInstance3D
 
 var _left_north_root: Node3D
 var _left_north_matte: MeshInstance3D
@@ -54,7 +68,7 @@ var _mmi_nodes: Array[MultiMeshInstance3D] = []
 var _slot_pools: Array[PackedFloat32Array] = []
 var _active_counts: PackedInt32Array = PackedInt32Array()
 var _spawn_timers: PackedFloat32Array = PackedFloat32Array()
-var _machine_active: Array[bool] = [true, true, false, false, false, false]
+var _machine_active: Array[bool] = [false, false, false, false, false, false]
 var _waypoints: Array[PackedVector3Array] = []
 var _seg_cum_dists: Array[PackedFloat32Array] = []
 var _total_lengths: PackedFloat32Array = PackedFloat32Array()
@@ -74,8 +88,6 @@ func _ready() -> void:
 	if not _configured:
 		_configure_default_layout()
 	refresh_machine_visibility()
-	visible = true
-	set_physics_process(true)
 
 
 func _init_pools() -> void:
@@ -96,19 +108,29 @@ func _init_pools() -> void:
 			slots[s] = -1.0
 		_slot_pools.append(slots)
 		_active_counts[i] = 0
-		_spawn_timers[i] = 0.6 + float(i) * 0.35
-		_machine_active[i] = (i < 2)
+		_spawn_timers[i] = 0.25 + float(i) * 0.15
+		_machine_active[i] = false
 		_waypoints.append(PackedVector3Array())
 		_seg_cum_dists.append(PackedFloat32Array())
 		_total_lengths[i] = 1.0
 
 
 func _build_nodes() -> void:
-	_core_root = Node3D.new()
-	_core_root.name = "CoreRearNetwork"
-	add_child(_core_root)
-	_core_matte = _add_mesh_child(_core_root, "CoreMatte")
-	_core_metal = _add_mesh_child(_core_root, "CoreMetal")
+	_bakery_spur_root = _add_group_node("BakerySpur", false)
+	_bakery_spur_matte = _add_mesh_child(_bakery_spur_root, "BakerySpurMatte")
+	_bakery_spur_metal = _add_mesh_child(_bakery_spur_root, "BakerySpurMetal")
+
+	_left_cart_trunk_root = _add_group_node("LeftCartTrunk", false)
+	_left_cart_trunk_matte = _add_mesh_child(_left_cart_trunk_root, "LeftCartTrunkMatte")
+	_left_cart_trunk_metal = _add_mesh_child(_left_cart_trunk_root, "LeftCartTrunkMetal")
+
+	_taameya_spur_root = _add_group_node("TaameyaSpur", false)
+	_taameya_spur_matte = _add_mesh_child(_taameya_spur_root, "TaameyaSpurMatte")
+	_taameya_spur_metal = _add_mesh_child(_taameya_spur_root, "TaameyaSpurMetal")
+
+	_right_cart_trunk_root = _add_group_node("RightCartTrunk", false)
+	_right_cart_trunk_matte = _add_mesh_child(_right_cart_trunk_root, "RightCartTrunkMatte")
+	_right_cart_trunk_metal = _add_mesh_child(_right_cart_trunk_root, "RightCartTrunkMetal")
 
 	_left_north_root = _add_group_node("LeftNorthTrunk", false)
 	_left_north_matte = _add_mesh_child(_left_north_root, "LeftNorthMatte")
@@ -149,7 +171,7 @@ func _build_nodes() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Conveyor_%s_MultiMesh" % item_kind.capitalize()
 		mmi.multimesh = mm
-		mmi.visible = (i < 2)
+		mmi.visible = false
 		add_child(mmi)
 
 		_multimeshes.append(mm)
@@ -235,20 +257,33 @@ func configure_for_stage(_stage_num: int, layout: Dictionary) -> void:
 	_set_machine_waypoints(4, PackedVector3Array([pickles_back, pickles_trunk, cart_right_corner, cart_right_intake]))
 	_set_machine_waypoints(5, PackedVector3Array([platter_back, platter_trunk, rear_nw_corner, cart_left_corner, cart_left_intake]))
 
-	# Build non-overlapping physical belt meshes (zero legs in cook_spot (-1.6, 0, -6.80))
+	# Build non-overlapping, per-machine toggleable belt meshes (zero legs in cook_spot)
 	_build_segment_group(
-		[
-			[bakery_back, bakery_trunk],
-			[bakery_trunk, cart_left_corner],
-			[cart_left_corner, cart_left_intake],
-			[cart_left_corner, cart_right_corner],
-			[taameya_back, taameya_trunk],
-			[taameya_trunk, cart_right_corner],
-			[cart_right_corner, cart_right_intake],
-		],
-		[bakery_back, bakery_trunk, cart_left_intake, taameya_back, taameya_trunk, cart_right_intake],
-		_core_matte,
-		_core_metal,
+		[[bakery_back, bakery_trunk]],
+		[bakery_back],
+		_bakery_spur_matte,
+		_bakery_spur_metal,
+		LoopMeshes.COL_CART_TEAL
+	)
+	_build_segment_group(
+		[[bakery_trunk, cart_left_corner], [cart_left_corner, cart_left_intake]],
+		[bakery_trunk, cart_left_intake],
+		_left_cart_trunk_matte,
+		_left_cart_trunk_metal,
+		LoopMeshes.COL_CART_TEAL
+	)
+	_build_segment_group(
+		[[taameya_back, taameya_trunk]],
+		[taameya_back],
+		_taameya_spur_matte,
+		_taameya_spur_metal,
+		LoopMeshes.COL_CART_TEAL
+	)
+	_build_segment_group(
+		[[taameya_trunk, cart_right_corner], [cart_right_corner, cart_right_intake]],
+		[taameya_trunk, cart_right_intake],
+		_right_cart_trunk_matte,
+		_right_cart_trunk_metal,
 		LoopMeshes.COL_CART_TEAL
 	)
 
@@ -333,8 +368,6 @@ func _set_machine_waypoints(idx: int, pts: PackedVector3Array) -> void:
 func set_active(active: bool, helper_level: int = 1) -> void:
 	_active = active
 	_level = maxi(1, helper_level) if active else 0
-	visible = true
-	set_physics_process(true)
 	refresh_machine_visibility()
 
 
@@ -352,11 +385,18 @@ func is_lane2_active() -> bool:
 
 
 func is_network_visible() -> bool:
-	return visible
+	return visible and get_active_lane_count() > 0
 
 
 func is_boosted() -> bool:
 	return _level > 0
+
+
+func get_speed_multiplier() -> float:
+	if _level <= 0:
+		return 1.0
+	var boosted_int: float = maxf(0.45, 1.60 - float(_level - 1) * 0.2875)
+	return 2.2 / boosted_int
 
 
 func get_in_flight_bread_count() -> int:
@@ -365,6 +405,13 @@ func get_in_flight_bread_count() -> int:
 
 func get_in_flight_taameya_count() -> int:
 	return _active_counts[1]
+
+
+func get_in_flight_count(machine_id: String) -> int:
+	var idx := MACHINE_IDS.find(machine_id)
+	if idx < 0:
+		return 0
+	return _active_counts[idx]
 
 
 func get_active_lane_count() -> int:
@@ -382,6 +429,25 @@ func is_machine_linked(machine_id: String) -> bool:
 	return _machine_active[idx]
 
 
+func is_machine_belt_visible(machine_id: String) -> bool:
+	if not visible:
+		return false
+	match machine_id:
+		"bakery":
+			return _bakery_spur_root != null and _bakery_spur_root.visible and _left_cart_trunk_root != null and _left_cart_trunk_root.visible
+		"taameya":
+			return _taameya_spur_root != null and _taameya_spur_root.visible and _right_cart_trunk_root != null and _right_cart_trunk_root.visible
+		"potato":
+			return _potato_spur_root != null and _potato_spur_root.visible
+		"egg":
+			return _egg_spur_root != null and _egg_spur_root.visible
+		"pickles":
+			return _pickles_spur_root != null and _pickles_spur_root.visible
+		"platter":
+			return _platter_spur_root != null and _platter_spur_root.visible
+	return false
+
+
 func get_machine_conveyors() -> Dictionary:
 	var out: Dictionary = {}
 	for i in 6:
@@ -389,7 +455,7 @@ func get_machine_conveyors() -> Dictionary:
 		var act: bool = _machine_active[i]
 		out[m_id] = {
 			"active": act,
-			"visible": act,
+			"visible": is_machine_belt_visible(m_id),
 			"linked_to_cart": act,
 			"waypoints": _waypoints[i],
 		}
@@ -402,7 +468,7 @@ func clear_all_items() -> void:
 		for s in POOL_SIZE:
 			slots[s] = -1.0
 		_active_counts[i] = 0
-		_spawn_timers[i] = 0.6 + float(i) * 0.35
+		_spawn_timers[i] = 0.25 + float(i) * 0.15
 		if i < _multimeshes.size() and _multimeshes[i] != null:
 			_multimeshes[i].visible_instance_count = 0
 	refresh_machine_visibility()
@@ -410,20 +476,32 @@ func clear_all_items() -> void:
 
 func refresh_machine_visibility() -> void:
 	var g := _get_game()
-	var potato_on := _query_station_unlocked(g, "potato")
-	var egg_on := _query_station_unlocked(g, "egg")
-	var pickles_on := _query_station_unlocked(g, "pickles")
-	var platter_on := _query_station_unlocked(g, "platter")
+	var bakery_on := _query_conveyor_unlocked(g, "bakery")
+	var taameya_on := _query_conveyor_unlocked(g, "taameya")
+	var potato_on := _query_station_unlocked(g, "potato") and _query_conveyor_unlocked(g, "potato")
+	var egg_on := _query_station_unlocked(g, "egg") and _query_conveyor_unlocked(g, "egg")
+	var pickles_on := _query_station_unlocked(g, "pickles") and _query_conveyor_unlocked(g, "pickles")
+	var platter_on := _query_station_unlocked(g, "platter") and _query_conveyor_unlocked(g, "platter")
 
-	_machine_active[0] = true
-	_machine_active[1] = true
+	_machine_active[0] = bakery_on
+	_machine_active[1] = taameya_on
 	_machine_active[2] = potato_on
 	_machine_active[3] = egg_on
 	_machine_active[4] = pickles_on
 	_machine_active[5] = platter_on
 
-	if _core_root != null:
-		_core_root.visible = true
+	var any_left := bakery_on or potato_on or egg_on or platter_on
+	var any_right := taameya_on or pickles_on
+	var any_on := any_left or any_right
+
+	if _bakery_spur_root != null:
+		_bakery_spur_root.visible = bakery_on
+	if _left_cart_trunk_root != null:
+		_left_cart_trunk_root.visible = any_left
+	if _taameya_spur_root != null:
+		_taameya_spur_root.visible = taameya_on
+	if _right_cart_trunk_root != null:
+		_right_cart_trunk_root.visible = any_right
 	if _left_north_root != null:
 		_left_north_root.visible = (potato_on or egg_on or platter_on)
 	if _left_mid_root != null:
@@ -439,17 +517,15 @@ func refresh_machine_visibility() -> void:
 	if _platter_spur_root != null:
 		_platter_spur_root.visible = platter_on
 
+	visible = any_on
+	set_physics_process(any_on)
+
 	for i in 6:
 		var active_m: bool = _machine_active[i]
 		if i < _mmi_nodes.size() and _mmi_nodes[i] != null:
 			_mmi_nodes[i].visible = active_m
 		if not active_m and _active_counts[i] > 0:
-			var slots: PackedFloat32Array = _slot_pools[i]
-			for s in POOL_SIZE:
-				slots[s] = -1.0
-			_active_counts[i] = 0
-			if i < _multimeshes.size() and _multimeshes[i] != null:
-				_multimeshes[i].visible_instance_count = 0
+			_clear_machine_slots(i)
 
 
 func _query_station_unlocked(g: Node, station_id: String) -> bool:
@@ -458,14 +534,22 @@ func _query_station_unlocked(g: Node, station_id: String) -> bool:
 	return false
 
 
+func _query_conveyor_unlocked(g: Node, machine_id: String) -> bool:
+	if g != null and g.has_method("is_conveyor_unlocked"):
+		return bool(g.call("is_conveyor_unlocked", machine_id))
+	return false
+
+
 func _physics_process(delta: float) -> void:
+	if not visible:
+		return
 	if not _ensure_loop_refs():
 		return
 	if _cooking == null:
 		return
 
-	var interval: float = 3.4
-	var travel_time: float = 1.8
+	var interval: float = 2.2
+	var travel_time: float = 1.5
 	if _level > 0:
 		interval = maxf(0.45, 1.60 - float(_level - 1) * 0.2875)
 		travel_time = maxf(0.55, 1.10 - float(_level - 1) * 0.1375)
@@ -498,8 +582,7 @@ func _try_spawn_machine(m_idx: int) -> void:
 		0: # Bakery -> Bread
 			if _bakery == null:
 				return
-			var min_bread := 2 if _level <= 0 else 1
-			if int(_bakery.call("get_bread_count")) < min_bread:
+			if int(_bakery.call("get_bread_count")) < 1:
 				return
 			var cur_b := int(_cooking.call("get_bread_buffer"))
 			if cur_b + _active_counts[0] >= _get_max_bread():
@@ -521,8 +604,7 @@ func _try_spawn_machine(m_idx: int) -> void:
 			var st: Node = _get_extra_station(kind)
 			if st == null or not st.visible or not st.has_method("get_item_count"):
 				return
-			var min_stock := 2 if _level <= 0 else 1
-			if int(st.call("get_item_count")) < min_stock:
+			if int(st.call("get_item_count")) < 1:
 				return
 			if st.has_method("take_item_for_helper") and int(st.call("take_item_for_helper", 1)) > 0:
 				slots[free_idx] = 0.0

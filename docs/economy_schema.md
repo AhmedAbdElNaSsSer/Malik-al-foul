@@ -23,6 +23,7 @@ This document describes the data-driven economy configuration in `data/economy.j
 | `sub_upgrades` | `Dictionary` | Prerequisite sub-upgrades required before unlocking certain main upgrades. |
 | `upgrades` | `Dictionary` | Player track upgrades and specialty menu upgrades, with optional `requires[]`, `use_stage_cost_scale`, and `growth_override`. |
 | `stations` | `Dictionary` | 10 stations (5 core + 5 unlockable) with `speed`, `capacity`, and `quality` axes. |
+| `conveyor_upgrades` | `Dictionary` | Per-machine one-time conveyor belt hardware upgrades (`conveyor_bakery`, `conveyor_taameya`, `conveyor_potato`, `conveyor_egg`, `conveyor_pickles`, `conveyor_platter`) with `machine_id`, Arabic `label`/`description`, `unlock_level`, `base_cost`, optional `early_mult`, and `requires[]`. |
 | `helpers` | `Dictionary` | All helpers, managers, branch managers (Stages 7..16), plus 5 active roles (`cook`, `cleaner`, `tea_boy`, `fryer_chef`, `cashier`). |
 | `decor_sets` | `Dictionary` | Per-stage decor purchases (`lights`, `plants`, `banners`, `lanterns`). |
 | `prestige_perks` | `Dictionary` | Permanent star-shop perks (`start_helper`, `offline_cap`, `income_boost`). |
@@ -89,7 +90,7 @@ Where:
 - `n` is the 1-based purchase index:
   - 1-based tracks (`upgrades` except specialty, `stations`): `n = current_level` (so first purchase at level 1 uses `r^0 = 1`).
   - 0-based tracks (specialty upgrades, `helpers`): `n = current_level + 1` (so first purchase at level 0 uses `r^0 = 1`).
-  - One-time `sub_upgrades`: `n = 1` (`r^0 = 1`).
+  - One-time `sub_upgrades` and `conveyor_upgrades`: `n = 1` (`r^0 = 1`).
 - `round5(x)`:
   - For `x < 1e6`: rounds to the nearest multiple of `5` (minimum `5`).
   - For `x >= 1e6`: rounds cleanly to 4 significant digits.
@@ -141,6 +142,7 @@ Pads, main upgrades, and sub-upgrades all support a uniform `requires` array eva
 | `"sub_upgrade"` | `id` | `is_sub_upgrade_completed(id)` |
 | `"upgrade"` | `id`, optional `level` (default `1`) | `upgrade_level(id) >= level` |
 | `"station"` | `id`, optional `axis` (default `"speed"`), optional `level` (default `1`) | `station_level(id, axis) >= level` |
+| `"station_unlocked"` | `id` | `is_station_unlocked(id)` |
 | `"helper"` | `id`, optional `level` (default `1`) | `helper_level(id) >= level` |
 | `"pad"` | `id` | `is_pad_completed(id)` |
 | `"stage"` | `stage` or `level` | `max_stage_unlocked >= stage` |
@@ -148,6 +150,12 @@ Pads, main upgrades, and sub-upgrades all support a uniform `requires` array eva
 
 - **Transform / Final Pads**: Every stage's 4th pad sets `"is_final_pad": true` and lists both its stage's 3 earlier `"pad"` entries AND `{"type": "station_upgrades_share", "stage": N, "share": 0.6}` in `"requires"`. When below 60%, `get_missing_requirements()` outputs `"ترقيات المحطات X% / 60%"` with Latin digits.
 - **Sub-Upgrades**: Defined under `"sub_upgrades"` with `parent_upgrade`, `base_cost`, `unlock_level`, optional `price_bonus`, `bonus_desc`, and `requires[]`. Main upgrades such as `tool_power`, `foul_oil`, `shakshuka_menu`, `ghee_foul_menu`, and `royal_menu` enforce their prerequisite sub-upgrades in both `buy_upgrade()` and `get_cheapest_upgrade_id()`. Additional stage-unlocked minor sub-upgrades bridge affordability gaps between major pads and station upgrades across Stages 2..16.
+- **Per-Machine Conveyor Upgrades vs. `conveyor` Helper**:
+  - At Stage 1 (new game), **no conveyor belts exist or render** behind any machine; all transport is manual (player or carrier helpers).
+  - Each production machine (`bakery`, `taameya`, `potato`, `egg`, `pickles`, `platter`) has its own one-time purchase under `"conveyor_upgrades"` (`conveyor_bakery` and `conveyor_taameya` at `unlock_level: 3`, `conveyor_potato` and `conveyor_egg` at `unlock_level: 4`, `conveyor_pickles` at `unlock_level: 5`, `conveyor_platter` at `unlock_level: 6`), shown in the **Stations** tab of `UpgradesDrawer`.
+  - Buying a machine's conveyor upgrade immediately reveals that machine's belt spur + rear trunk link to the cooking cart (zero world rebuild) and begins transporting its output automatically.
+  - The existing `"conveyor"` helper (`سير متحرك`, unlocked via the Stage 3 `unlock_conveyor` pad or Helpers tab, `Lv 1..5`) acts as the **Conveyor Drive / Speed Boost** across all installed machine belts, shortening spawn intervals (`2.2s -> 1.60s..0.45s`) and belt travel time (`1.5s -> 1.10s..0.55s`) without spawning unpurchased machine belts.
+  - `"unlocked_conveyors"` is stored as an additive field in Save Version 2 (old saves default to `{}` with all other progress preserved) and is wiped on Prestige (`do_prestige()`) and New Game (`reset_save()`).
 
 ---
 
@@ -196,6 +204,7 @@ Stages 11..16 use derived layouts in `StageLayouts` and include `branch_manager_
 - `"lifetime_earnings"`: `BigNumber.to_save_string()`
 - `"total_stars_earned"`: `int`
 - `"completed_sub_upgrades"`: `Dictionary<String, bool>`
+- `"unlocked_conveyors"`: `Dictionary<String, bool>` (additive; absent in older v2 saves -> treated as `{}`)
 - `"pad_paid"`: `Dictionary<String, String>` (`BigNumber.to_save_string()`)
 - `"branch_passive_cash"`: `Dictionary<String, String>` (`BigNumber.to_save_string()`)
 - `"character"`: `{"name": String, "character": String, "skin": String, "outfit": String}`

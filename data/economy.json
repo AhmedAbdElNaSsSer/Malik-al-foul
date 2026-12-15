@@ -4780,7 +4780,7 @@
       "unlock_level": 3,
       "base_cost": 220,
       "max_level": 5,
-      "role": "ينقل العيش تلقائياً من الفرن إلى التحضير"
+      "role": "يرفع سرعة وكفاءة نقل جميع السيور المتحركة المثبتة"
     },
     "tea_boy": {
       "label": "قهوجي",
@@ -5721,6 +5721,104 @@
           "type": "station_upgrades_share",
           "stage": 16,
           "share": 0.6
+        }
+      ]
+    }
+  },
+  "conveyor_upgrades": {
+    "conveyor_bakery": {
+      "machine_id": "bakery",
+      "label": "سير الفرن",
+      "description": "سير متحرك ينقل العيش من الفرن لعربية الفول تلقائياً",
+      "unlock_level": 3,
+      "base_cost": 160,
+      "early_mult": 1.0,
+      "requires": [
+        {
+          "type": "station_unlocked",
+          "id": "bakery"
+        },
+        {
+          "type": "station",
+          "id": "bakery",
+          "axis": "speed",
+          "level": 2
+        }
+      ]
+    },
+    "conveyor_taameya": {
+      "machine_id": "taameya",
+      "label": "سير الطعمية",
+      "description": "سير متحرك ينقل الطعمية من الطاسة لعربية الفول تلقائياً",
+      "unlock_level": 3,
+      "base_cost": 240,
+      "early_mult": 1.0,
+      "requires": [
+        {
+          "type": "station_unlocked",
+          "id": "taameya"
+        },
+        {
+          "type": "station",
+          "id": "taameya",
+          "axis": "speed",
+          "level": 2
+        }
+      ]
+    },
+    "conveyor_potato": {
+      "machine_id": "potato",
+      "label": "سير البطاطس",
+      "description": "سير متحرك ينقل البطاطس من القلاية لعربية الفول تلقائياً",
+      "unlock_level": 4,
+      "base_cost": 850,
+      "early_mult": 1.0,
+      "requires": [
+        {
+          "type": "station_unlocked",
+          "id": "potato"
+        }
+      ]
+    },
+    "conveyor_egg": {
+      "machine_id": "egg",
+      "label": "سير البيض",
+      "description": "سير متحرك ينقل البيض من المحطة لعربية الفول تلقائياً",
+      "unlock_level": 4,
+      "base_cost": 2600,
+      "early_mult": 1.0,
+      "requires": [
+        {
+          "type": "station_unlocked",
+          "id": "egg"
+        }
+      ]
+    },
+    "conveyor_pickles": {
+      "machine_id": "pickles",
+      "label": "سير المخلل",
+      "description": "سير متحرك ينقل المخلل من الركن لعربية الفول تلقائياً",
+      "unlock_level": 5,
+      "base_cost": 420,
+      "early_mult": 1.0,
+      "requires": [
+        {
+          "type": "station_unlocked",
+          "id": "pickles"
+        }
+      ]
+    },
+    "conveyor_platter": {
+      "machine_id": "platter",
+      "label": "سير الأطباق",
+      "description": "سير متحرك ينقل الأطباق العائلية لعربية الفول تلقائياً",
+      "unlock_level": 6,
+      "base_cost": 2100,
+      "early_mult": 1.0,
+      "requires": [
+        {
+          "type": "station_unlocked",
+          "id": "platter"
         }
       ]
     }

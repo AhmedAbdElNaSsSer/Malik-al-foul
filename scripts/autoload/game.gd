@@ -14,6 +14,7 @@ signal station_upgraded(station_id: String, axis: String, level: int)
 signal pad_completed(id: String)
 signal stage_changed(stage_number: int, stage_name: String, is_transformation: bool)
 signal helper_unlocked(helper_id: String, level: int)
+signal conveyor_unlocked(conveyor_id: String, machine_id: String)
 signal decor_unlocked(stage_num: int, decor_id: String)
 signal rush_hour_changed(active: bool, remaining_sec: float, multiplier: float)
 signal daily_goals_updated()
@@ -132,6 +133,7 @@ var _stages_cfg: Array = []
 var _upgrades_cfg: Dictionary = {}
 var _sub_upgrades_cfg: Dictionary = {}
 var _stations_cfg: Dictionary = {}
+var _conveyor_upgrades_cfg: Dictionary = {}
 var _helpers_cfg: Dictionary = {}
 var _decor_cfg: Dictionary = {}
 var _prestige_perks_cfg: Dictionary = {}
@@ -150,6 +152,7 @@ var _completed_sub_upgrades: Dictionary = {}
 var _station_levels: Dictionary = {}
 var _helper_levels: Dictionary = {}
 var _unlocked_stations: Dictionary = {}
+var _unlocked_conveyors: Dictionary = {}
 var _unlocked_decor: Dictionary = {}
 var _prestige_perks: Dictionary = {}
 var _completed_pads: Dictionary = {}
@@ -625,6 +628,9 @@ func are_requirements_met(reqs: Array) -> bool:
 				var axis: String = str(req.get("axis", "speed"))
 				if station_level(req_id, axis) < req_lvl:
 					return false
+			"station_unlocked":
+				if not is_station_unlocked(req_id):
+					return false
 			"helper":
 				if helper_level(req_id) < req_lvl:
 					return false
@@ -669,6 +675,11 @@ func get_missing_requirements(reqs: Array) -> Array[String]:
 					var stcfg: Dictionary = _stations_cfg.get(req_id, {})
 					var stlbl: String = str(stcfg.get("label", req_id))
 					missing.append("%s لفل %s" % [stlbl, format_number(req_lvl)])
+			"station_unlocked":
+				if not is_station_unlocked(req_id):
+					var stcfg_u: Dictionary = _stations_cfg.get(req_id, {})
+					var stlbl_u: String = str(stcfg_u.get("label", req_id))
+					missing.append("فتح %s" % stlbl_u)
 			"helper":
 				if helper_level(req_id) < req_lvl:
 					var hcfg: Dictionary = _helpers_cfg.get(req_id, {})
@@ -934,6 +945,113 @@ func is_station_unlocked(station_id: String) -> bool:
 	if station_id in CORE_STATIONS:
 		return true
 	return bool(_unlocked_stations.get(station_id, false))
+
+
+func get_conveyor_upgrade_ids() -> Array[String]:
+	var ordered: Array[String] = []
+	for cid in ["conveyor_bakery", "conveyor_taameya", "conveyor_potato", "conveyor_egg", "conveyor_pickles", "conveyor_platter"]:
+		if _conveyor_upgrades_cfg.has(cid):
+			ordered.append(cid)
+	for k in _conveyor_upgrades_cfg.keys():
+		var ks := str(k)
+		if not ordered.has(ks):
+			ordered.append(ks)
+	return ordered
+
+
+func get_conveyor_upgrade_id_for_machine(machine_id: String) -> String:
+	for k in _conveyor_upgrades_cfg.keys():
+		var cfg: Dictionary = _conveyor_upgrades_cfg[k]
+		if str(cfg.get("machine_id", "")) == machine_id:
+			return str(k)
+	var candidate := "conveyor_" + machine_id
+	if _conveyor_upgrades_cfg.has(candidate):
+		return candidate
+	return ""
+
+
+func _resolve_conveyor_upgrade_id(id_or_machine: String) -> String:
+	if _conveyor_upgrades_cfg.has(id_or_machine):
+		return id_or_machine
+	return get_conveyor_upgrade_id_for_machine(id_or_machine)
+
+
+func is_conveyor_unlocked(id_or_machine: String) -> bool:
+	var cid: String = _resolve_conveyor_upgrade_id(id_or_machine)
+	if cid.is_empty():
+		return false
+	return bool(_unlocked_conveyors.get(cid, false))
+
+
+func get_conveyor_unlock_level(conveyor_id: String) -> int:
+	var cid: String = _resolve_conveyor_upgrade_id(conveyor_id)
+	var cfg: Dictionary = _conveyor_upgrades_cfg.get(cid, {})
+	return maxi(1, int(cfg.get("unlock_level", 3)))
+
+
+func is_conveyor_unlocked_for_level(conveyor_id: String) -> bool:
+	return get_player_level() >= get_conveyor_unlock_level(conveyor_id)
+
+
+func is_conveyor_requirements_met(conveyor_id: String) -> bool:
+	var cid: String = _resolve_conveyor_upgrade_id(conveyor_id)
+	var cfg: Dictionary = _conveyor_upgrades_cfg.get(cid, {})
+	if cfg.is_empty():
+		return false
+	var reqs: Variant = cfg.get("requires", [])
+	if reqs is Array:
+		return are_requirements_met(reqs as Array)
+	return true
+
+
+func get_conveyor_missing_text(conveyor_id: String) -> String:
+	var cid: String = _resolve_conveyor_upgrade_id(conveyor_id)
+	var cfg: Dictionary = _conveyor_upgrades_cfg.get(cid, {})
+	var reqs: Variant = cfg.get("requires", [])
+	if reqs is Array:
+		return get_missing_requirements_text(reqs as Array)
+	return ""
+
+
+func conveyor_upgrade_cost_bn(conveyor_id: String) -> BigNumberScript:
+	var cid: String = _resolve_conveyor_upgrade_id(conveyor_id)
+	var cfg: Dictionary = _conveyor_upgrades_cfg.get(cid, {})
+	if cfg.is_empty():
+		return BigNumberScript.zero()
+	var base_cost: float = float(cfg.get("base_cost", 160))
+	var s: int = maxi(1, max_stage_unlocked)
+	var scale: float = get_stage_cost_scale(s) if bool(cfg.get("use_stage_cost_scale", true)) else 1.0
+	var early_m: float = _get_early_cost_mult(cfg, s)
+	var r: float = float(cfg.get("growth_override", maxf(float(cfg.get("growth", 1.35)), get_stage_cost_growth_r(s))))
+	var n: int = 1
+	var base_scaled := BigNumberScript.from_float(base_cost * scale * early_m)
+	var mult := BigNumberScript.from_float(r).pow_float(float(n - 1))
+	return base_scaled.mul(mult).round5()
+
+
+func conveyor_upgrade_cost(conveyor_id: String) -> int:
+	return conveyor_upgrade_cost_bn(conveyor_id).to_int()
+
+
+func buy_conveyor_upgrade(conveyor_id: String) -> bool:
+	var cid: String = _resolve_conveyor_upgrade_id(conveyor_id)
+	if cid.is_empty() or not _conveyor_upgrades_cfg.has(cid):
+		return false
+	if is_conveyor_unlocked(cid):
+		return false
+	if not is_conveyor_unlocked_for_level(cid):
+		return false
+	if not is_conveyor_requirements_met(cid):
+		return false
+	var cost_bn := conveyor_upgrade_cost_bn(cid)
+	if not try_spend_bn(cost_bn):
+		return false
+	_unlocked_conveyors[cid] = true
+	var machine_id: String = str((_conveyor_upgrades_cfg[cid] as Dictionary).get("machine_id", ""))
+	_recalculate_stats()
+	conveyor_unlocked.emit(cid, machine_id)
+	mark_dirty()
+	return true
 
 
 func get_item_price_bn(item_kind: String) -> BigNumberScript:
@@ -1449,6 +1567,7 @@ func do_prestige() -> bool:
 	_station_levels.clear()
 	_helper_levels.clear()
 	_unlocked_stations.clear()
+	_unlocked_conveyors.clear()
 	_branch_passive_cash.clear()
 	_completed_sub_upgrades.clear()
 
@@ -1583,6 +1702,7 @@ func save_game() -> bool:
 		"station_levels": _station_levels,
 		"helper_levels": _helper_levels,
 		"unlocked_stations": _unlocked_stations,
+		"unlocked_conveyors": _unlocked_conveyors,
 		"unlocked_decor": _unlocked_decor,
 		"decor_tokens": decor_tokens,
 		"prestige_count": prestige_count,
@@ -1709,6 +1829,7 @@ func load_game(defer_offline_popup: bool = false) -> bool:
 	_station_levels.clear()
 	_helper_levels.clear()
 	_unlocked_stations.clear()
+	_unlocked_conveyors.clear()
 	_unlocked_decor.clear()
 	_prestige_perks.clear()
 	_completed_pads.clear()
@@ -1740,6 +1861,12 @@ func load_game(defer_offline_popup: bool = false) -> bool:
 
 	if data.has("unlocked_stations") and data["unlocked_stations"] is Dictionary:
 		_unlocked_stations = (data["unlocked_stations"] as Dictionary).duplicate()
+
+	if data.has("unlocked_conveyors") and data["unlocked_conveyors"] is Dictionary:
+		var saved_conv: Dictionary = data["unlocked_conveyors"]
+		for key in saved_conv.keys():
+			if bool(saved_conv[key]):
+				_unlocked_conveyors[str(key)] = true
 
 	if data.has("unlocked_decor") and data["unlocked_decor"] is Dictionary:
 		_unlocked_decor = (data["unlocked_decor"] as Dictionary).duplicate()
@@ -1844,6 +1971,7 @@ func reset_save() -> void:
 	_station_levels.clear()
 	_helper_levels.clear()
 	_unlocked_stations.clear()
+	_unlocked_conveyors.clear()
 	_unlocked_decor.clear()
 	_prestige_perks.clear()
 	_branch_passive_cash.clear()
@@ -2199,6 +2327,9 @@ func _load_economy() -> void:
 	if cfg.has("stations") and cfg["stations"] is Dictionary:
 		_stations_cfg = (cfg["stations"] as Dictionary).duplicate(true)
 
+	if cfg.has("conveyor_upgrades") and cfg["conveyor_upgrades"] is Dictionary:
+		_conveyor_upgrades_cfg = (cfg["conveyor_upgrades"] as Dictionary).duplicate(true)
+
 	if cfg.has("helpers") and cfg["helpers"] is Dictionary:
 		_helpers_cfg = (cfg["helpers"] as Dictionary).duplicate(true)
 
@@ -2263,6 +2394,7 @@ func _set_default_economy() -> void:
 	_stage_price_mult = []
 	_prestige_generations_cfg = []
 	_sub_upgrades_cfg = {}
+	_conveyor_upgrades_cfg = {}
 	current_stage = 1
 	max_stage_unlocked = 1
 	_stage_name = "عربية الفول"

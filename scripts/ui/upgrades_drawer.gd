@@ -318,6 +318,8 @@ func _connect_game_signals() -> void:
 	Game.upgrade_changed.connect(_on_upgrade_changed)
 	Game.station_upgraded.connect(_on_station_changed)
 	Game.helper_unlocked.connect(_on_helper_unlocked)
+	if Game.has_signal("conveyor_unlocked"):
+		Game.conveyor_unlocked.connect(_on_conveyor_unlocked)
 	Game.decor_unlocked.connect(_on_decor_changed)
 	Game.stage_changed.connect(_on_stage_changed)
 	Game.daily_goals_updated.connect(_on_daily_updated)
@@ -365,6 +367,11 @@ func _on_station_changed(_st: String, _axis: String, _lvl: int) -> void:
 func _on_helper_unlocked(_h_id: String = "", _lvl: int = 0) -> void:
 	if visible:
 		_refresh_cards_in_place()
+
+
+func _on_conveyor_unlocked(_conv_id: String = "", _machine_id: String = "") -> void:
+	if visible and _active_tab == TAB_STATIONS:
+		_rebuild_list()
 
 
 func _on_decor_changed(_stage: int, _decor: String) -> void:
@@ -716,6 +723,9 @@ func _build_stations_tab() -> void:
 			name_lbl.text = st_label
 			UIStyle.style_label(name_lbl, _fonts.get("cairo"), 30, UIStyle.GREY_INK, true)
 			hbox.add_child(name_lbl)
+			var conv_locked_id: String = Game.get_conveyor_upgrade_id_for_machine(st_id)
+			if not conv_locked_id.is_empty():
+				_build_conveyor_card(conv_locked_id)
 			continue
 
 		_trigger_unlock_feedback_if_new(card, "station:" + st_id, req_level)
@@ -834,6 +844,102 @@ func _build_stations_tab() -> void:
 				ax_lv_lbl.add_theme_color_override("font_color", UIStyle.DARK_GREEN if affordable else UIStyle.GREY_INK)
 			updater.call()
 			_refresh_callbacks.append(updater)
+
+		var conv_id: String = Game.get_conveyor_upgrade_id_for_machine(st_id)
+		if not conv_id.is_empty():
+			_build_conveyor_card(conv_id)
+
+
+func _build_conveyor_card(conv_id: String) -> void:
+	var cfg: Dictionary = Game._conveyor_upgrades_cfg.get(conv_id, {})
+	if cfg.is_empty():
+		return
+	var title_ar: String = str(cfg.get("label", conv_id))
+	var desc_ar: String = str(cfg.get("description", ""))
+	var req_level: int = Game.get_conveyor_unlock_level(conv_id)
+	var level_ok: bool = Game.is_conveyor_unlocked_for_level(conv_id)
+	var owned: bool = Game.is_conveyor_unlocked(conv_id)
+
+	var card := _make_card_panel()
+	card.name = "ConveyorCard_%s" % conv_id
+	_list_box.add_child(card)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 14)
+	card.add_child(_wrap_card_margin(hbox))
+
+	var missing_lbl: Label = null
+	if not level_ok:
+		hbox.add_child(_make_lock_pill(req_level))
+	elif owned:
+		var owned_pill := PanelContainer.new()
+		owned_pill.name = "ConveyorOwnedPill_%s" % conv_id
+		owned_pill.custom_minimum_size = Vector2(210.0, 74.0)
+		owned_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		owned_pill.add_theme_stylebox_override("panel", _sb_btn_owned)
+		hbox.add_child(owned_pill)
+
+		var owned_lbl := Label.new()
+		owned_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		owned_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		owned_lbl.text = "مفعل ✓"
+		UIStyle.style_label(owned_lbl, _fonts.get("cairo"), 26, UIStyle.CREAM, true)
+		owned_pill.add_child(owned_lbl)
+	else:
+		var buy_widgets := _make_price_button(Vector2(210.0, 78.0))
+		var buy_btn: Button = buy_widgets["button"]
+		buy_btn.name = "ConveyorBuyBtn_%s" % conv_id
+		buy_btn.pressed.connect(func() -> void:
+			if _scroll != null and _scroll.should_ignore_button_press():
+				return
+			Game.buy_conveyor_upgrade(conv_id)
+		)
+		hbox.add_child(buy_btn)
+
+		missing_lbl = Label.new()
+		missing_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		missing_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UIStyle.style_label(missing_lbl, _fonts.get("cairo"), 19, UIStyle.RED, true)
+
+		var updater := func() -> void:
+			var cost_bn: BigNumberScript = Game.conveyor_upgrade_cost_bn(conv_id)
+			var reqs_ok: bool = Game.is_conveyor_requirements_met(conv_id)
+			var is_done: bool = Game.is_conveyor_unlocked(conv_id)
+			var affordable: bool = (not is_done) and reqs_ok and Game.cash_bn.gte(cost_bn)
+			_update_price_button(buy_widgets, is_done, affordable, cost_bn, not reqs_ok)
+			if missing_lbl != null:
+				if not reqs_ok and not is_done:
+					var mtxt: String = Game.get_conveyor_missing_text(conv_id)
+					missing_lbl.text = "مقفل — أكمل: %s" % mtxt if not mtxt.is_empty() else "مقفل — أكمل المتطلبات"
+					missing_lbl.visible = true
+				else:
+					missing_lbl.visible = false
+		updater.call()
+		_refresh_callbacks.append(updater)
+		_trigger_unlock_feedback_if_new(card, "conveyor:" + conv_id, req_level)
+
+	var info_box := VBoxContainer.new()
+	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	info_box.add_theme_constant_override("separation", 2)
+	hbox.add_child(info_box)
+
+	var title_lbl := Label.new()
+	title_lbl.text = title_ar
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIStyle.style_label(title_lbl, _fonts.get("cairo"), 28, UIStyle.INK if level_ok else UIStyle.GREY_INK, true)
+	info_box.add_child(title_lbl)
+
+	if not desc_ar.is_empty():
+		var desc_lbl := Label.new()
+		desc_lbl.text = desc_ar
+		desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UIStyle.style_label(desc_lbl, _fonts.get("cairo"), 19, UIStyle.GREY_INK, true)
+		info_box.add_child(desc_lbl)
+
+	if missing_lbl != null:
+		info_box.add_child(missing_lbl)
 
 
 func _build_helpers_tab() -> void:
@@ -1141,6 +1247,9 @@ func _sync_seen_unlocks_initial() -> void:
 	for st_id in STATION_ORDER:
 		if Game.is_station_unlocked_for_level(st_id) and Game.is_station_unlocked(st_id):
 			_unlocked_seen["station:" + st_id] = true
+	for conv_id in Game.get_conveyor_upgrade_ids():
+		if Game.is_conveyor_unlocked_for_level(conv_id):
+			_unlocked_seen["conveyor:" + conv_id] = true
 	for h_id in HELPER_ORDER:
 		if Game.is_helper_unlocked_for_level(h_id):
 			_unlocked_seen["helper:" + h_id] = true

@@ -1069,7 +1069,7 @@ func get_pad_requirement_text(id: String) -> String:
 	return "يتطلب مستوى %s" % format_number(req_lvl)
 
 
-func record_customer_served(_item_kind: String, _cash_earned: int) -> void:
+func record_customer_served(_item_kind: String, _cash_earned: Variant = 0) -> void:
 	_init_daily_goals_if_needed()
 	_increment_daily_goal_by_id("serve_customers", 1)
 	_increment_daily_goal_by_id("serve_items", 1)

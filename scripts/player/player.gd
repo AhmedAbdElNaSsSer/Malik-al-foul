@@ -72,10 +72,23 @@ const SKIN_PALETTE: Dictionary = {
 
 const OUTFIT_PALETTE: Dictionary = {
 	"classic": {"main": Color("#EFE8D8"), "apron": Color("#2C4A6E"), "trim": Color("#203754")},
+	"emerald": {"main": Color("#D1FAE5"), "apron": Color("#065F46"), "trim": Color("#E0B23A")},
+	"royal": {"main": Color("#EEF4F7"), "apron": Color("#1E3A8A"), "trim": Color("#FDE047")},
+	"crimson": {"main": Color("#F2EFE6"), "apron": Color("#881337"), "trim": Color("#FDE68A")},
 	"teal_cairo": {"main": Color("#EFE2C4"), "apron": Color("#2E7A74"), "trim": Color("#E0B23A")},
 	"royal_gold": {"main": Color("#1F4F4C"), "apron": Color("#E0B23A"), "trim": Color("#F4E8CC")},
 	"street_red": {"main": Color("#F2EFE6"), "apron": Color("#B8402F"), "trim": Color("#7E261A")},
 	"alex_blue": {"main": Color("#EEF4F7"), "apron": Color("#2B629B"), "trim": Color("#E0B23A")},
+}
+
+const CHAR_VISUAL_MAP: Dictionary = {
+	"moallem": "moallem",
+	"ostaz": "shab",
+	"shatra": "hagga",
+	"chef": "usta",
+	"shab": "shab",
+	"hagga": "hagga",
+	"usta": "usta",
 }
 
 @onready var _visual: Node3D = $Visual
@@ -386,7 +399,8 @@ func get_current_outfit_id() -> String:
 
 
 func apply_character_appearance(char_id: String, skin_id: String, outfit_id: String) -> void:
-	var c_id: String = char_id if char_id in ["moallem", "shab", "hagga", "usta"] else DEFAULT_CHAR_ID
+	var c_id: String = char_id if CHAR_VISUAL_MAP.has(char_id) else DEFAULT_CHAR_ID
+	var vis_arch: String = str(CHAR_VISUAL_MAP.get(c_id, "moallem"))
 	var s_id: String = skin_id if SKIN_PALETTE.has(skin_id) else DEFAULT_SKIN_ID
 	var o_id: String = outfit_id if OUTFIT_PALETTE.has(outfit_id) else DEFAULT_OUTFIT_ID
 
@@ -403,7 +417,7 @@ func apply_character_appearance(char_id: String, skin_id: String, outfit_id: Str
 	var trim_col: Color = outfit_cfg["trim"]
 
 	var build_scale: float = 1.0
-	match c_id:
+	match vis_arch:
 		"shab":
 			build_scale = 0.96
 		"hagga":
@@ -419,11 +433,11 @@ func apply_character_appearance(char_id: String, skin_id: String, outfit_id: Str
 	_clear_part_meshes(_leg_l, false)
 	_clear_part_meshes(_leg_r, false)
 
-	_build_baked_part(_body, "BodyMesh", _build_character_body_mesh(c_id, skin_col, nose_col, main_col, apron_col, trim_col))
-	_build_baked_part(_arm_l, "ArmLMesh", _build_character_arm_mesh(c_id, skin_col, main_col, apron_col, trim_col))
-	_build_baked_part(_arm_r, "ArmRMesh", _build_character_arm_mesh(c_id, skin_col, main_col, apron_col, trim_col))
-	_build_baked_part(_leg_l, "LegLMesh", _build_character_leg_mesh(c_id, skin_col, main_col, trim_col))
-	_build_baked_part(_leg_r, "LegRMesh", _build_character_leg_mesh(c_id, skin_col, main_col, trim_col))
+	_build_baked_part(_body, "BodyMesh", _build_character_body_mesh(vis_arch, skin_col, nose_col, main_col, apron_col, trim_col))
+	_build_baked_part(_arm_l, "ArmLMesh", _build_character_arm_mesh(vis_arch, skin_col, main_col, apron_col, trim_col))
+	_build_baked_part(_arm_r, "ArmRMesh", _build_character_arm_mesh(vis_arch, skin_col, main_col, apron_col, trim_col))
+	_build_baked_part(_leg_l, "LegLMesh", _build_character_leg_mesh(vis_arch, skin_col, main_col, trim_col))
+	_build_baked_part(_leg_r, "LegRMesh", _build_character_leg_mesh(vis_arch, skin_col, main_col, trim_col))
 
 
 func _on_stage_changed(stage_number: int, _stage_name: String = "", _is_transformation: bool = false) -> void:

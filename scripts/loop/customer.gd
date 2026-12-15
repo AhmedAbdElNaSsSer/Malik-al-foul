@@ -189,7 +189,7 @@ func set_character_type(char_type: String) -> void:
 	if _bubble != null:
 		_bubble.position.y = _bubble_base_y
 	if _patience_root != null:
-		_patience_root.position.y = _bubble_base_y - 0.52
+		_patience_root.position.y = _bubble_base_y + 0.72
 	if _angry_label != null:
 		_angry_label.position.y = _bubble_base_y + 0.15
 	_update_vip_ring()
@@ -474,24 +474,28 @@ func _build_order_bubble() -> void:
 func _build_patience_bar() -> void:
 	if _patience_bg_mesh == null:
 		_patience_bg_mesh = QuadMesh.new()
-		_patience_bg_mesh.size = Vector2(0.78, 0.12)
+		_patience_bg_mesh.size = Vector2(0.86, 0.15)
 	if _patience_fill_mesh == null:
 		_patience_fill_mesh = QuadMesh.new()
-		_patience_fill_mesh.size = Vector2(0.72, 0.076)
+		_patience_fill_mesh.size = Vector2(0.78, 0.095)
 	if _patience_bg_mat == null:
 		_patience_bg_mat = StandardMaterial3D.new()
 		_patience_bg_mat.albedo_color = Color("#1E1814")
 		_patience_bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_patience_bg_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_patience_bg_mat.no_depth_test = true
+		_patience_bg_mat.render_priority = 4
 
 	_patience_fill_mat = StandardMaterial3D.new()
 	_patience_fill_mat.albedo_color = COL_PATIENCE_GREEN
 	_patience_fill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_patience_fill_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_patience_fill_mat.no_depth_test = true
+	_patience_fill_mat.render_priority = 5
 
 	_patience_root = Node3D.new()
 	_patience_root.name = "PatienceBar"
-	_patience_root.position = Vector3(0.0, _bubble_base_y - 0.52, 0.0)
+	_patience_root.position = Vector3(0.0, _bubble_base_y + 0.72, 0.0)
 	_patience_root.visible = false
 	add_child(_patience_root)
 
@@ -504,14 +508,14 @@ func _build_patience_bar() -> void:
 
 	_patience_fill_pivot = Node3D.new()
 	_patience_fill_pivot.name = "PatienceFillPivot"
-	_patience_fill_pivot.position = Vector3(-0.36, 0.0, 0.005)
+	_patience_fill_pivot.position = Vector3(-0.39, 0.0, 0.005)
 	_patience_root.add_child(_patience_fill_pivot)
 
 	_patience_fill = MeshInstance3D.new()
 	_patience_fill.name = "PatienceFill"
 	_patience_fill.mesh = _patience_fill_mesh
 	_patience_fill.material_override = _patience_fill_mat
-	_patience_fill.position = Vector3(0.36, 0.0, 0.0)
+	_patience_fill.position = Vector3(0.39, 0.0, 0.0)
 	_patience_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_patience_fill_pivot.add_child(_patience_fill)
 

@@ -260,11 +260,17 @@ func _refresh_label_text() -> void:
 	var req_text: String = Game.get_pad_requirement_text(pad_id)
 	if not gate_met and req_text.is_empty():
 		req_text = "مقفل"
+	if not gate_met and req_text.length() > 36:
+		var parts: PackedStringArray = req_text.replace("يتطلب:", "").strip_edges().split("،")
+		if parts.size() > 1:
+			var tail: String = parts[parts.size() - 1].strip_edges()
+			req_text = "يتطلب: %s (+%s)" % [tail, Game.format_number(parts.size() - 1)]
 	if not gate_met and not req_text.is_empty():
 		label_text = "%s\n(%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
 	elif not req_text.is_empty():
 		label_text = "%s (%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
 	_pad_label.text = label_text
+	_pad_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pad_label.visible = not label_text.is_empty()
 	_pad_label.add_theme_color_override("font_color", UIStyle.CREAM if gate_met else UIStyle.GREY_FILL)
 

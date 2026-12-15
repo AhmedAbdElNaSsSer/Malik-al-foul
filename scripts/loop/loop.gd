@@ -282,7 +282,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 			taameya_station.call("update_zones")
 
 	if cooking_station != null:
-		var cpos: Variant = layout.get("cooking_pos", layout.get("cart_pos", null))
+		var cpos: Variant = layout.get("cart_pos", layout.get("cooking_pos", null))
 		if cpos is Vector3:
 			cooking_station.global_position = cpos as Vector3
 		if cooking_station.has_method("update_zones"):

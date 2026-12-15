@@ -676,10 +676,10 @@ func _on_cash_changed(_total: int) -> void:
 			call_deferred("_flush_unhandled_cash_float")
 
 
-func _on_loop_cash_collected(amount: int, world_pos: Vector3) -> void:
-	if amount <= 0:
+func _on_loop_cash_collected(amount: Variant, world_pos: Vector3) -> void:
+	var amt_bn: BigNumberScript = BigNumberScript.from_variant(amount)
+	if not amt_bn.is_positive():
 		return
-	var amt_bn := BigNumberScript.from_int(amount)
 	_unhandled_cash_delta_bn = _unhandled_cash_delta_bn.sub_clamped(amt_bn)
 	var screen_pos := _world_to_screen(world_pos + Vector3(0.0, 0.8, 0.0))
 	_spawn_floating_cash(amt_bn, screen_pos)

@@ -584,6 +584,30 @@ func _build_player_tab() -> void:
 
 
 func _build_sub_upgrades_strip(parent_vbox: VBoxContainer, sub_ids: Array[String]) -> void:
+	var player_lvl: int = Game.get_player_level()
+	var visible_subs: Array[String] = []
+	var filler_shown: int = 0
+	for sub_id in sub_ids:
+		var scfg: Dictionary = Game._sub_upgrades_cfg.get(sub_id, {})
+		if scfg.is_empty():
+			continue
+		var req_lvl: int = maxi(1, int(scfg.get("unlock_level", 1)))
+		var is_filler: bool = sub_id.begins_with("sub_s") or bool(scfg.get("is_minor", false))
+		if is_filler:
+			if req_lvl > player_lvl:
+				continue
+			if Game.is_sub_upgrade_completed(sub_id):
+				continue
+			if filler_shown >= 3:
+				continue
+			filler_shown += 1
+			visible_subs.append(sub_id)
+		else:
+			visible_subs.append(sub_id)
+
+	if visible_subs.is_empty():
+		return
+
 	var strip := PanelContainer.new()
 	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	strip.add_theme_stylebox_override("panel", _sb_sub_inset)
@@ -600,7 +624,7 @@ func _build_sub_upgrades_strip(parent_vbox: VBoxContainer, sub_ids: Array[String
 	sub_vbox.add_theme_constant_override("separation", 8)
 	m.add_child(sub_vbox)
 
-	for sub_id in sub_ids:
+	for sub_id in visible_subs:
 		var scfg: Dictionary = Game._sub_upgrades_cfg.get(sub_id, {})
 		if scfg.is_empty():
 			continue

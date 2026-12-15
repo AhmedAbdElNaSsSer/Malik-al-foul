@@ -1065,7 +1065,9 @@ func _build_stage_11_to_16(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBu
 
 		# Upper Egypt Sandstone Colonnade Pavilion behind main counter (z = -7.6)
 		var arch_z: float = -7.6
-		var col_xs: Array[float] = [-4.4, -0.2, 4.0] if s == 12 else [-3.8, 3.4]
+		var col_xs: Array[float] = [-4.4, -0.2, 4.0]
+		if s != 12:
+			col_xs = [-3.8, 3.4]
 		for cx_p: float in col_xs:
 			_add_colonnade_column(matte, metal, Vector3(cx_p, 0.005, arch_z), 3.95)
 		for i: int in range(col_xs.size() - 1):

@@ -1,6 +1,6 @@
-# 004 - Task Documents, Skills and Small Documentation Fixes
+# 005 - Task Documents, Skills and Small Documentation Fixes
 
-Commits: `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, and the commit that adds this document.
+Commits: `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, `03b35ab` (added this document as 004), and the commit that renumbers it to 005.
 
 ## What was done
 
@@ -29,7 +29,7 @@ Each task needs a traceable record of its changes and results, reusable procedur
 ## Files touched
 
 - Rules and index: `docs/AGENT_CONTEXT.md`, `docs/testing.md`, `AGENTS.md`, `GEMINI.md`, `docs/README.md`, `docs/tasks/README.md`
-- Task documents: `docs/tasks/001-round3-ground-pads-missions.md`, `docs/tasks/002-housekeeping.md`, `docs/tasks/003-touchtest-check-26.md`, `docs/tasks/004-task-docs-and-skills.md`
+- Task documents: `docs/tasks/001-round3-ground-pads-missions.md`, `docs/tasks/002-housekeeping.md`, `docs/tasks/003-touchtest-check-26.md`, `docs/tasks/005-task-docs-and-skills.md`
 - Skills: `.agents/skills/run-tests/SKILL.md`, `.agents/skills/android-export-install/SKILL.md`
 - Fixes: `tests/menu_test.gd`, `data/economy.json`
 
@@ -52,6 +52,7 @@ godot --headless --path . --script tests/profile_upgraded.gd
 
 - **Earlier runs of some suites were made in a window.** The results recorded for round 3 and housekeeping mix headless and windowed runs. They are recorded in 001 and 002 with the mode stated; current headless results are below.
 - **touchtest check 26 failure in windowed runs** was already fixed in `d63e23c` (see 003). It did not reappear in the headless runs for this task.
+- **Number 004 was taken meanwhile.** Another change, `bb418cf` (Redesign Step 1 carry-overs), added `docs/tasks/004-redesign-step1-carryovers.md` and its index row while this task was in progress. This document was added as 004 in `03b35ab`, which left two 004 rows in the index. It was renumbered to 005, and the links in 001, 002 and the index were updated. The other document was not changed.
 - **Overlapping skills.** `export-and-install-apk` already covered export and install. The new `android-export-install` skill was added as a separate file and also covers editor Remote Deploy and sync; the older skill was left unchanged.
 
 ## Results

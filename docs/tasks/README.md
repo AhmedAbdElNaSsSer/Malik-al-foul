@@ -8,4 +8,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 002 | Housekeeping: tests location, credits, stage names, signals and docs | [002-housekeeping.md](002-housekeeping.md) | `a830517`, `29cd8a3`, `f9527dc`, `1e74e41`, `cb8df17`, `41f7490` |
 | 003 | touchtest check 26 and headless-only test rule | [003-touchtest-check-26.md](003-touchtest-check-26.md) | `d63e23c` |
 | 004 | Redesign Step 1 carry-overs (guide arrow pad clearance, touchtest verification) | [004-redesign-step1-carryovers.md](004-redesign-step1-carryovers.md) | - |
-| 004 | Task documents, skills and small documentation fixes | [004-task-docs-and-skills.md](004-task-docs-and-skills.md) | `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99` |
+| 005 | Task documents, skills and small documentation fixes | [005-task-docs-and-skills.md](005-task-docs-and-skills.md) | `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, `03b35ab` |

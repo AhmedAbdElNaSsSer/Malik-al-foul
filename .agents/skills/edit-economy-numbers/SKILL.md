@@ -20,8 +20,8 @@ Files: `data/economy.json`. Only if a formula itself must change: `scripts/autol
 
 1. Identify the exact keys; keep stage-level values in the stage entry consistent with the tuning arrays (`cost_scale`, `cost_growth_r`, `price_mult` are read from the arrays first).
 2. Edit JSON only; keep it valid (parse it, e.g. with a JSON validator available on the system).
-3. Run `godot --headless --path . --script logs/economy_sim.gd` and compare per-generation times and stages reached with the previous run.
-4. Run `godot --headless --path . --script logs/upgrade_audit.gd` and `logs/feature_audit.gd`.
+3. Run `godot --headless --path . --script tests/economy_sim.gd` and compare per-generation times and stages reached with the previous run.
+4. Run `godot --headless --path . --script tests/upgrade_audit.gd` and `tests/feature_audit.gd`.
 5. Report before/after values and sim results.
 
 ## Conventions

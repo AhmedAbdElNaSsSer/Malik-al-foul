@@ -9,7 +9,7 @@ Read: `docs/testing.md`.
 
 Suites are tracked in `tests/` (`logs/` holds gitignored outputs and screenshots). `godot` below is the Godot 4.8 console executable.
 
-**Rule: run every Godot test headless.** Every Godot test (touchtest, unit tests, screenshot captures, anything else) must run with `--headless`. Never open a visible game window for testing, and never launch anything on a phone for testing. If a test needs rendering, run it with `--headless` or an offscreen display driver, never a visible window.
+**Rule: run every Godot test headless.** Every Godot test (touchtest, unit tests, screenshot captures, anything else) must run with `--headless`. Never open a visible game window for testing, and never launch anything on a phone for testing. If a test needs rendering, run it with `--headless`, never a visible window.
 
 ## Full headless run of all suites
 

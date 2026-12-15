@@ -2,7 +2,7 @@
 
 Test suites are tracked GDScript `SceneTree` scripts in `tests/`. `logs/` remains gitignored for test outputs, logs, and screenshots.
 
-**Rule: run every Godot test headless.** Every Godot test (touchtest, unit tests, screenshot captures, anything else) must run with `--headless`. Never open a visible game window for testing, and never launch anything on a phone for testing. If a test needs rendering, run it with `--headless` or an offscreen display driver, never a visible window.
+**Rule: run every Godot test headless.** Every Godot test (touchtest, unit tests, screenshot captures, anything else) must run with `--headless`. Never open a visible game window for testing, and never launch anything on a phone for testing. If a test needs rendering, run it with `--headless`, never a visible window.
 
 Run them from the repository root with the Godot 4.8 console executable (called `godot` below):
 - **Headless suites** (`--headless`): `upgrade_audit.gd`, `feature_audit.gd`, `economy_sim.gd` (drive `Game` and scene nodes directly).

@@ -36,7 +36,8 @@ Seven shared `StandardMaterial3D` resources live under `assets/materials/` (budg
 ## 4. MultiMesh Batching Helper
 
 - `scripts/world/prop_multimesh.gd` (`PropMultiMesh`, `@tool`):
-  - `PropMultiMesh.build_from_scene(prop_scene, transforms, material_override = null, apply_palette_swap = true)` extracts the prop's mesh, optionally ensures palette swap, and returns a `MultiMeshInstance3D` populated with `transforms` so repeated props render in a single draw call.
+  - `PropMultiMesh.build_from_scene(prop_scene, transforms, material_override = null, apply_palette_swap = true)` extracts and bakes all `MeshInstance3D` nodes in the scene (with relative node transforms applied), optionally ensures palette swap, and returns a `MultiMeshInstance3D` populated with `transforms` so repeated props render in a single draw call.
+  - `PropMultiMesh.bake_scene_mesh(root)` bakes multi-mesh or scaled/rotated sub-nodes into a single `ArrayMesh` grouped by active material.
   - `PropMultiMesh.build_from_mesh(mesh, transforms, material_override = null)` builds directly from an existing `Mesh`.
 
 ## 5. Naming and Storage

@@ -59,4 +59,4 @@ Run on the housekeeping branch before the merge (UI suites in a window, as the t
 
 Stage sign check: all 16 stages matched the `name` and `city` in `data/economy.json`. The `city` value of stages 1..5 differs from the old built-in text, but no code reads `layout["city"]`.
 
-Current `main` results for all suites, run headless, are recorded in [005-task-docs-and-skills.md](005-task-docs-and-skills.md).
+Current `main` results for all suites, run headless, are recorded in [006-task-docs-and-skills.md](006-task-docs-and-skills.md).

@@ -57,4 +57,4 @@ Recorded runs after `0b6597f`:
 | `flowtest` | windowed | `passed=27 failed=0 total=27` |
 | `touchtest` | windowed | `passed=25 failed=1 total=26` (check 26) |
 
-Current `main` results for all suites, run headless, are recorded in [005-task-docs-and-skills.md](005-task-docs-and-skills.md).
+Current `main` results for all suites, run headless, are recorded in [006-task-docs-and-skills.md](006-task-docs-and-skills.md).

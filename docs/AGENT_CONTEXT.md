@@ -40,6 +40,7 @@ Workspace skills live in `.agents/skills/<name>/SKILL.md`:
 | Add a mission | `add-mission` |
 | Run tests | `run-tests` |
 | Export and install the APK | `export-and-install-apk` |
+| Export, install and editor deploy on Android | `android-export-install` |
 
 ## Conventions
 

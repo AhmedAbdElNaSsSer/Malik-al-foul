@@ -4,7 +4,7 @@ extends SceneTree
 ## Corrupt Save Backup, Settings, and Credits verification suite for "ملك الفول".
 ## Uses simulated InputEventScreenTouch for button presses.
 ## Run:
-##   D:\tools\godot\Godot_v4.8-stable_win64_console.exe --path D:\game --resolution 540x960 --script D:\game\tests\menu_test.gd
+##   godot --headless --path . --script tests/menu_test.gd
 
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
 const SAVE_PATH := "user://save.json"

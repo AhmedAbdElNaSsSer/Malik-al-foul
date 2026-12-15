@@ -6,7 +6,7 @@
   "base_collect_radius": 2.0,
   "base_tool_power": 1.0,
   "economy_tuning_placeholders": {
-    "_note": "Tuned Round 2 numbers (economy_numbers_r2.md + headless economy_sim.gd fit for >=50h across 6 gens / 16 stages, <5m first helper, <=20m max gap).",
+    "_note": "Fitted balance for >=50h across 6 generations / 16 stages, <5m to the first helper, <=20m longest gap.",
     "income_slope_a": 0.05,
     "milestones": [
       {

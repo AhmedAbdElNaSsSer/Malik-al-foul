@@ -39,7 +39,7 @@ Shown at launch unless skipped (see [Architecture](architecture.md)). Uses the a
 
 ## Credits (`credits_overlay.gd`)
 
-«الحقوق» screen. Shows `res://assets/CREDITS.txt` if present and non-empty; otherwise a built-in placeholder listing the fonts. `CREDITS.txt` is not in the repository yet.
+«الحقوق» screen. Shows `res://assets/CREDITS.txt` if present and non-empty; otherwise a built-in placeholder listing the fonts. `assets/CREDITS.txt` lists the 3D asset sources (KayKit, Kenney, Quaternius, Poly Pizza; CC0 1.0), the fonts, and a placeholder section for planned Meshy-generated items (CC BY 4.0 attribution).
 
 ## Character, skins, outfits, name
 

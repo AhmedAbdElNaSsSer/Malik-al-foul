@@ -168,3 +168,63 @@ Added the placeholder Main Menu, Reset Confirm dialog, in-game `☰` Menu Button
 - **Implementation Commit:** `dc5984a` (`Add main menu, pause sheet, reset confirm, credits, and HUD menu button`) pushed to `origin/main` (followed by this report update commit).
 - **Debug APK Path:** `D:\game\build\malik-el-foul-debug.apk`
 - **Debug APK Size:** `34,152,420 bytes` (`32.57 MB`) — exported headless (`EXIT=0`), aligned, signed, and verified (not installed on any device).
+
+
+---
+
+## Joystick fix + conveyor upgrades
+
+Fixed the Samsung Galaxy S23 Ultra virtual-joystick mid-walk disconnect bug and replaced always-present conveyors with data-driven per-machine purchasable conveyor upgrades (no visual restyle per `design_ref/STOP_REDESIGN.md`; pre-edit backup created at `D:\game_backups\before_joystick_fix`).
+
+### Task A: Joystick Disconnect Root-Cause Investigation & Fix (`scripts/ui/drag_joystick.gd`)
+
+Audited all 7 suspects end-to-end:
+
+| # | Suspect | Verdict | Evidence & Fix |
+|---|---|---|---|
+| 1 | `is_input_blocked()` / `ui_modal` group / `set_input_blocked()` | **Not a spontaneous-drop cause** | All 8 `ui_modal` nodes (`UpgradesDrawer`, `DailyGoalsDrawer`, `BranchMapDrawer`, `CharacterDrawer`, `OfflineModal`, `MainMenuOverlay`, `PauseSheet`, `CreditsOverlay`) are genuine modals; none show on a timer while walking (`RushHourBanner`, floating cash, angry comment bubbles are not in `ui_modal`). Hardened `is_input_blocked()` to also check `is_visible_in_tree()` and added `_process()` guard so opening any modal stops walking immediately even before the next touch event. |
+| 2 | Spurious `InputEventScreenTouch(canceled=true)` / Android `ACTION_CANCEL` | **REAL ROOT CAUSE #1** | Previously `drag_joystick.gd:254-261` immediately called `_end_drag()` on `canceled=true` for `_touch_index` (common near curved edges / One UI gesture zones on S23 Ultra), zeroing `_vector` immediately; recovery only worked within `600 ms` for the same index and reset `_origin`/`_vector` to zero. **Fix:** Entering a `1500 ms` cancel-grace window (`CANCEL_GRACE_MSEC = 1500`) keeps `_active` and last `_vector` alive; resumes seamlessly if a drag/touch arrives for `_touch_index` (or any new non-blocked press transfers tracking), and stops cleanly if the 1.5 s grace expires, on real non-canceled release, on modal/input block, or on `NOTIFICATION_APPLICATION_PAUSED`. |
+| 3 | Pinch candidate logic & `_pinch_suspended_until_all_up` | **REAL ROOT CAUSE #2** | Previously any resting palm/second finger moving `>= 18 px` with `>= 24 px` span change while actively walking converted the walking finger into a pinch (`_suspend_joystick_for_pinch()`), and lifting that palm touch set `_pinch_suspended_until_all_up = true`, leaving walking dead while the thumb stayed down until ALL fingers lifted and re-pressed. **Fix:** Removed `_pinch_candidate_active` and `_pinch_suspended_until_all_up` completely. An actively-walking joystick finger (`_active and _has_dragged_past_deadzone`) is NEVER converted into a pinch; pinch only starts when both fingers are non-joystick fingers or when the joystick finger is still stationary inside the deadzone. When a pinch ends while a non-UI finger remains down, walking resumes cleanly from that finger's current position (zero jump on lift). |
+| 4 | `_blocked_touches`, HUD buttons, hold-to-upgrade, `SmoothScrollContainer` | **Secondary issue fixed** | `DragJoystick._input()` already runs before `_gui_input()`, so dragging across HUD buttons continues cleanly, and `SmoothScrollContainer` only runs inside visible drawers. However, a 2nd finger holding `UpgradeButton` while walking never fired `button_down`/`button_up` because Godot's emulated mouse is owned by touch index 0. **Fix:** Forward `button_down` / `button_up` (tracked in `_multitouch_down_buttons`) and `pressed` for 2nd-finger taps/holds on non-disabled HUD `BaseButton`s without interrupting walking. |
+| 5 | Mouse vs touch mixing | **Defensive hardening** | Guarded `_handle_mouse_button()` and `_handle_mouse_motion()` so real mouse events (`device != DEVICE_ID_EMULATION`) are strictly ignored whenever a touch drag, cancel grace, or pinch is active, preventing `_mouse_active` and `_touch_index` from ever mixing. |
+| 6 | Player / gameplay side (`player.gd`, pads, stations, helpers, camera, save) | **Not a cause** | Verified zero movement locks in `player.gd`, no blocking helper colliders, no input theft in `camera_rig.gd`, and `Game` 6 s dirty-save does not clear input or velocity. |
+| 7 | Diagnostics | **Added** | Added an allocation-free fixed-size 40-entry debug ring buffer (`dump_debug_ring()`, `print_debug_ring()`, `debug_logging` export) and single-line `push_warning()` logging whenever a tracked drag enters cancel grace or ends abnormally (with exact reason). |
+
+### Task B: Purchasable Per-Machine Conveyor Upgrades
+
+- **Data-Driven Config (`data/economy.json` & `docs/economy_schema.md`):**
+  - Added `"conveyor_upgrades"` for all 6 production machines feeding the cart: `conveyor_bakery` (`سير الفرن`, unlock Lv 3, base 160, requires `bakery:speed >= 2`), `conveyor_taameya` (`سير الطعمية`, unlock Lv 3, base 240, requires `taameya:speed >= 2`), `conveyor_potato` (`سير البطاطس`, unlock Lv 4, base 850, requires `potato` unlocked), `conveyor_egg` (`سير البيض`, unlock Lv 4, base 2600, requires `egg` unlocked), `conveyor_pickles` (`سير المخلل`, unlock Lv 5, base 420, requires `pickles` unlocked), and `conveyor_platter` (`سير الأطباق`, unlock Lv 6, base 2100, requires `platter` unlocked).
+  - Costs use the standard `BigNumber` formula `round5(base_cost * stage_cost_scale[s] * early_mult * r^(n-1))` with `n = 1` and `s = max(1, max_stage_unlocked)`.
+  - Relation with existing `"conveyor"` helper (`unlock_conveyor` pad): per-machine conveyor upgrades install/reveal each machine's physical belt hardware; the `"conveyor"` helper (`Lv 1..5`) acts as the conveyor drive/speed boost across all installed belts without spawning unbought belts.
+- **Runtime & Save Persistence (`scripts/autoload/game.gd`, `scripts/helpers/conveyor_belt.gd`, `scripts/helpers/helper_manager.gd`):**
+  - Split `ConveyorBelt` meshes into independent per-machine toggleable roots (`BakerySpur`, `LeftCartTrunk`, `TaameyaSpur`, `RightCartTrunk`, plus extra-station spurs/trunks). At Stage 1 (new game), `ConveyorBelt.visible == false`, `get_active_lane_count() == 0`, and physics processing is disabled (zero draw calls / CPU).
+  - Buying a machine's conveyor upgrade deducts exact cost once, emits `conveyor_unlocked`, reveals only that machine's belt immediately without rebuilding the world, and transports its output to the cart.
+  - Persisted via additive `"unlocked_conveyors"` field in Save v2 (older saves without the key default to `{}` while preserving all progress); wiped on `do_prestige()` and `reset_save()`.
+- **Stations Tab UI (`scripts/ui/upgrades_drawer.gd`):**
+  - Added per-machine conveyor cards directly beneath each machine in the Stations tab using the existing card style: locked pill with `LockIcon` + `"يفتح في لفل N"` (Latin digits) before `unlock_level`, red requirement text when `requires[]` are unmet, one-time buy button with `CoinIcon` + Latin cost, and teal `"مفعل ✓"` badge once purchased.
+- **Test Updates (`logs/flowtest.gd`, `logs/touchtest.gd`, `logs/upgrade_audit.gd`, `logs/feature_audit.gd`, `logs/economy_sim.gd`):**
+  - Updated `logs/flowtest.gd` Check #20 (Stage 3 Conveyor Belt) to upgrade `bakery:speed`/`taameya:speed` and buy `conveyor_bakery` + `conveyor_taameya` before asserting `is_network_visible()` and `is_machine_linked()`.
+  - Updated `logs/touchtest.gd` Check #11 to verify the new pinch-end contract (zero jump on 1-finger lift, then dragging remaining finger resumes walking) and added 8 new cases (Checks #19–#26 covering >=4 s cross-HUD/edge drag, hidden/visible `ui_modal` + `PauseSheet`, 2nd-finger tap/rest/move without pinch, 2 non-joystick finger pinch, `ACTION_CANCEL` grace resume & timeout, real mouse non-interference, 3 s rapid full-circle direction reversals, and 2nd-finger hold-to-upgrade while walking + debug ring).
+  - Extended `logs/upgrade_audit.gd` (+7 checks: all 6 conveyor upgrades + `"يفتح في لفل 3"` drawer lock check + save persistence) and `logs/feature_audit.gd` (+4 checks: zero conveyors at Stage 1 start, locked/req/unaffordable refusal, exact single-belt reveal with 0 world rebuilds, save/load + legacy-save compatibility + prestige wipe).
+
+### Test Counts (Clean Save Runs, Zero Script/Runtime Errors)
+
+| Suite | Mode | Passed | Failed | Total | Log |
+|---|---|---|---|---|---|
+| Headless Load (`--headless --quit`) | Headless | 1 | 0 | 1 | exit `0`, 0 errors |
+| `logs/menu_test.gd` | Windowed `540x960` | **16** | **0** | **16** | [joy_menu_test.txt](file:///D:/game/logs/joy_menu_test.txt) |
+| `logs/flowtest.gd` | Windowed `540x960` | **27** | **0** | **27** | [joy_flowtest.txt](file:///D:/game/logs/joy_flowtest.txt) |
+| `logs/touchtest.gd` | Windowed `540x960` | **26** | **0** | **26** | [joy_touchtest.txt](file:///D:/game/logs/joy_touchtest.txt) |
+| `logs/upgrade_audit.gd` | Headless | **139** | **0** | **139** | [joy_upgrade_audit.txt](file:///D:/game/logs/joy_upgrade_audit.txt) |
+| `logs/feature_audit.gd` | Headless | **41** | **0** | **41** | [joy_feature_audit.txt](file:///D:/game/logs/joy_feature_audit.txt) |
+| `logs/economy_sim.gd` | Headless | **PASS** | **0** | All 3 targets | `53.08 h` (>=50 h), `1.55 min` (<5 m), `18.24 min` (<=20 m) |
+| **Combined Automated Checks** | — | **249** | **0** | **249** | **0 script/runtime errors** |
+
+### Verified Screenshots (`D:\game\logs\`, `540x960`)
+1. `D:\game\logs\r2_conveyor_locked.png` — Stage 1 (`1 عربية الفول`) with `المحطات` tab open showing `سير الفرن` and `سير الطعمية` locked (`يفتح في لفل 3` + lock icon) and zero belts behind the machines.
+2. `D:\game\logs\r2_conveyor_bought.png` — Stage 3 (`3 المحل الصغير`) after buying `سير الفرن` and `سير الطعمية` showing both rear belts installed and actively carrying bread/taameya into the cart.
+
+### Git Commit & Debug APK
+- **Implementation Commit:** `8acd3cf` (`Commit prior joystick fix and per-machine conveyor upgrades`) pushed to `origin/main` (followed by this status report commit).
+- **Debug APK Path:** `D:\game\build\malik-el-foul-debug.apk`
+- **Debug APK Size:** `34,624,077 bytes` (`33.02 MB`) — exported headless (`EXIT=0`), aligned, signed, and verified (not installed on any device).

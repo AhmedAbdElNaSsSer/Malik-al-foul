@@ -24,7 +24,7 @@ Godot 4.8 Android idle tycoon, portrait 1080x1920, mobile renderer. Entry scene 
 | Input | `scripts/ui/drag_joystick.gd` |
 | HUD / menus | `scripts/ui/hud.gd`, `scenes/ui/hud.tscn`, `main_menu_overlay.gd`, `pause_sheet.gd`, `credits_overlay.gd` |
 | Drawers | `upgrades_drawer.gd`, `daily_goals_drawer.gd`, `branch_map_drawer.gd`, `character_drawer.gd`, `offline_modal.gd`, `smooth_scroll_container.gd`, `ui_style.gd` |
-| Tests (local, gitignored) | `logs/flowtest.gd`, `logs/touchtest.gd`, `logs/upgrade_audit.gd`, `logs/feature_audit.gd`, `logs/menu_test.gd`, `logs/economy_sim.gd`, `logs/profile_upgraded.gd` |
+| Tests | `tests/flowtest.gd`, `tests/touchtest.gd`, `tests/upgrade_audit.gd`, `tests/feature_audit.gd`, `tests/menu_test.gd`, `tests/economy_sim.gd`, `tests/profile_upgraded.gd` |
 
 ## Skills
 

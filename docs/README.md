@@ -42,5 +42,6 @@ scripts/ui/            HUD, drawers, menus, joystick
 scripts/world/         world builder, layouts, camera, low-poly builder
 assets/                fonts, materials
 docs/                  this documentation
-logs/                  local test suites (gitignored)
+tests/                 tracked GDScript test & screenshot capture suites
+logs/                  gitignored test output logs and screenshots
 ```

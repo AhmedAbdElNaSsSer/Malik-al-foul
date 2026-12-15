@@ -24,6 +24,7 @@ godot --headless --path . --script tests/flowtest.gd
 godot --headless --path . --script tests/touchtest.gd
 godot --headless --path . --script tests/menu_test.gd
 godot --headless --path . --script tests/profile_upgraded.gd
+godot --headless --path . --script tests/import_pipeline_test.gd
 ```
 
 For a full verification, run every command above. Run `touchtest` several times (at least 4) to confirm it is stable.
@@ -38,8 +39,9 @@ For a full verification, run every command above. Run `touchtest` several times 
    - Menus, pause sheet, credits, save/reset: `menu_test`.
    - Economy numbers or stages: `economy_sim`.
    - Performance: `profile_upgraded`.
+   - Import pipeline, palette atlas, MultiMesh: `import_pipeline_test`.
 3. Read the results:
-   - `flowtest`, `touchtest`, `upgrade_audit`, `feature_audit`, `menu_test`: the `*_SUMMARY passed=.. failed=.. total=..` line, plus any `FAIL` lines. Exit code 0 means no failures.
+   - `flowtest`, `touchtest`, `upgrade_audit`, `feature_audit`, `menu_test`, `import_pipeline_test`: the `*_SUMMARY passed=.. failed=.. total=..` line, plus any `FAIL` lines. Exit code 0 means no failures.
    - `economy_sim`: the per-generation report and `SIM_TOTAL_HOURS=..`.
    - `profile_upgraded`: the `PROFILE_RESULT` line. Headless runs use the dummy renderer, so compare them only with other headless runs.
 4. If a suite fails, open only the script under test named in the failing check.

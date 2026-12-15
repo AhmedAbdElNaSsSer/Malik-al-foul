@@ -1,13 +1,12 @@
 extends CanvasLayer
 
-## Main HUD controller: stage tag, wallet, stack badge, rush hour banner,
-## cheapest-upgrade button, side menu buttons, modular drawers, floating cash, and joystick.
+## Main HUD controller: top stage-progress bar, stage tag, wallet, stack badge,
+## rush hour banner, side menu buttons (no upgrades drawer/button — upgrades are ground-pad only),
+## modular drawers, floating cash, and joystick.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
-const ArrowUpIcon := preload("res://scripts/ui/arrow_up_icon.gd")
-const UpgradesDrawerScript := preload("res://scripts/ui/upgrades_drawer.gd")
 const DailyGoalsDrawerScript := preload("res://scripts/ui/daily_goals_drawer.gd")
 const BranchMapDrawerScript := preload("res://scripts/ui/branch_map_drawer.gd")
 const OfflineModalScript := preload("res://scripts/ui/offline_modal.gd")
@@ -19,18 +18,7 @@ const CreditsOverlayScript := preload("res://scripts/ui/credits_overlay.gd")
 
 const FLOAT_POOL_SIZE := 6
 const UI_REFRESH_INTERVAL := 0.12
-const HOLD_INITIAL_DELAY := 0.32
-const HOLD_REPEAT_INTERVAL := 0.08
-
-const UPGRADE_FALLBACK_LABELS := {
-	"capacity": "سعة أكبر",
-	"bakery_speed": "فرن أسرع",
-	"production_speed": "تحضير أسرع",
-	"speed": "سرعة أكبر",
-	"collect_radius": "نطاق الجمع",
-	"more_customers": "زباين أكتر",
-	"tool_power": "قوة الأدوات",
-}
+const PROGRESS_REFRESH_INTERVAL := 0.20
 
 @onready var _root: Control = $Root
 @onready var _joystick: Control = $Root/Joystick
@@ -47,41 +35,37 @@ const UPGRADE_FALLBACK_LABELS := {
 @onready var _stack_badge: PanelContainer = $Root/StackBadge
 @onready var _stack_label: Label = $Root/StackBadge/Margin/HBox/StackLabel
 
-@onready var _upgrade_button: Button = $Root/UpgradeButton
-@onready var _arrow_icon: ArrowUpIcon = $Root/UpgradeButton/Margin/VBox/ArrowIcon
-@onready var _upgrade_title: Label = $Root/UpgradeButton/Margin/VBox/UpgradeTitle
-@onready var _price_pill: PanelContainer = $Root/UpgradeButton/Margin/VBox/PricePill
-@onready var _upgrade_coin: CoinIcon = $Root/UpgradeButton/Margin/VBox/PricePill/Margin/HBox/UpgradeCoin
-@onready var _upgrade_cost_label: Label = $Root/UpgradeButton/Margin/VBox/PricePill/Margin/HBox/UpgradeCostLabel
-@onready var _level_badge: PanelContainer = $Root/UpgradeButton/LevelBadge
-@onready var _level_label: Label = $Root/UpgradeButton/LevelBadge/Margin/LevelLabel
-
 @onready var _floating_layer: Control = $Root/FloatingLayer
 
 var _fonts: Dictionary = {}
 var _last_cash_bn: BigNumberScript = BigNumberScript.zero()
 var _unhandled_cash_delta_bn: BigNumberScript = BigNumberScript.zero()
 var _flush_float_queued: bool = false
-var _tracked_upgrade_id: String = "capacity"
 
 var _ui_dirty: bool = false
 var _ui_refresh_accum: float = 0.0
 var _hud_refresh_count: int = 0
 
-var _upgrade_held: bool = false
-var _upgrade_hold_elapsed: float = 0.0
-var _upgrade_hold_repeat_accum: float = 0.0
-var _upgrade_hold_did_repeat: bool = false
+var _progress_dirty: bool = false
+var _progress_refresh_accum: float = 0.0
+var _progress_refresh_count: int = 0
+var _last_progress_percent: int = -1
+var _last_progress_missing: String = ""
+var _last_progress_ready: bool = false
+
+var _stage_progress_panel: PanelContainer
+var _stage_progress_bar: ProgressBar
+var _stage_progress_pct_label: Label
+var _stage_progress_missing_label: Label
+var _sb_prog_panel: StyleBoxFlat
+var _sb_prog_panel_ready: StyleBoxFlat
+var _sb_prog_bar_bg: StyleBoxFlat
+var _sb_prog_bar_fill: StyleBoxFlat
+var _sb_prog_bar_fill_ready: StyleBoxFlat
 
 var _float_pool: Array[Label] = []
 var _float_tweens: Array[Tween] = []
 var _float_cursor: int = 0
-
-var _upgrade_style_normal: StyleBoxFlat
-var _upgrade_style_pressed: StyleBoxFlat
-var _upgrade_style_poor: StyleBoxFlat
-var _pill_style_normal: StyleBoxFlat
-var _pill_style_poor: StyleBoxFlat
 
 var _rush_banner: PanelContainer
 var _rush_mult_label: Label
@@ -101,7 +85,6 @@ var _zoom_out_btn: Button
 
 var _modals_layer: Control
 var _modal_drawers: Array[Control] = []
-var _upgrades_drawer: Control
 var _daily_goals_drawer: Control
 var _branch_map_drawer: Control
 var _offline_modal: Control
@@ -119,6 +102,7 @@ func _ready() -> void:
 	_root.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	_fonts = UIStyle.get_fonts()
 	_setup_styles()
+	_setup_stage_progress_bar()
 	_setup_player_name_plaque()
 	_setup_floating_pool()
 	_setup_rush_banner()
@@ -132,27 +116,31 @@ func _ready() -> void:
 	_refresh_player_name()
 	_refresh_wallet()
 	_refresh_stack(0, Game.carry_capacity)
-	_refresh_upgrade_button()
+	_refresh_stage_progress_bar(true)
 	_refresh_daily_badge()
 	_refresh_branches_badge()
 
 	Game.cash_changed.connect(_on_cash_changed)
 	Game.stack_changed.connect(_on_stack_changed)
 	Game.upgrade_changed.connect(_on_upgrade_changed)
+	Game.station_upgraded.connect(_on_progression_dirty)
+	Game.helper_unlocked.connect(_on_progression_dirty)
+	Game.pad_completed.connect(_on_progression_dirty)
 	Game.stage_changed.connect(_on_stage_changed)
 	Game.rush_hour_changed.connect(_on_rush_hour_changed)
 	Game.daily_goals_updated.connect(_on_daily_goals_updated)
 	Game.prestige_completed.connect(_on_prestige_completed)
 	Game.character_customized.connect(_on_character_customized)
+	if Game.has_signal("mission_progress"):
+		Game.mission_progress.connect(_on_progression_dirty)
+	if Game.has_signal("mission_completed"):
+		Game.mission_completed.connect(_on_mission_completed)
 	if Game.has_signal("game_reset"):
 		Game.game_reset.connect(_on_game_reset_or_loaded)
 	if Game.has_signal("game_loaded"):
 		Game.game_loaded.connect(_on_game_reset_or_loaded)
 	if Game.has_signal("sub_upgrade_completed"):
 		Game.connect("sub_upgrade_completed", _on_sub_upgrade_completed)
-	_upgrade_button.pressed.connect(_on_upgrade_pressed)
-	_upgrade_button.button_down.connect(_on_upgrade_button_down)
-	_upgrade_button.button_up.connect(_on_upgrade_button_up)
 
 	if Game.is_rush_hour_active():
 		_on_rush_hour_changed(true, Game._rush_remaining, Game.get_rush_multiplier())
@@ -183,8 +171,10 @@ func _process(delta: float) -> void:
 		if _ui_refresh_accum >= UI_REFRESH_INTERVAL:
 			_flush_hud_refresh()
 
-	if _upgrade_held:
-		_process_upgrade_hold(delta)
+	if _progress_dirty:
+		_progress_refresh_accum += delta
+		if _progress_refresh_accum >= PROGRESS_REFRESH_INTERVAL:
+			_refresh_stage_progress_bar(false)
 
 	_branch_badge_accum += delta
 	if _branch_badge_accum >= 1.0:
@@ -196,8 +186,28 @@ func get_hud_refresh_count() -> int:
 	return _hud_refresh_count
 
 
-func is_hold_upgrading() -> bool:
-	return _upgrade_held
+func get_stage_progress_panel() -> Control:
+	return _stage_progress_panel
+
+
+func get_stage_progress_bar() -> ProgressBar:
+	return _stage_progress_bar
+
+
+func get_stage_progress_percent_label() -> Label:
+	return _stage_progress_pct_label
+
+
+func get_stage_progress_missing_label() -> Label:
+	return _stage_progress_missing_label
+
+
+func get_stage_progress_percent() -> int:
+	return _last_progress_percent
+
+
+func get_stage_progress_refresh_count() -> int:
+	return _progress_refresh_count
 
 
 func add_side_menu_button(
@@ -286,10 +296,6 @@ func is_any_modal_open() -> bool:
 	return false
 
 
-func get_upgrades_drawer() -> Control:
-	return _upgrades_drawer
-
-
 func get_daily_goals_drawer() -> Control:
 	return _daily_goals_drawer
 
@@ -324,7 +330,6 @@ func get_credits_overlay() -> Control:
 
 func open_main_menu() -> void:
 	close_all_modals()
-	_stop_upgrade_hold()
 	if _joystick != null and _joystick.has_method("set_input_blocked"):
 		_joystick.call("set_input_blocked", true)
 	if Game.has_method("set_in_main_menu"):
@@ -345,7 +350,6 @@ func open_pause_sheet() -> void:
 	if _main_menu != null and _main_menu.visible:
 		return
 	close_all_modals()
-	_stop_upgrade_hold()
 	if _joystick != null and _joystick.has_method("set_input_blocked"):
 		_joystick.call("set_input_blocked", true)
 	if get_tree() != null:
@@ -401,10 +405,9 @@ func _connect_world_signals() -> void:
 
 func _setup_styles() -> void:
 	var lalezar: Font = _fonts.get("lalezar")
-	var cairo: Font = _fonts.get("cairo")
 	var inter: Font = _fonts.get("inter")
 
-	# Stage tag (top-left)
+	# Stage tag (top-left, below progress bar)
 	_stage_tag.add_theme_stylebox_override(
 		"panel",
 		UIStyle.make_plaque_style(UIStyle.DARK_GREEN, UIStyle.CREAM, 20, 3, 2, 4)
@@ -416,7 +419,7 @@ func _setup_styles() -> void:
 	UIStyle.style_label(_stage_name_label, lalezar, 38, UIStyle.SIGN_YELLOW, true)
 	UIStyle.style_label(_stage_num_label, inter, 32, UIStyle.DARK_GREEN, false)
 
-	# Wallet (top-right)
+	# Wallet (top-right, below progress bar)
 	_wallet.add_theme_stylebox_override(
 		"panel",
 		UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 22, 4, 2, 5)
@@ -434,23 +437,79 @@ func _setup_styles() -> void:
 	)
 	UIStyle.style_label(_stack_label, inter, 28, UIStyle.CREAM, false)
 
-	# Upgrade button (bottom-right)
-	_upgrade_style_normal = UIStyle.make_plaque_style(UIStyle.GOLD, UIStyle.INK, 24, 4, 2, 5)
-	_upgrade_style_pressed = UIStyle.make_plaque_style(UIStyle.COIN_RIM, UIStyle.INK, 24, 4, 0, 2)
-	_upgrade_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.INK, 24, 4, 2, 5)
-
-	_pill_style_normal = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 18, 3, 0, 0)
-	_pill_style_poor = UIStyle.make_plaque_style(Color("#DCD7CA"), UIStyle.GREY_INK, 18, 3, 0, 0)
-
-	_level_badge.add_theme_stylebox_override(
-		"panel",
-		UIStyle.make_plaque_style(UIStyle.DARK_GREEN, UIStyle.CREAM, 14, 2, 0, 2)
-	)
-	UIStyle.style_label(_upgrade_title, cairo, 25, UIStyle.INK, true)
-	UIStyle.style_label(_upgrade_cost_label, inter, 26, UIStyle.INK, false)
-	UIStyle.style_label(_level_label, inter, 20, UIStyle.CREAM, false)
-
 	_wallet_coin.affordable = true
+
+
+func _setup_stage_progress_bar() -> void:
+	_sb_prog_panel = UIStyle.make_plaque_style(UIStyle.DARK_GREEN, UIStyle.CREAM, 18, 3, 2, 3)
+	_sb_prog_panel_ready = UIStyle.make_plaque_style(UIStyle.TEAL, UIStyle.GOLD, 18, 3, 2, 3)
+	_sb_prog_bar_bg = UIStyle.make_plaque_style(Color("#12312F"), UIStyle.CREAM, 9, 2, 0, 0)
+	_sb_prog_bar_fill = UIStyle.make_plaque_style(UIStyle.GOLD, Color.TRANSPARENT, 7, 0, 0, 0)
+	_sb_prog_bar_fill_ready = UIStyle.make_plaque_style(UIStyle.SIGN_YELLOW, Color.TRANSPARENT, 7, 0, 0, 0)
+
+	_stage_progress_panel = PanelContainer.new()
+	_stage_progress_panel.name = "StageProgressPanel"
+	_stage_progress_panel.anchor_left = 0.0
+	_stage_progress_panel.anchor_right = 1.0
+	_stage_progress_panel.offset_left = 44.0
+	_stage_progress_panel.offset_top = 10.0
+	_stage_progress_panel.offset_right = -44.0
+	_stage_progress_panel.offset_bottom = 86.0
+	_stage_progress_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_progress_panel.add_theme_stylebox_override("panel", _sb_prog_panel)
+	_root.add_child(_stage_progress_panel)
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_bottom", 4)
+	_stage_progress_panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 3)
+	margin.add_child(vbox)
+
+	var top_row := HBoxContainer.new()
+	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(top_row)
+
+	_stage_progress_pct_label = Label.new()
+	_stage_progress_pct_label.name = "StageProgressPctLabel"
+	_stage_progress_pct_label.custom_minimum_size = Vector2(72.0, 24.0)
+	_stage_progress_pct_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage_progress_pct_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stage_progress_pct_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_progress_pct_label.text = "0%"
+	UIStyle.style_label(_stage_progress_pct_label, _fonts.get("inter"), 22, UIStyle.SIGN_YELLOW, false)
+	top_row.add_child(_stage_progress_pct_label)
+
+	_stage_progress_bar = ProgressBar.new()
+	_stage_progress_bar.name = "StageProgressBar"
+	_stage_progress_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage_progress_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_stage_progress_bar.custom_minimum_size = Vector2(0.0, 20.0)
+	_stage_progress_bar.min_value = 0.0
+	_stage_progress_bar.max_value = 100.0
+	_stage_progress_bar.value = 0.0
+	_stage_progress_bar.show_percentage = false
+	_stage_progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_progress_bar.add_theme_stylebox_override("background", _sb_prog_bar_bg)
+	_stage_progress_bar.add_theme_stylebox_override("fill", _sb_prog_bar_fill)
+	top_row.add_child(_stage_progress_bar)
+
+	_stage_progress_missing_label = Label.new()
+	_stage_progress_missing_label.name = "StageProgressMissingLabel"
+	_stage_progress_missing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage_progress_missing_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stage_progress_missing_label.clip_text = true
+	_stage_progress_missing_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_progress_missing_label.text = ""
+	UIStyle.style_label(_stage_progress_missing_label, _fonts.get("cairo"), 18, UIStyle.CREAM, true)
+	vbox.add_child(_stage_progress_missing_label)
 
 
 func _setup_player_name_plaque() -> void:
@@ -459,9 +518,9 @@ func _setup_player_name_plaque() -> void:
 	_player_name_plaque.anchor_left = 0.0
 	_player_name_plaque.anchor_right = 0.0
 	_player_name_plaque.offset_left = 44.0
-	_player_name_plaque.offset_top = 168.0
+	_player_name_plaque.offset_top = 204.0
 	_player_name_plaque.offset_right = 276.0
-	_player_name_plaque.offset_bottom = 218.0
+	_player_name_plaque.offset_bottom = 254.0
 	_player_name_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_player_name_plaque.add_theme_stylebox_override(
 		"panel",
@@ -510,9 +569,9 @@ func _setup_rush_banner() -> void:
 	_rush_banner.anchor_left = 0.5
 	_rush_banner.anchor_right = 0.5
 	_rush_banner.offset_left = -190.0
-	_rush_banner.offset_top = 264.0
+	_rush_banner.offset_top = 296.0
 	_rush_banner.offset_right = 190.0
-	_rush_banner.offset_bottom = 324.0
+	_rush_banner.offset_bottom = 356.0
 	_rush_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_rush_banner.add_theme_stylebox_override(
 		"panel",
@@ -559,9 +618,9 @@ func _setup_zoom_controls() -> void:
 	_zoom_controls.anchor_left = 0.0
 	_zoom_controls.anchor_right = 0.0
 	_zoom_controls.offset_left = 44.0
-	_zoom_controls.offset_top = 236.0
+	_zoom_controls.offset_top = 268.0
 	_zoom_controls.offset_right = 108.0
-	_zoom_controls.offset_bottom = 366.0
+	_zoom_controls.offset_bottom = 398.0
 	_zoom_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_zoom_controls.add_theme_constant_override("separation", 10)
 	_root.add_child(_zoom_controls)
@@ -615,9 +674,9 @@ func _setup_menu_button() -> void:
 	_menu_button.anchor_left = 1.0
 	_menu_button.anchor_right = 1.0
 	_menu_button.offset_left = -148.0
-	_menu_button.offset_top = 182.0
+	_menu_button.offset_top = 220.0
 	_menu_button.offset_right = -44.0
-	_menu_button.offset_bottom = 278.0
+	_menu_button.offset_bottom = 316.0
 	_menu_button.focus_mode = Control.FOCUS_NONE
 	UIStyle.apply_button_styles(
 		_menu_button,
@@ -643,9 +702,9 @@ func _setup_side_menu_and_drawers() -> void:
 	_side_menu.anchor_left = 1.0
 	_side_menu.anchor_right = 1.0
 	_side_menu.offset_left = -196.0
-	_side_menu.offset_top = 294.0
+	_side_menu.offset_top = 328.0
 	_side_menu.offset_right = -44.0
-	_side_menu.offset_bottom = 660.0
+	_side_menu.offset_bottom = 654.0
 	_side_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_side_menu.add_theme_constant_override("separation", 12)
 	_root.add_child(_side_menu)
@@ -655,10 +714,6 @@ func _setup_side_menu_and_drawers() -> void:
 	_modals_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_modals_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_modals_layer)
-
-	_upgrades_drawer = UpgradesDrawerScript.new()
-	_upgrades_drawer.name = "UpgradesDrawer"
-	register_modal_drawer(_upgrades_drawer)
 
 	_daily_goals_drawer = DailyGoalsDrawerScript.new()
 	_daily_goals_drawer.name = "DailyGoalsDrawer"
@@ -676,7 +731,6 @@ func _setup_side_menu_and_drawers() -> void:
 	_character_drawer.name = "CharacterDrawer"
 	register_modal_drawer(_character_drawer)
 
-	add_side_menu_button("upgrades", "ترقيات", _toggle_upgrades_drawer, UIStyle.DARK_GREEN, UIStyle.SIGN_YELLOW)
 	add_side_menu_button("daily_goals", "مهام", _toggle_daily_goals_drawer, UIStyle.TEAL, UIStyle.CREAM)
 	add_side_menu_button("branches", "فروع", _toggle_branch_map_drawer, UIStyle.GOLD, UIStyle.INK, "BranchesBtn")
 	add_side_menu_button("character", "شخصيتي", _toggle_character_drawer, UIStyle.RED, UIStyle.CREAM, "CharacterBtn")
@@ -758,7 +812,7 @@ func _sync_all_hud_views() -> void:
 	_refresh_stage()
 	_refresh_player_name()
 	_refresh_wallet()
-	_refresh_upgrade_button()
+	_refresh_stage_progress_bar(true)
 	_refresh_daily_badge()
 	_refresh_branches_badge()
 	var player := get_tree().get_first_node_in_group("player") if get_tree() != null else null
@@ -771,14 +825,6 @@ func _sync_all_hud_views() -> void:
 func _on_game_reset_or_loaded() -> void:
 	close_all_modals()
 	_sync_all_hud_views()
-
-
-func _toggle_upgrades_drawer() -> void:
-	if _upgrades_drawer.visible:
-		_upgrades_drawer.call("close_drawer")
-	else:
-		close_all_modals(_upgrades_drawer)
-		_upgrades_drawer.call("open_drawer")
 
 
 func _toggle_daily_goals_drawer() -> void:
@@ -826,46 +872,28 @@ func _refresh_stack(count: int, capacity: int) -> void:
 	_stack_label.text = "%s / %s" % [Game.format_number(count), Game.format_number(capacity)]
 
 
-func _refresh_upgrade_button() -> void:
-	_tracked_upgrade_id = Game.get_cheapest_upgrade_id()
-	if _tracked_upgrade_id.is_empty():
-		_upgrade_title.text = "ترقية"
-		_level_label.text = "MAX"
-		_upgrade_cost_label.text = "MAX"
-		_upgrade_coin.visible = false
-		_upgrade_coin.affordable = false
-		_arrow_icon.affordable = false
-		UIStyle.apply_button_styles(_upgrade_button, _upgrade_style_poor, _upgrade_style_poor, _upgrade_style_poor)
-		_price_pill.add_theme_stylebox_override("panel", _pill_style_poor)
-		_upgrade_title.add_theme_color_override("font_color", UIStyle.GREY_INK)
-		_upgrade_cost_label.add_theme_color_override("font_color", UIStyle.GREY_INK)
+func _refresh_stage_progress_bar(force: bool = false) -> void:
+	_progress_dirty = false
+	_progress_refresh_accum = 0.0
+	if _stage_progress_panel == null or not Game.has_method("get_stage_progress_info"):
 		return
+	var info: Dictionary = Game.call("get_stage_progress_info", -1)
+	var pct: int = int(info.get("percent", 0))
+	var ready: bool = bool(info.get("ready", false))
+	var missing_txt: String = str(info.get("missing_text", ""))
+	if not force and pct == _last_progress_percent and missing_txt == _last_progress_missing and ready == _last_progress_ready:
+		return
+	_last_progress_percent = pct
+	_last_progress_missing = missing_txt
+	_last_progress_ready = ready
+	_progress_refresh_count += 1
 
-	var lvl: int = Game.upgrade_level(_tracked_upgrade_id)
-	var maxed: bool = Game.is_upgrade_maxed(_tracked_upgrade_id)
-	var cost_bn: BigNumberScript = Game.upgrade_cost_bn(_tracked_upgrade_id)
-	var affordable: bool = (not maxed) and Game.cash_bn.gte(cost_bn)
-	var cfg: Dictionary = Game._upgrades_cfg.get(_tracked_upgrade_id, {})
-	var title_ar: String = str(cfg.get("label", UPGRADE_FALLBACK_LABELS.get(_tracked_upgrade_id, "ترقية")))
-
-	_upgrade_title.text = title_ar
-	_level_label.text = "Lv %s" % Game.format_number(lvl)
-	_upgrade_cost_label.text = "MAX" if maxed else Game.format_number(cost_bn)
-	_upgrade_coin.visible = not maxed
-	_upgrade_coin.affordable = affordable
-	_arrow_icon.affordable = affordable
-
-	var normal_box: StyleBoxFlat = _upgrade_style_normal if affordable else _upgrade_style_poor
-	var pressed_box: StyleBoxFlat = _upgrade_style_pressed if affordable else _upgrade_style_poor
-	UIStyle.apply_button_styles(_upgrade_button, normal_box, pressed_box, _upgrade_style_poor)
-
-	_price_pill.add_theme_stylebox_override(
-		"panel",
-		_pill_style_normal if affordable else _pill_style_poor
-	)
-	var text_col: Color = UIStyle.INK if affordable else UIStyle.GREY_INK
-	_upgrade_title.add_theme_color_override("font_color", text_col)
-	_upgrade_cost_label.add_theme_color_override("font_color", text_col)
+	_stage_progress_bar.value = float(pct)
+	_stage_progress_pct_label.text = "%d%%" % pct
+	_stage_progress_missing_label.text = missing_txt
+	_stage_progress_panel.add_theme_stylebox_override("panel", _sb_prog_panel_ready if ready else _sb_prog_panel)
+	_stage_progress_bar.add_theme_stylebox_override("fill", _sb_prog_bar_fill_ready if ready else _sb_prog_bar_fill)
+	_stage_progress_missing_label.add_theme_color_override("font_color", UIStyle.SIGN_YELLOW if ready else UIStyle.CREAM)
 
 
 func _refresh_daily_badge() -> void:
@@ -880,7 +908,6 @@ func _flush_hud_refresh() -> void:
 	_ui_refresh_accum = 0.0
 	_ui_dirty = false
 	_refresh_wallet()
-	_refresh_upgrade_button()
 	_refresh_branches_badge()
 	_hud_refresh_count += 1
 
@@ -890,6 +917,7 @@ func _on_cash_changed(_total: int) -> void:
 	var delta_bn := cur_bn.sub(_last_cash_bn)
 	_last_cash_bn = cur_bn
 	_ui_dirty = true
+	_progress_dirty = true
 
 	if delta_bn.is_positive():
 		_unhandled_cash_delta_bn = _unhandled_cash_delta_bn.add(delta_bn)
@@ -921,6 +949,7 @@ func _on_stack_changed(_kind: String, count: int, capacity: int) -> void:
 
 func _on_upgrade_changed(_id: String, _level: int) -> void:
 	_flush_hud_refresh()
+	_progress_dirty = true
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null and player.has_method("get_stack_count"):
 		var cnt: int = int(player.get_stack_count(""))
@@ -929,12 +958,23 @@ func _on_upgrade_changed(_id: String, _level: int) -> void:
 
 func _on_sub_upgrade_completed(_sub_id: String = "") -> void:
 	_flush_hud_refresh()
+	_progress_dirty = true
+
+
+func _on_progression_dirty(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
+	_progress_dirty = true
+
+
+func _on_mission_completed(_mid: String) -> void:
+	_progress_dirty = true
+	_refresh_daily_badge()
 
 
 func _on_stage_changed(_stage_number: int, _stage_name: String, _is_transformation: bool) -> void:
 	_refresh_stage()
 	_refresh_player_name()
 	_flush_hud_refresh()
+	_refresh_stage_progress_bar(true)
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null and player.has_method("get_stack_count"):
 		var cnt: int = int(player.get_stack_count(""))
@@ -965,64 +1005,7 @@ func _on_daily_goals_updated() -> void:
 
 func _on_prestige_completed(_gen: int, _mult: float) -> void:
 	_flush_hud_refresh()
-
-
-func _on_upgrade_button_down() -> void:
-	_upgrade_held = true
-	_upgrade_hold_elapsed = 0.0
-	_upgrade_hold_repeat_accum = 0.0
-	_upgrade_hold_did_repeat = false
-
-
-func _on_upgrade_button_up() -> void:
-	_stop_upgrade_hold()
-
-
-func _stop_upgrade_hold() -> void:
-	_upgrade_held = false
-	_upgrade_hold_elapsed = 0.0
-	_upgrade_hold_repeat_accum = 0.0
-
-
-func _process_upgrade_hold(delta: float) -> void:
-	if _tracked_upgrade_id.is_empty() or not _upgrade_button.is_visible_in_tree() or _upgrade_button.disabled:
-		_stop_upgrade_hold()
-		return
-	if Game.is_upgrade_maxed(_tracked_upgrade_id) or not Game.is_upgrade_unlocked_for_level(_tracked_upgrade_id) or not Game.is_upgrade_requirements_met(_tracked_upgrade_id):
-		_stop_upgrade_hold()
-		return
-	var cost_bn := Game.upgrade_cost_bn(_tracked_upgrade_id)
-	if not Game.cash_bn.gte(cost_bn):
-		_stop_upgrade_hold()
-		return
-
-	_upgrade_hold_elapsed += delta
-	if _upgrade_hold_elapsed < HOLD_INITIAL_DELAY:
-		return
-
-	_upgrade_hold_repeat_accum += delta
-	while _upgrade_hold_repeat_accum >= HOLD_REPEAT_INTERVAL:
-		_upgrade_hold_repeat_accum -= HOLD_REPEAT_INTERVAL
-		if Game.buy_upgrade(_tracked_upgrade_id):
-			_upgrade_hold_did_repeat = true
-			if _tracked_upgrade_id.is_empty() or Game.is_upgrade_maxed(_tracked_upgrade_id):
-				_stop_upgrade_hold()
-				break
-			var next_cost := Game.upgrade_cost_bn(_tracked_upgrade_id)
-			if not Game.cash_bn.gte(next_cost):
-				_stop_upgrade_hold()
-				break
-		else:
-			_stop_upgrade_hold()
-			break
-
-
-func _on_upgrade_pressed() -> void:
-	if _upgrade_hold_did_repeat:
-		_upgrade_hold_did_repeat = false
-		return
-	if not _tracked_upgrade_id.is_empty():
-		Game.buy_upgrade(_tracked_upgrade_id)
+	_refresh_stage_progress_bar(true)
 
 
 func _format_mm_ss(total_sec: int) -> String:

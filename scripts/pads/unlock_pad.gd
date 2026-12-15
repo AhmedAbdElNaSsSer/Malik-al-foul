@@ -1,18 +1,36 @@
 extends Area3D
 
-## Floor unlock pad (1.6x1.6, rotated 8 deg).
-## Fills gradually while the player stands on it and pays from Game.cash.
+## Floor pad (Stage Progression Pad OR Pooled Ground Upgrade Pad).
+## Stage pads fill gradually (batched every 0.10 s) and call Game.complete_pad().
+## Upgrade pads replace the old UpgradesDrawer: standing on them buys via exact Game.buy_*()
+## with batched 0.10 s ticks and hold-to-upgrade repeating every ~0.16 s until cash runs out,
+## maxed, locked, or the player leaves.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
+const LockIcon := preload("res://scripts/ui/lock_icon.gd")
 
 const PAY_BATCH_INTERVAL: float = 0.10
+const HOLD_REPEAT_INTERVAL: float = 0.16
+const UPGRADE_FIRST_BUY_DELAY: float = 0.12
 const UI_REFRESH_INTERVAL: float = 0.12
+
+enum Mode {
+	STAGE_PAD = 0,
+	UPGRADE_PAD = 1,
+}
 
 enum State {
 	LOCKED = 0,
 	FILLING = 1,
 	UNLOCKED = 2,
+}
+
+const AXIS_LABELS_AR := {
+	"speed": "سرعة",
+	"capacity": "سعة",
+	"quality": "جودة",
 }
 
 @export var pad_id: String = "upgrade_capacity"
@@ -21,6 +39,7 @@ enum State {
 @export var pay_duration: float = 1.0
 
 @onready var _mesh: MeshInstance3D = $TileMesh
+@onready var _col_shape: CollisionShape3D = $CollisionShape3D
 @onready var _chip_layer: CanvasLayer = $ChipLayer
 @onready var _chip_root: Control = $ChipLayer/ChipRoot
 @onready var _cost_chip: PanelContainer = $ChipLayer/ChipRoot/CostChip
@@ -28,6 +47,8 @@ enum State {
 @onready var _cost_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/HBox/CostLabel
 @onready var _pad_label: Label = $ChipLayer/ChipRoot/PadLabel
 
+var _lock_icon: LockIcon = null
+var _mode: int = Mode.STAGE_PAD
 var _state: int = State.LOCKED
 var _total_cost: int = 40
 var _paid: int = 0
@@ -43,8 +64,22 @@ var _player_ref: Node3D = null
 var _shader_mat: ShaderMaterial = null
 var _fonts: Dictionary = {}
 
+# Upgrade-pad cluster state
+var _cluster_id: String = ""
+var _cluster_entries: Array = []
+var _active_entry: Dictionary = {}
+var _focused_entry_id: String = ""
+var _hold_pinned_entry_id: String = ""
+var _hold_active: bool = false
+var _hold_accum: float = 0.0
+var _hold_first_bought: bool = false
+var _hold_purchase_count: int = 0
+var _upgrade_fill_progress: float = 0.0
+
 var _chip_style_affordable: StyleBoxFlat
 var _chip_style_poor: StyleBoxFlat
+var _chip_style_compact_affordable: StyleBoxFlat
+var _chip_style_compact_poor: StyleBoxFlat
 
 
 func _ready() -> void:
@@ -67,16 +102,69 @@ func _ready() -> void:
 	Game.upgrade_changed.connect(_on_progression_changed)
 	Game.station_upgraded.connect(_on_progression_changed)
 	Game.helper_unlocked.connect(_on_progression_changed)
+	if Game.has_signal("conveyor_unlocked"):
+		Game.conveyor_unlocked.connect(_on_progression_changed)
+	if Game.has_signal("sub_upgrade_completed"):
+		Game.sub_upgrade_completed.connect(_on_progression_changed)
+	Game.decor_unlocked.connect(_on_progression_changed)
+	if Game.has_signal("mission_completed"):
+		Game.mission_completed.connect(_on_progression_changed)
 
-	reconfigure(pad_id)
+	if _mode == Mode.UPGRADE_PAD:
+		_apply_upgrade_pad_sizing()
+		_refresh_upgrade_target()
+		_update_visuals()
+	else:
+		reconfigure(pad_id)
+
+
+func is_upgrade_pad() -> bool:
+	return _mode == Mode.UPGRADE_PAD
+
+
+func get_cluster_id() -> String:
+	return _cluster_id
+
+
+func get_active_entry() -> Dictionary:
+	return _active_entry
+
+
+func is_lock_icon_visible() -> bool:
+	return _lock_icon != null and _lock_icon.visible
+
+
+func get_displayed_cost_text() -> String:
+	return _cost_label.text if _cost_label != null else ""
+
+
+func get_displayed_label_text() -> String:
+	return _pad_label.text if _pad_label != null else ""
+
+
+func is_hold_repeating() -> bool:
+	return _hold_active
+
+
+func get_hold_purchase_count() -> int:
+	return _hold_purchase_count
 
 
 func reconfigure(new_pad_id: String) -> void:
+	_mode = Mode.STAGE_PAD
+	_cluster_id = ""
+	_cluster_entries = []
+	_active_entry = {}
+	_focused_entry_id = ""
+	_reset_hold_state()
 	pad_id = new_pad_id
+	pad_size = 1.6
+	interact_radius = 1.55
 	_pay_batch_timer = 0.0
 	if not is_node_ready():
 		return
 
+	_apply_stage_pad_sizing()
 	_pay_batch_timer = 0.0
 	_reconfigure_cooldown = 0.9
 
@@ -109,12 +197,67 @@ func reconfigure(new_pad_id: String) -> void:
 	_update_visuals()
 
 
+func configure_upgrade_cluster(cluster_id: String, entries: Array) -> void:
+	_mode = Mode.UPGRADE_PAD
+	_cluster_id = cluster_id
+	_cluster_entries = entries.duplicate(true)
+	_focused_entry_id = ""
+	_reset_hold_state()
+	pad_id = "cluster_" + cluster_id
+	pad_size = 1.25
+	interact_radius = 0.92
+	_reconfigure_cooldown = 0.25
+	if not is_node_ready():
+		return
+	_apply_upgrade_pad_sizing()
+	_refresh_upgrade_target()
+	_update_visuals()
+
+
+func focus_entry(target_type: String, target_id: String, axis: String = "") -> bool:
+	if _mode != Mode.UPGRADE_PAD:
+		return false
+	for e_var in _cluster_entries:
+		if not (e_var is Dictionary):
+			continue
+		var e: Dictionary = e_var
+		if str(e.get("target_type", "")) == target_type and str(e.get("target_id", "")) == target_id and str(e.get("axis", "")) == axis:
+			_focused_entry_id = str(e.get("id", ""))
+			_active_entry = e
+			_reconfigure_cooldown = 0.0
+			_reset_hold_state()
+			_update_visuals()
+			return true
+	return false
+
+
+func clear_focus() -> void:
+	_focused_entry_id = ""
+	if _mode == Mode.UPGRADE_PAD and is_node_ready():
+		_refresh_upgrade_target()
+		_update_visuals()
+
+
 func is_unlocked() -> bool:
+	if _mode == Mode.UPGRADE_PAD:
+		return _active_entry.is_empty() or _is_entry_maxed(_active_entry)
 	return _state == State.UNLOCKED
 
 
 func is_soft_gate_met() -> bool:
+	if _mode == Mode.UPGRADE_PAD:
+		if _active_entry.is_empty():
+			return false
+		return _is_entry_level_ok(_active_entry) and _is_entry_reqs_ok(_active_entry)
 	return Game.is_pad_soft_gate_met(pad_id)
+
+
+func is_locked_display() -> bool:
+	if _mode == Mode.UPGRADE_PAD:
+		if _active_entry.is_empty() or _is_entry_maxed(_active_entry):
+			return false
+		return not is_soft_gate_met()
+	return _state != State.UNLOCKED and not is_soft_gate_met()
 
 
 func get_spend_call_count() -> int:
@@ -126,6 +269,10 @@ func get_remaining_cost() -> int:
 
 
 func get_remaining_cost_bn() -> Variant:
+	if _mode == Mode.UPGRADE_PAD:
+		if _active_entry.is_empty() or _is_entry_maxed(_active_entry):
+			return BigNumberScript.zero()
+		return _get_entry_cost_bn(_active_entry)
 	var rem: Variant = _bn_sub(_total_cost_bn, _paid_bn)
 	if _bn_is_zero_or_neg(rem):
 		return 0 if _total_cost_bn is int else _bn_zero_like(_total_cost_bn)
@@ -133,7 +280,15 @@ func get_remaining_cost_bn() -> Variant:
 
 
 func is_affordable() -> bool:
-	if _state == State.UNLOCKED or not is_visible_in_tree():
+	if not is_visible_in_tree():
+		return false
+	if _mode == Mode.UPGRADE_PAD:
+		if _active_entry.is_empty() or _is_entry_maxed(_active_entry):
+			return false
+		if not is_soft_gate_met():
+			return false
+		return _is_entry_affordable(_active_entry)
+	if _state == State.UNLOCKED:
 		return false
 	if not is_soft_gate_met():
 		return false
@@ -143,6 +298,10 @@ func is_affordable() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if _mode == Mode.UPGRADE_PAD:
+		_physics_process_upgrade_pad(delta)
+		return
+
 	if _reconfigure_cooldown > 0.0:
 		_reconfigure_cooldown = maxf(0.0, _reconfigure_cooldown - delta)
 		_pay_batch_timer = 0.0
@@ -154,16 +313,7 @@ func _physics_process(delta: float) -> void:
 		_pay_batch_timer = 0.0
 		return
 
-	# Distance fallback ensures reliable pad activation even if Area3D overlap misses
-	var p := _get_player()
-	var near_pad := _player_inside
-	if p != null:
-		var dx := p.global_position.x - global_position.x
-		var dz := p.global_position.z - global_position.z
-		if dx * dx + dz * dz <= interact_radius * interact_radius:
-			near_pad = true
-
-	if not near_pad:
+	if not _is_player_near_pad():
 		_pay_batch_timer = 0.0
 		return
 
@@ -203,14 +353,110 @@ func _physics_process(delta: float) -> void:
 			_complete()
 
 
+func _physics_process_upgrade_pad(delta: float) -> void:
+	if _reconfigure_cooldown > 0.0:
+		_reconfigure_cooldown = maxf(0.0, _reconfigure_cooldown - delta)
+		return
+	if not is_visible_in_tree():
+		_reset_hold_state()
+		return
+
+	if not _is_player_near_pad():
+		if _hold_active or _upgrade_fill_progress > 0.0 or not _hold_pinned_entry_id.is_empty():
+			_reset_hold_state()
+			_refresh_upgrade_target()
+			_update_visuals()
+		return
+
+	if _active_entry.is_empty():
+		_refresh_upgrade_target()
+		if _active_entry.is_empty():
+			_reset_hold_state()
+			return
+
+	# Cannot buy while locked, maxed, or unaffordable
+	if _is_entry_maxed(_active_entry) or not is_soft_gate_met() or not _is_entry_affordable(_active_entry):
+		if _hold_active or _upgrade_fill_progress > 0.0:
+			_hold_active = false
+			_hold_accum = 0.0
+			_upgrade_fill_progress = 0.0
+			_update_visuals()
+		return
+
+	if not _hold_active:
+		_hold_active = true
+		_hold_accum = 0.0
+		_hold_first_bought = false
+		_hold_purchase_count = 0
+		_hold_pinned_entry_id = str(_active_entry.get("id", ""))
+
+	_hold_accum += delta
+	var threshold: float = HOLD_REPEAT_INTERVAL if _hold_first_bought else UPGRADE_FIRST_BUY_DELAY
+	_upgrade_fill_progress = clampf(_hold_accum / maxf(0.05, threshold), 0.0, 1.0)
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("pad_state", State.FILLING)
+		_shader_mat.set_shader_parameter("progress", _upgrade_fill_progress)
+
+	if _hold_accum < threshold:
+		return
+
+	_hold_accum -= threshold
+	var bought: bool = _execute_entry_purchase(_active_entry)
+	if bought:
+		_spend_call_count += 1
+		_hold_first_bought = true
+		_hold_purchase_count += 1
+		_upgrade_fill_progress = 0.0
+		if _is_entry_maxed(_active_entry):
+			# If a one-time item or maxed track just finished, release pin so cluster advances
+			if _focused_entry_id == str(_active_entry.get("id", "")):
+				_focused_entry_id = ""
+			_hold_pinned_entry_id = ""
+			_hold_active = false
+			_hold_accum = 0.0
+			_refresh_upgrade_target()
+		elif not _is_entry_affordable(_active_entry) or not is_soft_gate_met():
+			_hold_active = false
+			_hold_accum = 0.0
+		_update_visuals()
+	else:
+		_hold_active = false
+		_hold_accum = 0.0
+		_upgrade_fill_progress = 0.0
+		_update_visuals()
+
+
+func _reset_hold_state() -> void:
+	_hold_active = false
+	_hold_accum = 0.0
+	_hold_first_bought = false
+	_hold_pinned_entry_id = ""
+	_upgrade_fill_progress = 0.0
+
+
+func _is_player_near_pad() -> bool:
+	var p := _get_player()
+	if p != null:
+		var dx := p.global_position.x - global_position.x
+		var dz := p.global_position.z - global_position.z
+		if dx * dx + dz * dz <= interact_radius * interact_radius:
+			return true
+		if _mode == Mode.UPGRADE_PAD:
+			return false
+	return _player_inside
+
+
 func _process(delta: float) -> void:
 	_ui_refresh_timer += delta
 	if _visuals_dirty and _ui_refresh_timer >= UI_REFRESH_INTERVAL:
 		_visuals_dirty = false
 		_ui_refresh_timer = 0.0
+		if _mode == Mode.UPGRADE_PAD and not _hold_active:
+			_refresh_upgrade_target()
 		_update_visuals()
 
-	if _state == State.UNLOCKED or not is_visible_in_tree():
+	var hide_chip: bool = (not is_visible_in_tree()) or (_state == State.UNLOCKED) or (_mode == Mode.UPGRADE_PAD and (_active_entry.is_empty() or _is_entry_maxed(_active_entry)))
+	if hide_chip:
 		_chip_root.visible = false
 		return
 
@@ -219,7 +465,7 @@ func _process(delta: float) -> void:
 		_chip_root.visible = false
 		return
 
-	var world_pos := global_position + Vector3(0.0, 0.25, 0.0)
+	var world_pos := global_position + Vector3(0.0, 0.22 if _mode == Mode.UPGRADE_PAD else 0.25, 0.0)
 	if cam.is_position_behind(world_pos):
 		_chip_root.visible = false
 		return
@@ -238,35 +484,391 @@ func _setup_material() -> void:
 		_mesh.material_override = _shader_mat
 
 
+func _apply_stage_pad_sizing() -> void:
+	if _mesh != null and _mesh.mesh is PlaneMesh:
+		(_mesh.mesh as PlaneMesh).size = Vector2(1.6, 1.6)
+	if _col_shape != null and _col_shape.shape is BoxShape3D:
+		var bs := (_col_shape.shape as BoxShape3D).duplicate() as BoxShape3D
+		bs.size = Vector3(2.0, 1.4, 2.0)
+		_col_shape.shape = bs
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("border_color", Color(0.180, 0.478, 0.455, 1.0))
+	if _cost_chip != null:
+		_cost_chip.custom_minimum_size = Vector2(190.0, 72.0)
+		_cost_chip.offset_left = -95.0
+		_cost_chip.offset_top = -36.0
+		_cost_chip.offset_right = 95.0
+		_cost_chip.offset_bottom = 36.0
+	if _coin_icon != null:
+		_coin_icon.custom_minimum_size = Vector2(44.0, 44.0)
+	if _lock_icon != null:
+		_lock_icon.custom_minimum_size = Vector2(36.0, 36.0)
+	if _cost_label != null:
+		UIStyle.style_label(_cost_label, _fonts.get("inter"), 32, UIStyle.INK, false)
+	if _pad_label != null:
+		_pad_label.offset_left = -150.0
+		_pad_label.offset_top = 40.0
+		_pad_label.offset_right = 150.0
+		_pad_label.offset_bottom = 110.0
+		UIStyle.style_label(_pad_label, _fonts.get("cairo"), 24, UIStyle.CREAM, true)
+		_pad_label.add_theme_color_override("font_outline_color", UIStyle.INK)
+		_pad_label.add_theme_constant_override("outline_size", 7)
+
+
+func _apply_upgrade_pad_sizing() -> void:
+	if _mesh != null and _mesh.mesh is PlaneMesh:
+		(_mesh.mesh as PlaneMesh).size = Vector2(1.25, 1.25)
+	if _col_shape != null and _col_shape.shape is BoxShape3D:
+		var bs := (_col_shape.shape as BoxShape3D).duplicate() as BoxShape3D
+		bs.size = Vector3(1.5, 1.4, 1.5)
+		_col_shape.shape = bs
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("border_color", Color(0.24, 0.40, 0.28, 1.0))
+	if _cost_chip != null:
+		_cost_chip.custom_minimum_size = Vector2(130.0, 48.0)
+		_cost_chip.offset_left = -65.0
+		_cost_chip.offset_top = -24.0
+		_cost_chip.offset_right = 65.0
+		_cost_chip.offset_bottom = 24.0
+	if _coin_icon != null:
+		_coin_icon.custom_minimum_size = Vector2(26.0, 26.0)
+	if _lock_icon != null:
+		_lock_icon.custom_minimum_size = Vector2(24.0, 24.0)
+	if _cost_label != null:
+		UIStyle.style_label(_cost_label, _fonts.get("inter"), 22, UIStyle.INK, false)
+	if _pad_label != null:
+		_pad_label.offset_left = -128.0
+		_pad_label.offset_top = 26.0
+		_pad_label.offset_right = 128.0
+		_pad_label.offset_bottom = 92.0
+		UIStyle.style_label(_pad_label, _fonts.get("cairo"), 18, UIStyle.CREAM, true)
+		_pad_label.add_theme_color_override("font_outline_color", UIStyle.INK)
+		_pad_label.add_theme_constant_override("outline_size", 5)
+
+
 func _setup_chip_ui() -> void:
 	_chip_layer.layer = 0
 	_chip_root.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	var cairo: Font = _fonts.get("cairo")
 	var inter: Font = _fonts.get("inter")
 
-	_chip_style_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 42, 4, 2, 4)
-	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 42, 4, 2, 4)
+	_chip_style_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 36, 4, 2, 4)
+	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 36, 4, 2, 4)
+	_chip_style_compact_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 22, 3, 1, 3)
+	_chip_style_compact_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 22, 3, 1, 3)
 
-	UIStyle.style_label(_cost_label, inter, 36, UIStyle.INK, false)
-	UIStyle.style_label(_pad_label, cairo, 26, UIStyle.CREAM, true)
+	var hbox := _cost_chip.get_node_or_null("Margin/HBox") as HBoxContainer
+	if hbox != null:
+		_lock_icon = LockIcon.new()
+		_lock_icon.name = "LockIcon"
+		_lock_icon.custom_minimum_size = Vector2(28.0, 28.0)
+		_lock_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_lock_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lock_icon.visible = false
+		hbox.add_child(_lock_icon)
+		hbox.move_child(_lock_icon, 0)
+
+	UIStyle.style_label(_cost_label, inter, 32, UIStyle.INK, false)
+	UIStyle.style_label(_pad_label, cairo, 24, UIStyle.CREAM, true)
 	_pad_label.add_theme_color_override("font_outline_color", UIStyle.INK)
 	_pad_label.add_theme_constant_override("outline_size", 7)
 	_refresh_label_text()
 
 
+# ---------------------------------------------------------------------------
+# Upgrade-Pad Cluster Target Selection & Purchase Execution
+# ---------------------------------------------------------------------------
+
+func _refresh_upgrade_target() -> void:
+	if _mode != Mode.UPGRADE_PAD:
+		return
+
+	# 1. Explicit focus or active hold pin takes priority while still valid/unmaxed
+	var pin_id: String = _focused_entry_id if not _focused_entry_id.is_empty() else _hold_pinned_entry_id
+	if not pin_id.is_empty():
+		for e_var in _cluster_entries:
+			if e_var is Dictionary and str((e_var as Dictionary).get("id", "")) == pin_id:
+				var e: Dictionary = e_var
+				if not _is_entry_maxed(e):
+					_active_entry = e
+					_state = State.FILLING if _hold_active else State.LOCKED
+					return
+				else:
+					if _focused_entry_id == pin_id:
+						_focused_entry_id = ""
+					if _hold_pinned_entry_id == pin_id:
+						_hold_pinned_entry_id = ""
+
+	var player_lvl: int = Game.get_player_level()
+	var best_avail: Dictionary = {}
+	var best_avail_cost: BigNumberScript = null
+	var best_avail_prio: int = 999
+
+	var best_locked: Dictionary = {}
+	var best_locked_lvl: int = 999
+	var best_locked_reqs_only: Dictionary = {}
+
+	for e_var in _cluster_entries:
+		if not (e_var is Dictionary):
+			continue
+		var e: Dictionary = e_var
+		if _is_entry_maxed(e):
+			continue
+
+		var is_minor: bool = bool(e.get("is_minor", false))
+		var req_lvl: int = _get_entry_unlock_level(e)
+		if is_minor and req_lvl > player_lvl:
+			continue
+
+		var lvl_ok: bool = _is_entry_level_ok(e)
+		var reqs_ok: bool = _is_entry_reqs_ok(e)
+		if lvl_ok and reqs_ok:
+			var cost_bn := _get_entry_cost_bn(e)
+			var prio: int = int(e.get("priority", 20))
+			# Prioritize current stage's branch manager on Stages 7..16
+			if str(e.get("target_type", "")) == "helper" and str(e.get("target_id", "")) == ("branch_manager_%d" % Game.current_stage):
+				if Game.helper_level(str(e.get("target_id", ""))) == 0:
+					prio = 3
+			# Pick cheapest overall; use priority tie-breaker for prerequisite subs & conveyors
+			var better := false
+			if best_avail.is_empty():
+				better = true
+			elif prio < 10 and best_avail_prio >= 10:
+				better = true
+			elif prio >= 10 and best_avail_prio < 10:
+				better = false
+			elif cost_bn.lt(best_avail_cost):
+				better = true
+			if better:
+				best_avail = e
+				best_avail_cost = cost_bn
+				best_avail_prio = prio
+		else:
+			if lvl_ok and not reqs_ok:
+				if best_locked_reqs_only.is_empty():
+					best_locked_reqs_only = e
+			elif req_lvl < best_locked_lvl:
+				best_locked_lvl = req_lvl
+				best_locked = e
+
+	if not best_avail.is_empty():
+		_active_entry = best_avail
+		_state = State.FILLING if _hold_active else State.LOCKED
+	elif not best_locked_reqs_only.is_empty():
+		_active_entry = best_locked_reqs_only
+		_state = State.LOCKED
+	elif not best_locked.is_empty():
+		_active_entry = best_locked
+		_state = State.LOCKED
+	else:
+		_active_entry = {}
+		_state = State.UNLOCKED
+
+
+func _is_entry_maxed(e: Dictionary) -> bool:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	var axis: String = str(e.get("axis", ""))
+	match tt:
+		"upgrade":
+			return Game.is_upgrade_maxed(tid)
+		"sub_upgrade":
+			return Game.is_sub_upgrade_completed(tid)
+		"station":
+			return Game.is_station_upgrade_maxed(tid, axis)
+		"conveyor":
+			return Game.is_conveyor_unlocked(tid)
+		"helper":
+			return Game.is_helper_maxed(tid)
+		"decor":
+			return Game.is_decor_unlocked(Game.current_stage, tid)
+	return true
+
+
+func _get_entry_unlock_level(e: Dictionary) -> int:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	match tt:
+		"upgrade":
+			return Game.get_upgrade_unlock_level(tid)
+		"sub_upgrade":
+			var scfg: Dictionary = Game._sub_upgrades_cfg.get(tid, {})
+			return maxi(1, int(scfg.get("unlock_level", e.get("unlock_level", 1))))
+		"station":
+			return Game.get_station_unlock_level(tid)
+		"conveyor":
+			return Game.get_conveyor_unlock_level(tid)
+		"helper":
+			return Game.get_helper_unlock_level(tid)
+		"decor":
+			return Game.get_decor_unlock_level(tid)
+	return maxi(1, int(e.get("unlock_level", 1)))
+
+
+func _is_entry_level_ok(e: Dictionary) -> bool:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	match tt:
+		"upgrade":
+			return Game.is_upgrade_unlocked_for_level(tid)
+		"sub_upgrade":
+			return Game.get_player_level() >= _get_entry_unlock_level(e)
+		"station":
+			return Game.is_station_unlocked_for_level(tid)
+		"conveyor":
+			return Game.is_conveyor_unlocked_for_level(tid)
+		"helper":
+			return Game.is_helper_unlocked_for_level(tid)
+		"decor":
+			return Game.is_decor_unlocked_for_level(tid)
+	return true
+
+
+func _is_entry_reqs_ok(e: Dictionary) -> bool:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	match tt:
+		"upgrade":
+			return Game.is_upgrade_requirements_met(tid)
+		"sub_upgrade":
+			return Game.is_sub_upgrade_unlocked(tid)
+		"station":
+			return Game.is_station_unlocked(tid)
+		"conveyor":
+			return Game.is_conveyor_requirements_met(tid)
+		"helper":
+			return true
+		"decor":
+			return true
+	return true
+
+
+func _get_entry_missing_reqs_text(e: Dictionary) -> String:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	match tt:
+		"upgrade":
+			return Game.get_upgrade_missing_text(tid)
+		"sub_upgrade":
+			var scfg: Dictionary = Game._sub_upgrades_cfg.get(tid, {})
+			var reqs: Variant = scfg.get("requires", [])
+			if reqs is Array:
+				return Game.get_missing_requirements_text(reqs as Array)
+			return ""
+		"station":
+			if not Game.is_station_unlocked(tid):
+				var st_lbl: String = str(Game._stations_cfg.get(tid, {}).get("label", tid))
+				return "يتطلب: فتح %s" % st_lbl
+			return ""
+		"conveyor":
+			return Game.get_conveyor_missing_text(tid)
+	return ""
+
+
+func _get_entry_cost_bn(e: Dictionary) -> BigNumberScript:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	var axis: String = str(e.get("axis", ""))
+	match tt:
+		"upgrade":
+			return Game.upgrade_cost_bn(tid)
+		"sub_upgrade":
+			return Game.sub_upgrade_cost_bn(tid)
+		"station":
+			return Game.station_upgrade_cost_bn(tid, axis)
+		"conveyor":
+			return Game.conveyor_upgrade_cost_bn(tid)
+		"helper":
+			return Game.helper_upgrade_cost_bn(tid)
+		"decor":
+			return Game.decor_cash_cost_bn(Game.current_stage, tid)
+	return BigNumberScript.zero()
+
+
+func _is_entry_affordable(e: Dictionary) -> bool:
+	var cost_bn := _get_entry_cost_bn(e)
+	if not Game.cash_bn.gte(cost_bn):
+		return false
+	if str(e.get("target_type", "")) == "decor":
+		var tid: String = str(e.get("target_id", ""))
+		var tok_cost: int = int(Game._decor_cfg.get(tid, {}).get("token_cost", 1))
+		if Game.decor_tokens < tok_cost:
+			return false
+	return true
+
+
+func _execute_entry_purchase(e: Dictionary) -> bool:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	var axis: String = str(e.get("axis", ""))
+	match tt:
+		"upgrade":
+			return Game.buy_upgrade(tid)
+		"sub_upgrade":
+			return Game.buy_sub_upgrade(tid)
+		"station":
+			return Game.buy_station_upgrade(tid, axis)
+		"conveyor":
+			return Game.buy_conveyor_upgrade(tid)
+		"helper":
+			return Game.buy_helper_upgrade(tid)
+		"decor":
+			return Game.buy_decor(Game.current_stage, tid)
+	return false
+
+
+func _get_entry_display_info(e: Dictionary) -> Dictionary:
+	var tt: String = str(e.get("target_type", ""))
+	var tid: String = str(e.get("target_id", ""))
+	var axis: String = str(e.get("axis", ""))
+	var title_ar: String = tid
+	var lv_line: String = ""
+	match tt:
+		"upgrade":
+			title_ar = str(Game._upgrades_cfg.get(tid, {}).get("label", tid))
+			var cl: int = Game.upgrade_level(tid)
+			lv_line = "Lv %s -> %s" % [Game.format_number(cl), Game.format_number(cl + 1)]
+		"sub_upgrade":
+			title_ar = str(Game._sub_upgrades_cfg.get(tid, {}).get("label", tid))
+			lv_line = "0 -> 1"
+		"station":
+			var st_lbl: String = str(Game._stations_cfg.get(tid, {}).get("label", tid))
+			var ax_lbl: String = str(AXIS_LABELS_AR.get(axis, axis))
+			title_ar = "%s (%s)" % [st_lbl, ax_lbl]
+			var sl: int = Game.station_level(tid, axis)
+			lv_line = "Lv %s -> %s" % [Game.format_number(sl), Game.format_number(sl + 1)]
+		"conveyor":
+			title_ar = str(Game._conveyor_upgrades_cfg.get(tid, {}).get("label", tid))
+			lv_line = "0 -> 1"
+		"helper":
+			title_ar = str(Game._helpers_cfg.get(tid, {}).get("label", tid))
+			var hl: int = Game.helper_level(tid)
+			lv_line = "Lv %s -> %s" % [Game.format_number(hl), Game.format_number(hl + 1)]
+		"decor":
+			title_ar = str(Game._decor_cfg.get(tid, {}).get("label", tid))
+			lv_line = "0 -> 1"
+	return {"title": title_ar, "level_line": lv_line}
+
+
+# ---------------------------------------------------------------------------
+# Visuals & Labels
+# ---------------------------------------------------------------------------
+
 func _refresh_label_text() -> void:
+	if _mode == Mode.UPGRADE_PAD:
+		return
 	var label_text: String = Game.get_pad_label(pad_id)
 	var gate_met: bool = is_soft_gate_met()
 	var req_text: String = Game.get_pad_requirement_text(pad_id)
 	if not gate_met and req_text.is_empty():
 		req_text = "مقفل"
-	if not gate_met and req_text.length() > 36:
+	if not gate_met and req_text.length() > 38:
 		var parts: PackedStringArray = req_text.replace("يتطلب:", "").strip_edges().split("،")
 		if parts.size() > 1:
-			var tail: String = parts[parts.size() - 1].strip_edges()
-			req_text = "يتطلب: %s (+%s)" % [tail, Game.format_number(parts.size() - 1)]
+			var first_part: String = parts[0].strip_edges()
+			req_text = "يتطلب: %s (+%s)" % [first_part, Game.format_number(parts.size() - 1)]
 	if not gate_met and not req_text.is_empty():
-		label_text = "%s\n(%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
+		label_text = "%s\n%s" % [label_text, req_text] if not label_text.is_empty() else req_text
 	elif not req_text.is_empty():
 		label_text = "%s (%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
 	_pad_label.text = label_text
@@ -278,6 +880,10 @@ func _refresh_label_text() -> void:
 func _update_visuals() -> void:
 	_visuals_dirty = false
 	_ui_refresh_timer = 0.0
+
+	if _mode == Mode.UPGRADE_PAD:
+		_update_upgrade_pad_visuals()
+		return
 
 	var progress: float = clampf(_bn_ratio(_paid_bn, _total_cost_bn), 0.0, 1.0)
 	if _shader_mat != null:
@@ -295,6 +901,9 @@ func _update_visuals() -> void:
 	var affordable: bool = gate_met and ((_bn_cmp(cash_val, remaining) >= 0) or (_state == State.FILLING and not _bn_is_zero_or_neg(cash_val)))
 
 	_cost_label.text = Game.format_number(remaining)
+	if _lock_icon != null:
+		_lock_icon.visible = not gate_met
+	_coin_icon.visible = gate_met
 	_coin_icon.affordable = affordable
 	_cost_chip.add_theme_stylebox_override(
 		"panel",
@@ -304,6 +913,78 @@ func _update_visuals() -> void:
 		"font_color",
 		UIStyle.INK if affordable else UIStyle.GREY_INK
 	)
+
+
+func _update_upgrade_pad_visuals() -> void:
+	var maxed_all: bool = _active_entry.is_empty() or _is_entry_maxed(_active_entry)
+	if maxed_all:
+		_state = State.UNLOCKED
+		if _shader_mat != null:
+			_shader_mat.set_shader_parameter("pad_state", State.UNLOCKED)
+			_shader_mat.set_shader_parameter("progress", 1.0)
+		_chip_root.visible = false
+		return
+
+	var lvl_ok: bool = _is_entry_level_ok(_active_entry)
+	var reqs_ok: bool = _is_entry_reqs_ok(_active_entry)
+	var gate_met: bool = lvl_ok and reqs_ok
+	var cost_bn := _get_entry_cost_bn(_active_entry)
+	var affordable: bool = gate_met and _is_entry_affordable(_active_entry)
+	var disp: Dictionary = _get_entry_display_info(_active_entry)
+	var title_ar: String = str(disp["title"])
+	var lv_line: String = str(disp["level_line"])
+
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("pad_state", State.FILLING if _hold_active else State.LOCKED)
+		_shader_mat.set_shader_parameter("progress", _upgrade_fill_progress if _hold_active else 0.0)
+
+	if not is_visible_in_tree():
+		_chip_root.visible = false
+		return
+
+	if not lvl_ok:
+		var req_lvl: int = _get_entry_unlock_level(_active_entry)
+		if _lock_icon != null:
+			_lock_icon.visible = true
+		_coin_icon.visible = false
+		_cost_label.text = "يفتح في لفل %s" % Game.format_number(req_lvl)
+		UIStyle.style_label(_cost_label, _fonts.get("cairo"), 18, UIStyle.GREY_INK, true)
+		_cost_chip.add_theme_stylebox_override("panel", _chip_style_compact_poor)
+		_pad_label.text = "%s\n%s" % [title_ar, lv_line]
+		_pad_label.add_theme_color_override("font_color", UIStyle.GREY_FILL)
+	elif not reqs_ok:
+		var req_txt: String = _get_entry_missing_reqs_text(_active_entry)
+		if req_txt.is_empty():
+			req_txt = "يتطلب: ترقية سابقة"
+		if _lock_icon != null:
+			_lock_icon.visible = true
+		_coin_icon.visible = false
+		_cost_label.text = Game.format_number(cost_bn)
+		UIStyle.style_label(_cost_label, _fonts.get("inter"), 22, UIStyle.GREY_INK, false)
+		_cost_chip.add_theme_stylebox_override("panel", _chip_style_compact_poor)
+		_pad_label.text = "%s (%s)\n%s" % [title_ar, lv_line, req_txt]
+		_pad_label.add_theme_color_override("font_color", UIStyle.GREY_FILL)
+	else:
+		if _lock_icon != null:
+			_lock_icon.visible = false
+		_coin_icon.visible = true
+		_coin_icon.affordable = affordable
+		var price_txt: String = Game.format_number(cost_bn)
+		if str(_active_entry.get("target_type", "")) == "decor":
+			var tok_cost: int = int(Game._decor_cfg.get(str(_active_entry.get("target_id", "")), {}).get("token_cost", 1))
+			if tok_cost > 0:
+				price_txt = "%s +%s" % [price_txt, Game.format_number(tok_cost)]
+		_cost_label.text = price_txt
+		UIStyle.style_label(_cost_label, _fonts.get("inter"), 22, UIStyle.INK if affordable else UIStyle.GREY_INK, false)
+		_cost_chip.add_theme_stylebox_override(
+			"panel",
+			_chip_style_compact_affordable if affordable else _chip_style_compact_poor
+		)
+		_pad_label.text = "%s\n%s" % [title_ar, lv_line]
+		_pad_label.add_theme_color_override("font_color", UIStyle.CREAM if affordable else UIStyle.GREY_FILL)
+
+	_pad_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pad_label.visible = true
 
 
 func _complete() -> void:
@@ -327,6 +1008,10 @@ func _on_body_exited(body: Node3D) -> void:
 	if body == _player_ref or (body != null and body.is_in_group("player")):
 		_player_inside = false
 		_pay_batch_timer = 0.0
+		if _mode == Mode.UPGRADE_PAD:
+			_reset_hold_state()
+			_refresh_upgrade_target()
+			_update_visuals()
 
 
 func _on_cash_changed(_total: Variant = null) -> void:
@@ -334,15 +1019,24 @@ func _on_cash_changed(_total: Variant = null) -> void:
 
 
 func _on_pad_completed(id: String) -> void:
+	if _mode == Mode.UPGRADE_PAD:
+		if not _hold_active:
+			_refresh_upgrade_target()
+		_update_visuals()
+		return
 	if id == pad_id and _state != State.UNLOCKED:
 		_paid_bn = _bn_clone(_total_cost_bn)
 		_paid = _total_cost
 		_state = State.UNLOCKED
 		_pay_batch_timer = 0.0
 		_update_visuals()
+	else:
+		_update_visuals()
 
 
 func _on_progression_changed(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
+	if _mode == Mode.UPGRADE_PAD and not _hold_active:
+		_refresh_upgrade_target()
 	_update_visuals()
 
 

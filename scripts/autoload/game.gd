@@ -15,9 +15,12 @@ signal pad_completed(id: String)
 signal stage_changed(stage_number: int, stage_name: String, is_transformation: bool)
 signal helper_unlocked(helper_id: String, level: int)
 signal conveyor_unlocked(conveyor_id: String, machine_id: String)
+signal sub_upgrade_completed(sub_id: String)
 signal decor_unlocked(stage_num: int, decor_id: String)
 signal rush_hour_changed(active: bool, remaining_sec: float, multiplier: float)
 signal daily_goals_updated()
+signal mission_progress(mission_id: String, current: Variant, target: Variant)
+signal mission_completed(mission_id: String)
 signal offline_earnings_ready(amount: int, elapsed_sec: int)
 signal prestige_completed(generation: int, multiplier: float)
 signal character_customized(char_id: String, skin_id: String, outfit_id: String, display_name: String)
@@ -138,6 +141,19 @@ var _helpers_cfg: Dictionary = {}
 var _decor_cfg: Dictionary = {}
 var _prestige_perks_cfg: Dictionary = {}
 var _pads_cfg: Dictionary = {}
+var _missions_cfg: Array = []
+var _missions_by_id: Dictionary = {}
+var _upgrade_pads_cfg: Array = []
+
+var _completed_missions: Dictionary = {}
+var _claimed_missions: Dictionary = {}
+var _mission_stage_customers: Dictionary = {}
+var _mission_lifetime_customers: int = 0
+var _mission_stage_upgrades_bought: Dictionary = {}
+var _mission_lifetime_upgrades_bought: int = 0
+var _mission_stage_cash_earned: Dictionary = {}
+var _mission_last_progress_sig: Dictionary = {}
+var _evaluating_missions: bool = false
 
 var _upgrade_levels: Dictionary = {
 	"capacity": 1,
@@ -441,16 +457,21 @@ func add_cash(amount: Variant) -> void:
 	add_cash_bn(BigNumberScript.from_variant(amount))
 
 
-func add_cash_bn(amount: BigNumberScript) -> void:
+func add_cash_bn(amount: BigNumberScript, from_mission_reward: bool = false) -> void:
 	if amount == null or not amount.is_positive():
 		return
 	cash_bn = cash_bn.add(amount)
 	lifetime_earnings_bn = lifetime_earnings_bn.add(amount)
 	_sync_cash_int()
+	if not from_mission_reward:
+		var prev_earned: BigNumberScript = _mission_stage_cash_earned.get(current_stage, BigNumberScript.zero())
+		_mission_stage_cash_earned[current_stage] = prev_earned.add(amount)
 	cash_changed.emit(cash)
 	var delta_int: int = amount.to_int()
 	if delta_int > 0:
 		_increment_daily_goal_by_id("earn_cash", delta_int)
+	if not from_mission_reward:
+		_evaluate_missions()
 	mark_dirty()
 
 
@@ -546,6 +567,7 @@ func advance_stage() -> void:
 	max_stage_unlocked = maxi(max_stage_unlocked, current_stage)
 	_stage_name = str(get_stage_config(current_stage).get("name", _stage_name))
 	_recalculate_stats()
+	_evaluate_missions()
 	stage_changed.emit(current_stage, _stage_name, true)
 	mark_dirty()
 
@@ -579,6 +601,7 @@ func debug_jump_to_stage(stage_num: int, give_cash: Variant = 0) -> void:
 		add_cash_bn(give_bn)
 
 	_recalculate_stats()
+	_evaluate_missions()
 	stage_changed.emit(current_stage, _stage_name, true)
 
 
@@ -647,6 +670,9 @@ func are_requirements_met(reqs: Array) -> bool:
 				var prog := get_stage_station_upgrade_progress(gate_stage)
 				if float(prog.get("ratio", 0.0)) + 1e-6 < gate_share:
 					return false
+			"mission":
+				if not is_mission_completed(req_id):
+					return false
 	return true
 
 
@@ -702,6 +728,9 @@ func get_missing_requirements(reqs: Array) -> Array[String]:
 					var pct_have: int = int(floor(ratio * 100.0 + 1e-6))
 					var pct_req: int = int(round(gate_share * 100.0))
 					missing.append("ترقيات المحطات %d%% / %d%%" % [pct_have, pct_req])
+			"mission":
+				if not is_mission_completed(req_id):
+					missing.append(_format_mission_missing_label(req_id))
 	return missing
 
 
@@ -766,6 +795,8 @@ func buy_sub_upgrade(sub_id: String) -> bool:
 		return false
 	_completed_sub_upgrades[sub_id] = true
 	_recalculate_stats()
+	_record_upgrade_purchased()
+	sub_upgrade_completed.emit(sub_id)
 	upgrade_changed.emit(sub_id, 1)
 	mark_dirty()
 	return true
@@ -854,6 +885,7 @@ func buy_upgrade(id: String) -> bool:
 	if not try_spend_bn(cost_bn):
 		return false
 	_apply_upgrade(id)
+	_record_upgrade_purchased()
 	mark_dirty()
 	return true
 
@@ -928,6 +960,7 @@ func buy_station_upgrade(station_id: String, axis: String) -> bool:
 	if not try_spend_bn(cost_bn):
 		return false
 	_apply_station_upgrade(station_id, axis)
+	_record_upgrade_purchased()
 	mark_dirty()
 	return true
 
@@ -1049,6 +1082,7 @@ func buy_conveyor_upgrade(conveyor_id: String) -> bool:
 	_unlocked_conveyors[cid] = true
 	var machine_id: String = str((_conveyor_upgrades_cfg[cid] as Dictionary).get("machine_id", ""))
 	_recalculate_stats()
+	_record_upgrade_purchased()
 	conveyor_unlocked.emit(cid, machine_id)
 	mark_dirty()
 	return true
@@ -1173,6 +1207,7 @@ func buy_helper_upgrade(helper_id: String) -> bool:
 	if prev_lvl == 0:
 		_sync_helper_unlock_pads(helper_id)
 	_recalculate_stats()
+	_record_upgrade_purchased()
 	helper_unlocked.emit(helper_id, new_lvl)
 	mark_dirty()
 	return true
@@ -1257,6 +1292,7 @@ func buy_decor(stage_num: int, decor_id: String) -> bool:
 	var key := "%d:%s" % [stage_num, decor_id]
 	_unlocked_decor[key] = true
 	_recalculate_stats()
+	_record_upgrade_purchased()
 	decor_unlocked.emit(stage_num, decor_id)
 	mark_dirty()
 	return true
@@ -1316,6 +1352,10 @@ func complete_pad(id: String) -> void:
 		_unlocked_stations[st_unlock] = true
 
 	_recalculate_stats()
+	if not upgrade_id.is_empty() or not helper_id.is_empty() or not st_id.is_empty() or not st_unlock.is_empty():
+		_record_upgrade_purchased()
+	else:
+		_evaluate_missions()
 	pad_completed.emit(id)
 
 	if bool(cfg.get("is_transform", false)):
@@ -1392,12 +1432,32 @@ func record_customer_served(_item_kind: String, _cash_earned: Variant = 0) -> vo
 	_init_daily_goals_if_needed()
 	_increment_daily_goal_by_id("serve_customers", 1)
 	_increment_daily_goal_by_id("serve_items", 1)
+	_mission_stage_customers[current_stage] = int(_mission_stage_customers.get(current_stage, 0)) + 1
+	_mission_lifetime_customers += 1
+	_evaluate_missions()
+	mark_dirty()
+
+
+func record_customers_served_batch(count: int) -> void:
+	if count <= 0:
+		return
+	_init_daily_goals_if_needed()
+	_increment_daily_goal_by_id("serve_customers", count)
+	_increment_daily_goal_by_id("serve_items", count)
+	_mission_stage_customers[current_stage] = int(_mission_stage_customers.get(current_stage, 0)) + count
+	_mission_lifetime_customers += count
+	_evaluate_missions()
+	mark_dirty()
 
 
 func record_delivery_completed() -> void:
 	_init_daily_goals_if_needed()
 	_increment_daily_goal_by_id("serve_customers", 1)
 	_increment_daily_goal_by_id("serve_items", 1)
+	_mission_stage_customers[current_stage] = int(_mission_stage_customers.get(current_stage, 0)) + 1
+	_mission_lifetime_customers += 1
+	_evaluate_missions()
+	mark_dirty()
 
 
 func get_daily_goals() -> Array:
@@ -1570,6 +1630,7 @@ func do_prestige() -> bool:
 	_unlocked_conveyors.clear()
 	_branch_passive_cash.clear()
 	_completed_sub_upgrades.clear()
+	_clear_missions_state()
 
 	_upgrade_levels.clear()
 	for id in _upgrades_cfg.keys():
@@ -1689,6 +1750,18 @@ func save_game() -> bool:
 	for s_key in _branch_passive_cash.keys():
 		serialized_branch[str(s_key)] = BigNumberScript.from_variant(_branch_passive_cash[s_key]).to_save_string()
 
+	var serialized_m_cash := {}
+	for ms_key in _mission_stage_cash_earned.keys():
+		serialized_m_cash[str(ms_key)] = BigNumberScript.from_variant(_mission_stage_cash_earned[ms_key]).to_save_string()
+
+	var serialized_m_cust := {}
+	for mc_key in _mission_stage_customers.keys():
+		serialized_m_cust[str(mc_key)] = int(_mission_stage_customers[mc_key])
+
+	var serialized_m_ups := {}
+	for mu_key in _mission_stage_upgrades_bought.keys():
+		serialized_m_ups[str(mu_key)] = int(_mission_stage_upgrades_bought[mu_key])
+
 	var data := {
 		"save_version": SAVE_VERSION,
 		"progress_started": true,
@@ -1714,6 +1787,15 @@ func save_game() -> bool:
 		"daily_streak": _daily_streak,
 		"last_daily_day": _last_daily_day,
 		"last_goals_day": _last_goals_day,
+		"missions_state": {
+			"completed": _completed_missions,
+			"claimed": _claimed_missions,
+			"stage_customers": serialized_m_cust,
+			"lifetime_customers": _mission_lifetime_customers,
+			"stage_upgrades_bought": serialized_m_ups,
+			"lifetime_upgrades_bought": _mission_lifetime_upgrades_bought,
+			"stage_cash_earned": serialized_m_cash,
+		},
 		"branch_passive_cash": serialized_branch,
 		"character": {
 			"name": player_name,
@@ -1835,6 +1917,7 @@ func load_game(defer_offline_popup: bool = false) -> bool:
 	_completed_pads.clear()
 	_pad_paid.clear()
 	_branch_passive_cash.clear()
+	_clear_missions_state()
 
 	if data.has("upgrade_levels") and data["upgrade_levels"] is Dictionary:
 		var saved_levels: Dictionary = data["upgrade_levels"]
@@ -1918,6 +2001,32 @@ func load_game(defer_offline_popup: bool = false) -> bool:
 				bn_val = BigNumberScript.zero()
 			_branch_passive_cash[int(key)] = bn_val
 
+	if data.has("missions_state") and data["missions_state"] is Dictionary:
+		var ms: Dictionary = data["missions_state"]
+		if ms.has("completed") and ms["completed"] is Dictionary:
+			for mk in (ms["completed"] as Dictionary).keys():
+				if bool((ms["completed"] as Dictionary)[mk]):
+					_completed_missions[str(mk)] = true
+		if ms.has("claimed") and ms["claimed"] is Dictionary:
+			for mk2 in (ms["claimed"] as Dictionary).keys():
+				if bool((ms["claimed"] as Dictionary)[mk2]):
+					_claimed_missions[str(mk2)] = true
+		if ms.has("stage_customers") and ms["stage_customers"] is Dictionary:
+			for sk in (ms["stage_customers"] as Dictionary).keys():
+				_mission_stage_customers[int(sk)] = maxi(0, int((ms["stage_customers"] as Dictionary)[sk]))
+		_mission_lifetime_customers = maxi(0, int(ms.get("lifetime_customers", 0)))
+		if ms.has("stage_upgrades_bought") and ms["stage_upgrades_bought"] is Dictionary:
+			for sk2 in (ms["stage_upgrades_bought"] as Dictionary).keys():
+				_mission_stage_upgrades_bought[int(sk2)] = maxi(0, int((ms["stage_upgrades_bought"] as Dictionary)[sk2]))
+		_mission_lifetime_upgrades_bought = maxi(0, int(ms.get("lifetime_upgrades_bought", 0)))
+		if ms.has("stage_cash_earned") and ms["stage_cash_earned"] is Dictionary:
+			for sk3 in (ms["stage_cash_earned"] as Dictionary).keys():
+				var e_bn := BigNumberScript.from_variant((ms["stage_cash_earned"] as Dictionary)[sk3])
+				if e_bn.mantissa < 0.0:
+					e_bn = BigNumberScript.zero()
+				_mission_stage_cash_earned[int(sk3)] = e_bn
+		_sync_mission_progress_sigs()
+
 	player_name = "المعلم"
 	player_character = "moallem"
 	player_skin = "warm"
@@ -1976,6 +2085,7 @@ func reset_save() -> void:
 	_prestige_perks.clear()
 	_branch_passive_cash.clear()
 	_completed_sub_upgrades.clear()
+	_clear_missions_state()
 	_daily_goals.clear()
 	_daily_streak = 0
 	_last_daily_day = 0
@@ -2342,6 +2452,19 @@ func _load_economy() -> void:
 	if cfg.has("pads") and cfg["pads"] is Dictionary:
 		_pads_cfg = (cfg["pads"] as Dictionary).duplicate(true)
 
+	_missions_cfg.clear()
+	_missions_by_id.clear()
+	if cfg.has("missions") and cfg["missions"] is Array:
+		_missions_cfg = (cfg["missions"] as Array).duplicate(true)
+		for m_var in _missions_cfg:
+			if m_var is Dictionary and (m_var as Dictionary).has("id"):
+				var mid := str((m_var as Dictionary)["id"])
+				_missions_by_id[mid] = m_var
+
+	_upgrade_pads_cfg.clear()
+	if cfg.has("upgrade_pads") and cfg["upgrade_pads"] is Array:
+		_upgrade_pads_cfg = (cfg["upgrade_pads"] as Array).duplicate(true)
+
 	# Ensure all stage pad definitions are also registered in _pads_cfg
 	for stage_entry in _stages_cfg:
 		if not (stage_entry is Dictionary):
@@ -2415,3 +2538,449 @@ func _set_default_economy() -> void:
 		"upgrade_production_speed": {"cost": 120, "upgrade_id": "production_speed", "label": "تحضير أسرع"},
 		"stage_1_transform": {"cost": 240, "is_transform": true, "next_stage": 2, "label": "الكشك"},
 	}
+
+
+# ---------------------------------------------------------------------------
+# Missions System (shop progress + generic milestones)
+# ---------------------------------------------------------------------------
+
+func _clear_missions_state() -> void:
+	_completed_missions.clear()
+	_claimed_missions.clear()
+	_mission_stage_customers.clear()
+	_mission_lifetime_customers = 0
+	_mission_stage_upgrades_bought.clear()
+	_mission_lifetime_upgrades_bought = 0
+	_mission_stage_cash_earned.clear()
+	_mission_last_progress_sig.clear()
+
+
+func _record_upgrade_purchased() -> void:
+	_mission_stage_upgrades_bought[current_stage] = int(_mission_stage_upgrades_bought.get(current_stage, 0)) + 1
+	_mission_lifetime_upgrades_bought += 1
+	_evaluate_missions()
+
+
+func get_all_missions_config() -> Array:
+	return _missions_cfg.duplicate(true)
+
+
+func get_mission_config(mission_id: String) -> Dictionary:
+	var cfg: Variant = _missions_by_id.get(mission_id, null)
+	if cfg is Dictionary:
+		return (cfg as Dictionary).duplicate(true)
+	return {}
+
+
+func is_mission_completed(mission_id: String) -> bool:
+	return bool(_completed_missions.get(mission_id, false))
+
+
+func is_mission_claimed(mission_id: String) -> bool:
+	return bool(_claimed_missions.get(mission_id, false))
+
+
+func is_mission_unlocked(mission_id: String) -> bool:
+	var cfg: Variant = _missions_by_id.get(mission_id, null)
+	if not (cfg is Dictionary):
+		return false
+	var reqs: Variant = (cfg as Dictionary).get("requires", [])
+	if reqs is Array and not (reqs as Array).is_empty():
+		return are_requirements_met(reqs as Array)
+	return true
+
+
+func get_mission_target_bn(mission_id: String) -> BigNumberScript:
+	var cfg: Variant = _missions_by_id.get(mission_id, null)
+	if not (cfg is Dictionary):
+		return BigNumberScript.from_int(1)
+	var tgt := BigNumberScript.from_variant((cfg as Dictionary).get("target", 1))
+	return tgt if tgt.is_positive() else BigNumberScript.from_int(1)
+
+
+func get_mission_progress_bn(mission_id: String) -> BigNumberScript:
+	var cfg: Variant = _missions_by_id.get(mission_id, null)
+	if not (cfg is Dictionary):
+		return BigNumberScript.zero()
+	var m: Dictionary = cfg
+	var m_type: String = str(m.get("type", ""))
+	var m_stage: int = int(m.get("stage", 0))
+	var scope: String = str(m.get("scope", "stage" if m_stage > 0 else "lifetime"))
+	var target_id: String = str(m.get("target_id", ""))
+	match m_type:
+		"serve_customers":
+			var cnt: int = int(_mission_stage_customers.get(m_stage, 0)) if (scope == "stage" and m_stage > 0) else _mission_lifetime_customers
+			return BigNumberScript.from_int(cnt)
+		"buy_upgrade":
+			var ucnt: int = int(_mission_stage_upgrades_bought.get(m_stage, 0)) if (scope == "stage" and m_stage > 0) else _mission_lifetime_upgrades_bought
+			return BigNumberScript.from_int(ucnt)
+		"earn_cash":
+			if scope == "stage" and m_stage > 0:
+				var st_bn: Variant = _mission_stage_cash_earned.get(m_stage, null)
+				if st_bn is BigNumberScript:
+					return (st_bn as BigNumberScript).clone()
+				return BigNumberScript.zero()
+			return lifetime_earnings_bn.clone()
+		"upgrade_level":
+			var kind: String = str(m.get("target_kind", "upgrade"))
+			if kind == "station":
+				var axis: String = str(m.get("axis", "speed"))
+				return BigNumberScript.from_int(station_level(target_id, axis))
+			elif kind == "helper":
+				return BigNumberScript.from_int(helper_level(target_id))
+			else:
+				return BigNumberScript.from_int(upgrade_level(target_id))
+		"hire_helper":
+			if not target_id.is_empty():
+				return BigNumberScript.from_int(1 if helper_level(target_id) > 0 else 0)
+			var hired: int = 0
+			for hk in _helper_levels.keys():
+				if int(_helper_levels[hk]) > 0:
+					hired += 1
+			return BigNumberScript.from_int(hired)
+		"unlock_station":
+			if not target_id.is_empty():
+				return BigNumberScript.from_int(1 if is_station_unlocked(target_id) else 0)
+			var st_open: int = 0
+			for sk in _unlocked_stations.keys():
+				if bool(_unlocked_stations[sk]):
+					st_open += 1
+			return BigNumberScript.from_int(st_open)
+		"unlock_conveyor":
+			if not target_id.is_empty():
+				return BigNumberScript.from_int(1 if is_conveyor_unlocked(target_id) else 0)
+			var conv_cnt: int = 0
+			for ck in _unlocked_conveyors.keys():
+				if bool(_unlocked_conveyors[ck]):
+					conv_cnt += 1
+			return BigNumberScript.from_int(conv_cnt)
+	return BigNumberScript.zero()
+
+
+func get_mission_progress_ratio(mission_id: String) -> float:
+	if is_mission_completed(mission_id):
+		return 1.0
+	var cfg: Variant = _missions_by_id.get(mission_id, null)
+	if not (cfg is Dictionary):
+		return 0.0
+	var m: Dictionary = cfg
+	var cur_bn := get_mission_progress_bn(mission_id)
+	var tgt_bn := get_mission_target_bn(mission_id)
+	var m_type: String = str(m.get("type", ""))
+	if m_type == "upgrade_level":
+		var kind: String = str(m.get("target_kind", "upgrade"))
+		var tid: String = str(m.get("target_id", ""))
+		var starts_at_1: bool = (kind == "station") or (kind == "upgrade" and not _is_specialty_upgrade(tid))
+		if starts_at_1:
+			var cur_i: int = cur_bn.to_int()
+			var tgt_i: int = maxi(2, tgt_bn.to_int())
+			return clampf(float(maxi(0, cur_i - 1)) / float(tgt_i - 1), 0.0, 1.0)
+	if not tgt_bn.is_positive():
+		return 1.0
+	return clampf(cur_bn.div(tgt_bn).to_float(), 0.0, 1.0)
+
+
+func get_missions_for_stage(stage_num: int = -1, include_generic: bool = true) -> Array[Dictionary]:
+	var s: int = current_stage if stage_num < 0 else clampi(stage_num, 1, get_max_stage_count())
+	var out: Array[Dictionary] = []
+	for m_var in _missions_cfg:
+		if not (m_var is Dictionary):
+			continue
+		var m: Dictionary = m_var
+		var ms: int = int(m.get("stage", 0))
+		if ms != s and not (include_generic and ms == 0):
+			continue
+		var mid: String = str(m.get("id", ""))
+		var cur_bn := get_mission_progress_bn(mid)
+		var tgt_bn := get_mission_target_bn(mid)
+		var clamped_bn := BigNumberScript.min_bn(cur_bn, tgt_bn)
+		var completed: bool = is_mission_completed(mid)
+		if completed:
+			clamped_bn = tgt_bn.clone()
+		var rew_cash_bn := BigNumberScript.from_variant(m.get("reward_cash", 0))
+		var rew_tokens: int = int(m.get("reward_tokens", 0))
+		out.append({
+			"id": mid,
+			"stage": ms,
+			"type": str(m.get("type", "")),
+			"text": str(m.get("text", mid)),
+			"current_bn": clamped_bn,
+			"target_bn": tgt_bn,
+			"current_text": format_number(clamped_bn),
+			"target_text": format_number(tgt_bn),
+			"ratio": get_mission_progress_ratio(mid),
+			"completed": completed,
+			"claimed": is_mission_claimed(mid),
+			"unlocked": is_mission_unlocked(mid),
+			"reward_cash_bn": rew_cash_bn,
+			"reward_tokens": rew_tokens,
+			"requires": m.get("requires", []),
+		})
+	return out
+
+
+func claim_mission(mission_id: String) -> bool:
+	if not is_mission_completed(mission_id):
+		return false
+	if is_mission_claimed(mission_id):
+		return false
+	return _grant_mission_reward_once(mission_id)
+
+
+func _grant_mission_reward_once(mission_id: String) -> bool:
+	if is_mission_claimed(mission_id):
+		return false
+	_claimed_missions[mission_id] = true
+	var cfg: Variant = _missions_by_id.get(mission_id, null)
+	if cfg is Dictionary:
+		var m: Dictionary = cfg
+		var rew_cash_bn := BigNumberScript.from_variant(m.get("reward_cash", 0))
+		var rew_tokens: int = int(m.get("reward_tokens", 0))
+		if rew_tokens > 0:
+			decor_tokens += rew_tokens
+		if rew_cash_bn.is_positive():
+			add_cash_bn(rew_cash_bn, true)
+	mark_dirty()
+	return true
+
+
+func _sync_mission_progress_sigs() -> void:
+	_mission_last_progress_sig.clear()
+	for m_var in _missions_cfg:
+		if m_var is Dictionary:
+			var mid: String = str((m_var as Dictionary).get("id", ""))
+			var cur_bn := get_mission_progress_bn(mid)
+			_mission_last_progress_sig[mid] = cur_bn.to_save_string()
+
+
+func _evaluate_missions() -> void:
+	if _evaluating_missions or _missions_cfg.is_empty():
+		return
+	_evaluating_missions = true
+	var any_newly_completed := true
+	var guard_iters := 0
+	while any_newly_completed and guard_iters < 6:
+		any_newly_completed = false
+		guard_iters += 1
+		for m_var in _missions_cfg:
+			if not (m_var is Dictionary):
+				continue
+			var m: Dictionary = m_var
+			var mid: String = str(m.get("id", ""))
+			if mid.is_empty() or is_mission_completed(mid):
+				continue
+			var m_stage: int = int(m.get("stage", 0))
+			if m_stage > 0 and m_stage > max_stage_unlocked:
+				continue
+			if not is_mission_unlocked(mid):
+				continue
+			var cur_bn := get_mission_progress_bn(mid)
+			var tgt_bn := get_mission_target_bn(mid)
+			var sig: String = cur_bn.to_save_string()
+			var prev_sig: String = str(_mission_last_progress_sig.get(mid, ""))
+			if sig != prev_sig:
+				_mission_last_progress_sig[mid] = sig
+				mission_progress.emit(mid, cur_bn.to_int(), tgt_bn.to_int())
+			if cur_bn.gte(tgt_bn):
+				_completed_missions[mid] = true
+				any_newly_completed = true
+				if bool(m.get("auto_claim", true)):
+					_grant_mission_reward_once(mid)
+				mission_completed.emit(mid)
+				mark_dirty()
+	_evaluating_missions = false
+
+
+func _format_mission_missing_label(mission_id: String) -> String:
+	var cfg: Variant = _missions_by_id.get(mission_id, null)
+	if not (cfg is Dictionary):
+		return mission_id
+	var m: Dictionary = cfg
+	var txt: String = str(m.get("text", mission_id))
+	var cur_bn := get_mission_progress_bn(mission_id)
+	var tgt_bn := get_mission_target_bn(mission_id)
+	var m_type: String = str(m.get("type", ""))
+	if m_type in ["serve_customers", "buy_upgrade", "earn_cash"] and tgt_bn.gt(BigNumberScript.from_int(1)):
+		var clamped := BigNumberScript.min_bn(cur_bn, tgt_bn)
+		return "%s (%s/%s)" % [txt, format_number(clamped), format_number(tgt_bn)]
+	return txt
+
+
+# ---------------------------------------------------------------------------
+# Stage Progress Info (Top HUD Progress Bar) & Upgrade Pad Catalog APIs
+# ---------------------------------------------------------------------------
+
+func get_stage_final_pad_id(stage_num: int = -1) -> String:
+	var s: int = current_stage if stage_num < 0 else clampi(stage_num, 1, get_max_stage_count())
+	var pads: Array = get_stage_pads(s)
+	for p in pads:
+		if p is Dictionary and bool((p as Dictionary).get("is_final_pad", false)):
+			return str((p as Dictionary).get("id", ""))
+	if not pads.is_empty() and pads[pads.size() - 1] is Dictionary:
+		return str((pads[pads.size() - 1] as Dictionary).get("id", ""))
+	return ""
+
+
+func is_stage_ready_for_transform(stage_num: int = -1) -> bool:
+	var final_id: String = get_stage_final_pad_id(stage_num)
+	if final_id.is_empty():
+		return false
+	if is_pad_completed(final_id):
+		return false
+	return is_pad_soft_gate_met(final_id)
+
+
+func get_stage_progress_info(stage_num: int = -1) -> Dictionary:
+	var s: int = current_stage if stage_num < 0 else clampi(stage_num, 1, get_max_stage_count())
+	var final_id: String = get_stage_final_pad_id(s)
+	if final_id.is_empty():
+		return {
+			"stage": s,
+			"final_pad_id": "",
+			"ratio": 1.0,
+			"percent": 100,
+			"ready": true,
+			"completed": true,
+			"missing_text": "جاهز: افتح المرحلة الجديدة",
+			"missing_items": [],
+		}
+	var cfg: Dictionary = _pads_cfg.get(final_id, {})
+	var reqs: Array = cfg.get("requires", []) if cfg.get("requires", []) is Array else []
+	var completed: bool = is_pad_completed(final_id)
+	var ready: bool = completed or is_pad_soft_gate_met(final_id)
+	if ready:
+		return {
+			"stage": s,
+			"final_pad_id": final_id,
+			"ratio": 1.0,
+			"percent": 100,
+			"ready": true,
+			"completed": completed,
+			"missing_text": "جاهز: افتح المرحلة الجديدة",
+			"missing_items": [],
+		}
+
+	var total_weight: float = 0.0
+	var earned_weight: float = 0.0
+	var best_missing_priority: int = 999
+	var best_missing_text: String = ""
+	var all_missing: Array[String] = []
+
+	for req_var in reqs:
+		if not (req_var is Dictionary):
+			continue
+		var req: Dictionary = req_var
+		var req_type: String = str(req.get("type", ""))
+		var req_id: String = str(req.get("id", ""))
+		var w: float = 1.0
+		var r: float = 0.0
+		var item_missing: String = ""
+		var prio: int = 50
+		match req_type:
+			"mission":
+				w = 1.25
+				r = get_mission_progress_ratio(req_id)
+				if not is_mission_completed(req_id):
+					item_missing = _format_mission_missing_label(req_id)
+					prio = 10
+			"pad":
+				w = 1.0
+				if is_pad_completed(req_id):
+					r = 1.0
+				else:
+					var pcost := pad_cost_bn(req_id)
+					var ppaid := get_pad_paid_bn(req_id)
+					r = clampf(ppaid.div(pcost).to_float(), 0.0, 0.95) if pcost.is_positive() else 0.0
+					var plbl: String = get_pad_label(req_id)
+					item_missing = plbl if not plbl.is_empty() else req_id
+					prio = 20
+			"station_upgrades_share":
+				w = 2.0
+				var gate_stage: int = maxi(1, int(req.get("stage", s)))
+				var gate_share: float = maxf(0.01, float(req.get("share", _final_pad_station_gate_share)))
+				var prog := get_stage_station_upgrade_progress(gate_stage)
+				var raw_ratio: float = float(prog.get("ratio", 0.0))
+				r = clampf(raw_ratio / gate_share, 0.0, 1.0)
+				if raw_ratio + 1e-6 < gate_share:
+					var pct_have: int = int(floor(raw_ratio * 100.0 + 1e-6))
+					var pct_req: int = int(round(gate_share * 100.0))
+					item_missing = "ترقيات المحطات %d%% / %d%%" % [pct_have, pct_req]
+					prio = 30
+			"upgrade":
+				w = 1.0
+				var req_lvl: int = maxi(1, int(req.get("level", 1)))
+				var cur_lvl: int = upgrade_level(req_id)
+				if cur_lvl >= req_lvl:
+					r = 1.0
+				else:
+					var base_l: int = 0 if _is_specialty_upgrade(req_id) else 1
+					r = clampf(float(maxi(0, cur_lvl - base_l)) / float(maxi(1, req_lvl - base_l)), 0.0, 0.99)
+					var ucfg: Dictionary = _upgrades_cfg.get(req_id, {})
+					item_missing = "%s لفل %s" % [str(ucfg.get("label", req_id)), format_number(req_lvl)]
+					prio = 25
+			"station":
+				w = 1.0
+				var req_lvl2: int = maxi(1, int(req.get("level", 1)))
+				var axis2: String = str(req.get("axis", "speed"))
+				var cur_lvl2: int = station_level(req_id, axis2)
+				if cur_lvl2 >= req_lvl2:
+					r = 1.0
+				else:
+					r = clampf(float(maxi(0, cur_lvl2 - 1)) / float(maxi(1, req_lvl2 - 1)), 0.0, 0.99)
+					var stcfg2: Dictionary = _stations_cfg.get(req_id, {})
+					item_missing = "%s لفل %s" % [str(stcfg2.get("label", req_id)), format_number(req_lvl2)]
+					prio = 25
+			"helper":
+				w = 1.0
+				var req_lvl3: int = maxi(1, int(req.get("level", 1)))
+				var cur_lvl3: int = helper_level(req_id)
+				if cur_lvl3 >= req_lvl3:
+					r = 1.0
+				else:
+					r = clampf(float(cur_lvl3) / float(req_lvl3), 0.0, 0.99)
+					var hcfg3: Dictionary = _helpers_cfg.get(req_id, {})
+					item_missing = str(hcfg3.get("label", req_id))
+					prio = 22
+			"sub_upgrade":
+				w = 1.0
+				r = 1.0 if is_sub_upgrade_completed(req_id) else 0.0
+				if r < 1.0:
+					var scfg3: Dictionary = _sub_upgrades_cfg.get(req_id, {})
+					item_missing = str(scfg3.get("label", req_id))
+					prio = 22
+			_:
+				w = 1.0
+				r = 1.0 if are_requirements_met([req]) else 0.0
+		total_weight += w
+		earned_weight += w * clampf(r, 0.0, 1.0)
+		if not item_missing.is_empty():
+			all_missing.append(item_missing)
+			if prio < best_missing_priority:
+				best_missing_priority = prio
+				best_missing_text = item_missing
+
+	var ratio_val: float = clampf(earned_weight / maxf(0.001, total_weight), 0.0, 0.999)
+	var pct: int = clampi(int(floor(ratio_val * 100.0 + 1e-6)), 0, 99)
+	var line: String = ("ناقص: %s" % best_missing_text) if not best_missing_text.is_empty() else "ناقص: أكمل متطلبات المرحلة"
+	return {
+		"stage": s,
+		"final_pad_id": final_id,
+		"ratio": ratio_val,
+		"percent": pct,
+		"ready": false,
+		"completed": false,
+		"missing_text": line,
+		"missing_items": all_missing,
+	}
+
+
+func get_upgrade_pads_catalog() -> Array:
+	return _upgrade_pads_cfg
+
+
+func get_upgrade_pads_for_cluster(cluster_id: String) -> Array:
+	var out: Array = []
+	for entry in _upgrade_pads_cfg:
+		if entry is Dictionary and str((entry as Dictionary).get("cluster", "")) == cluster_id:
+			out.append(entry)
+	return out

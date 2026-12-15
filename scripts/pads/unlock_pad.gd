@@ -105,8 +105,7 @@ func _ready() -> void:
 	Game.helper_unlocked.connect(_on_progression_changed)
 	if Game.has_signal("conveyor_unlocked"):
 		Game.conveyor_unlocked.connect(_on_progression_changed)
-	if Game.has_signal("sub_upgrade_completed"):
-		Game.sub_upgrade_completed.connect(_on_progression_changed)
+	Game.sub_upgrade_completed.connect(_on_progression_changed)
 	Game.decor_unlocked.connect(_on_progression_changed)
 	if Game.has_signal("mission_completed"):
 		Game.mission_completed.connect(_on_progression_changed)

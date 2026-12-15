@@ -31,13 +31,13 @@ This document describes the data-driven economy configuration in `data/economy.j
 
 ---
 
-## 2. `economy_tuning_placeholders` Block (Tuned Round 2 Curve)
+## 2. `economy_tuning_placeholders` Block
 
-`data/economy.json` stores the Round 2 fitted balance curves inside `economy_tuning_placeholders` (also read from `economy_tuning` if present) for a **50h+ / 6-generation / 16-stage** progression:
+`data/economy.json` stores the fitted balance curves inside `economy_tuning_placeholders` (also read from `economy_tuning` if present) for a **50h+ / 6-generation / 16-stage** progression:
 
 ```json
 "economy_tuning_placeholders": {
-  "_note": "Tuned Round 2 numbers (economy_numbers_r2.md + headless economy_sim.gd fit for >=50h across 6 gens / 16 stages, <5m first helper, <=20m max gap).",
+  "_note": "Fitted balance for >=50h across 6 generations / 16 stages, <5m to the first helper, <=20m longest gap.",
   "income_slope_a": 0.05,
   "milestones": [
     { "level": 10, "mult": 2.0 },
@@ -64,7 +64,7 @@ This document describes the data-driven economy configuration in `data/economy.j
 ```
 
 - `stage_cost_scale`, `stage_cost_growth_r`, and `stage_price_mult` each hold 16 entries (1-indexed at runtime via `stage_num - 1`).
-- Stages 1..10 `stage_cost_scale` and Stages 1..16 `stage_cost_growth_r` match `design_ref/economy_numbers_r2.md`; Stages 11..16 `stage_cost_scale` grow geometrically (`x8.5` per stage starting from Stage 10 `29364.0`).
+- Stages 1..10 `stage_cost_scale` and Stages 1..16 `stage_cost_growth_r` follow the fitted balance curve; Stages 11..16 `stage_cost_scale` grow geometrically (`x8.5` per stage starting from Stage 10 `29364.0`).
 - `final_pad_station_gate_share` (`0.6`) sets the required ratio of bought station upgrade levels for every stage's final transform pad.
 - Station `max_level` is `13` (`is_station_upgrade_maxed` enforces `mini(station_max_level, stage_cap)`, with per-stage `station_levels` `[6, 7, 8, 9, 10, 11, 11, 12, 12, 13, 13, 13, 13, 13, 13, 13]`).
 - `Game` reads these arrays at startup in `_load_economy()`, falling back to per-stage `cost_scale`, `cost_growth_r`, and `price_mult` if an array is shorter than `stages.size()`.
@@ -228,9 +228,9 @@ When `load_game()` reads a file where `save_version < 2` (or missing):
 
 ---
 
-## 8. Headless Economy Simulation (`logs/economy_sim.gd`)
+## 8. Headless Economy Simulation (`tests/economy_sim.gd`)
 
-Verified via `Godot_v4.8-stable_win64_console.exe --headless --path D:\game --script D:\game\logs\economy_sim.gd` across 6 prestige generations (`Gen 1 -> Stage 8`, `Gen 2 -> Stage 10`, `Gen 3 -> Stage 12`, `Gen 4 -> Stage 14`, `Gen 5 -> Stage 15`, `Gen 6 -> Stage 16`):
+Measured with `godot --headless --path . --script tests/economy_sim.gd` across 6 prestige generations (`Gen 1 -> Stage 8`, `Gen 2 -> Stage 10`, `Gen 3 -> Stage 12`, `Gen 4 -> Stage 14`, `Gen 5 -> Stage 15`, `Gen 6 -> Stage 16`):
 
 - **Time to first helper (`cook`, Stage 1)**: `1.55 min` (`< 5.0 min` target)
 - **Longest affordability gap**: `18.24 min` (`<= 20.0 min` target)

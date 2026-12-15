@@ -20,7 +20,7 @@ Files:
 2. Extend `stage_cost_scale`, `stage_cost_growth_r`, `stage_price_mult` by one value each.
 3. Define the pads: content pads plus a final pad with `is_final_pad`, `is_transform`, `next_stage`, and `requires` (other pads + `station_upgrades_share` 0.6). The previous stage's final pad must point `next_stage` to the new stage.
 4. If the stage has a branch manager, add `branch_manager_N` to `helpers` and a pad with `helper_id`.
-5. Add layout values (camera distance, bounds, tables, signs, city) in `stage_layouts.gd` and raise its clamp limits if the stage count grows.
+5. Add layout values (camera distance, bounds, tables, street/sub sign slogans) in `stage_layouts.gd` and raise its clamp limits if the stage count grows. The cart sign and city are read from the stage `name` and `city` in `data/economy.json`; add matching fallback entries in `_signs_for`.
 6. Add the world build branch in `stage1_world.gd` (`build_stage` match and clamp), using batched builders.
 7. Search for literal `16` stage limits in `scripts/` and update them.
 8. Run `economy_sim`, `feature_audit`, `upgrade_audit`, `flowtest` (see `run-tests`), and check the stage visually with a screenshot script.

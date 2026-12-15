@@ -139,8 +139,7 @@ func _ready() -> void:
 		Game.game_reset.connect(_on_game_reset_or_loaded)
 	if Game.has_signal("game_loaded"):
 		Game.game_loaded.connect(_on_game_reset_or_loaded)
-	if Game.has_signal("sub_upgrade_completed"):
-		Game.connect("sub_upgrade_completed", _on_sub_upgrade_completed)
+	Game.sub_upgrade_completed.connect(_on_sub_upgrade_completed)
 
 	if Game.is_rush_hour_active():
 		_on_rush_hour_changed(true, Game._rush_remaining, Game.get_rush_multiplier())

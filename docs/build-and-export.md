@@ -12,7 +12,7 @@
 
 ## Requirements
 
-Godot 4.8 with matching Android export templates, JDK 17 and the Android SDK configured in the editor settings. See [android-live-sync.md](android-live-sync.md) for editor deploy and live sync (that guide contains local paths and is bilingual).
+Godot 4.8 with matching Android export templates, JDK 17 and the Android SDK configured in the editor settings. See [android-live-sync.md](android-live-sync.md) for editor deploy and live sync.
 
 ## Export from the command line
 

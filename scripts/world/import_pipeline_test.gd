@@ -15,12 +15,13 @@ func _ready() -> void:
 
 
 func _spawn_crate_multimesh() -> void:
+	var s := Vector3(0.45, 0.45, 0.45)
 	var transforms: Array[Transform3D] = []
 	for i in range(6):
 		var col := i % 3
 		var row := i / 3
-		var pos := Vector3(-1.8 + float(col) * 1.1, 0.0, 1.8 + float(row) * 1.1)
-		var rot := Basis(Vector3.UP, float(i) * 0.25)
+		var pos := Vector3(-1.2 + float(col) * 1.2, 0.0, 1.8 + float(row) * 1.2)
+		var rot := Basis(Vector3.UP, float(i) * 0.25).scaled(s)
 		transforms.append(Transform3D(rot, pos))
 
 	var mmi := PropMultiMesh.build_from_scene(CRATE_SCENE, transforms)

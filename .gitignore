@@ -8,3 +8,5 @@ logs/
 *.jks
 export_credentials.cfg
 .import/
+prompts/*.ps1
+prompts/prompt-*.md

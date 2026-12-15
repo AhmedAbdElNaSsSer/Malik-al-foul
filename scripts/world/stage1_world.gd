@@ -313,22 +313,26 @@ func _build_import_preview(root: Node3D) -> void:
 	if bench_scene != null:
 		var bench := bench_scene.instantiate() as Node3D
 		if bench != null:
-			bench.position = Vector3(5.6, 0.12, -6.4)
+			bench.position = Vector3(0.55, 0.12 + 0.354, -6.65)
+			bench.rotation.y = 0.0
+			bench.scale = Vector3(2.2, 2.2, 2.2)
 			preview.add_child(bench)
 
 	var lantern_scene: PackedScene = load("res://assets/models/prp_street_lantern.glb")
 	if lantern_scene != null:
 		var lantern := lantern_scene.instantiate() as Node3D
 		if lantern != null:
-			lantern.position = Vector3(4.5, 0.12, -6.6)
+			lantern.position = Vector3(-0.35, 0.12 + 0.13, -6.75)
+			lantern.scale = Vector3(0.65, 0.65, 0.65)
 			preview.add_child(lantern)
 
 	var crate_scene: PackedScene = load("res://assets/models/prp_food_crate_tomatoes.gltf")
 	if crate_scene != null:
+		var s_crate := Vector3(0.40, 0.40, 0.40)
 		var transforms: Array[Transform3D] = [
-			Transform3D(Basis.IDENTITY, Vector3(4.8, 0.12, -5.5)),
-			Transform3D(Basis(Vector3.UP, 0.35), Vector3(5.6, 0.12, -5.5)),
-			Transform3D(Basis(Vector3.UP, -0.2), Vector3(6.3, 0.12, -5.7)),
+			Transform3D(Basis.IDENTITY.scaled(s_crate), Vector3(-0.35, 0.12, -5.95)),
+			Transform3D(Basis(Vector3.UP, 0.35).scaled(s_crate), Vector3(0.35, 0.12, -5.90)),
+			Transform3D(Basis(Vector3.UP, -0.2).scaled(s_crate), Vector3(0.95, 0.12, -6.05)),
 		]
 		var mmi := PropMultiMesh.build_from_scene(crate_scene, transforms, null, false)
 		if mmi != null:

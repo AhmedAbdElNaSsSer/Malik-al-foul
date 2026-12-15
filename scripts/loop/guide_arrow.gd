@@ -54,6 +54,7 @@ func configure(bakery: Node, taameya: Node, cooking: Node, customers: Node, cash
 		_initialized = true
 		if _arrow_mesh != null:
 			_arrow_mesh.visible = true
+			_arrow_mesh.scale = Vector3(0.75, 0.75, 0.75) if _current_step == "upgrade_pad" else Vector3.ONE
 
 
 func get_current_step() -> String:
@@ -89,6 +90,8 @@ func _process(delta: float) -> void:
 		var t := 1.0 - exp(-10.0 * delta)
 		global_position = global_position.lerp(desired, t)
 	_arrow_mesh.rotation.y += spin_speed * delta
+	var target_scale := Vector3(0.75, 0.75, 0.75) if _current_step == "upgrade_pad" else Vector3.ONE
+	_arrow_mesh.scale = _arrow_mesh.scale.lerp(target_scale, 1.0 - exp(-10.0 * delta))
 
 
 func _update_target() -> void:
@@ -159,13 +162,13 @@ func _update_target() -> void:
 		var transform_pos := _find_transform_pad_pos()
 		if transform_pos != Vector3.INF:
 			_guiding_to_transform_pad = true
-			_set_target("upgrade_pad", Vector3(transform_pos.x, 1.55, transform_pos.z))
+			_set_target("upgrade_pad", Vector3(transform_pos.x, 2.45, transform_pos.z))
 			return
 
 	# 4. Affordable upgrade / transformation pad
 	var pad_pos := _find_affordable_pad_pos(p.global_position)
 	if pad_pos != Vector3.INF:
-		_set_target("upgrade_pad", Vector3(pad_pos.x, 1.55, pad_pos.z))
+		_set_target("upgrade_pad", Vector3(pad_pos.x, 2.45, pad_pos.z))
 		return
 
 	# 4b. Stage 6+ Delivery Point if active and carrying deliverable ("platter" or "sandwich")

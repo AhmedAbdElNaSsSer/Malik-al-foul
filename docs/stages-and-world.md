@@ -31,7 +31,7 @@ Defined in `data/economy.json` -> `stages[]`. Each entry has `number`, `name`, `
 
 ## Layouts: `scripts/world/stage_layouts.gd`
 
-`StageLayouts.get_layout(stage_num)` returns: `stage`, `camera_distance`, `bounds_min_xz`, `bounds_max_xz`, `player_spawn`, `bakery_pos`, `cart_pos`, `cook_spot` (behind the cart), `taameya_pos`, `trash_pos`, `counter_slots`, `waiting_area_center`, `counter_serve_spot`, `tables`, `extra_stations` (`potato`, `egg`, `pickles`, `platter`, `delivery`, each with `pos` and `standing`), `pad_positions` (4), `street_entry`, `street_exit`, `sign_cart`, `sign_street`, `sign_sub`, `city`.
+`StageLayouts.get_layout(stage_num)` returns: `stage`, `camera_distance`, `bounds_min_xz`, `bounds_max_xz`, `player_spawn`, `bakery_pos`, `cart_pos`, `cook_spot` (behind the cart), `taameya_pos`, `trash_pos`, `counter_slots`, `waiting_area_center`, `counter_serve_spot`, `tables`, `extra_stations` (`potato`, `egg`, `pickles`, `platter`, `delivery`, each with `pos` and `standing`), `pad_positions` (4), `street_entry`, `street_exit`, `sign_cart`, `sign_street`, `sign_sub`, `city`. `sign_cart` is the stage `name` and `city` is the stage `city` from `data/economy.json`, read through `Game.get_stage_config(stage_num)` in `_stage_config_from_economy`; `sign_street` follows the stage name when it repeats the cart sign, otherwise it keeps its own slogan. The texts in `_signs_for` are fallbacks used when `Game` is unavailable or the field is empty.
 
 Consumers: `stage1_world.gd`, `loop.gd` (`_apply_stage_layout`), `pad_manager.gd`, `helper_manager.gd`, `conveyor_belt.gd`, `customer_manager.gd`, `player.gd`, `camera_rig.gd`.
 

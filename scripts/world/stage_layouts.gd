@@ -21,6 +21,16 @@ static func get_layout(stage_num: int) -> Dictionary:
 	var bounds_min: Vector2 = _bounds_min_for(s)
 	var bounds_max: Vector2 = _bounds_max_for(s)
 	var signs: Dictionary = _signs_for(s)
+	var cfg: Dictionary = _stage_config_from_economy(s)
+	# Stage name and city come from data/economy.json (via Game.get_stage_config); _signs_for is the fallback.
+	var stage_name: String = str(cfg.get("name", "")).strip_edges()
+	if stage_name.is_empty():
+		stage_name = str(signs["cart"])
+	var city_name: String = str(cfg.get("city", "")).strip_edges()
+	if city_name.is_empty():
+		city_name = str(signs.get("city", "القاهرة"))
+	# Street signs that repeat the stage name follow it; distinct street slogans stay as written.
+	var sign_street: String = stage_name if str(signs["street"]) == str(signs["cart"]) else str(signs["street"])
 
 	var counter_slots: Array[Vector3] = [
 		Vector3(0.40, 0.0, -4.25),
@@ -97,10 +107,10 @@ static func get_layout(stage_num: int) -> Dictionary:
 		"upgrade_pad_slots": upgrade_pad_slots,
 		"street_entry": street_entry,
 		"street_exit": street_exit,
-		"sign_cart": str(signs["cart"]),
-		"sign_street": str(signs["street"]),
+		"sign_cart": stage_name,
+		"sign_street": sign_street,
 		"sign_sub": str(signs["sub"]),
-		"city": str(signs.get("city", "القاهرة")),
+		"city": city_name,
 	}
 
 
@@ -309,6 +319,20 @@ static func _make_table(center: Vector3, table_col: Color, c0: Color, c1: Color,
 		"stool_colors": stool_colors,
 		"cash_spots": cash_spots,
 	}
+
+
+## Reads the stage entry from data/economy.json through the Game autoload.
+## Returns an empty dictionary when Game is unavailable (e.g. outside the scene tree),
+## so callers fall back to the built-in sign texts.
+static func _stage_config_from_economy(s: int) -> Dictionary:
+	var main_loop: MainLoop = Engine.get_main_loop()
+	if main_loop is SceneTree:
+		var game: Node = (main_loop as SceneTree).root.get_node_or_null(^"Game")
+		if game != null and game.has_method("get_stage_config"):
+			var cfg: Variant = game.call("get_stage_config", s)
+			if cfg is Dictionary:
+				return cfg
+	return {}
 
 
 static func _signs_for(s: int) -> Dictionary:

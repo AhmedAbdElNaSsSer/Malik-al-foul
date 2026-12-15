@@ -1,9 +1,9 @@
 # Foul & Taameya Idle-Arcade: Game Plan (Android)
 
-Working title: TBD (see open decisions). Prepared for Ahmed AbdElNasser, 14 Dec 2026.
+Working title: TBD (see open decisions). Prepared for the project owner, 14 Dec 2026.
 Status: plan only. No implementation, no code. All economy numbers are **design targets** to be tuned by playtesting, not measured data.
 
-Reference: the Foodstars Facebook ad reel (`/workspace/reels/fb-game-20261214/reel.mp4`, 57 s, portrait 720x1280). Frames checked for this plan are in `../ref/`. The real genre reference is the "idle arcade" type (for example My Mini Mart); a 2023 PocketGamer.biz breakdown of My Mini Mart describes its tutorial flow, short first-cycle distances and heavy use of animation ([PocketGamer.biz](https://www.pocketgamer.biz/under-the-hood-deconstructing-the-top-hypercasual-games/)). Our game takes the **loop and feel** only: every model, character, name, layout and sound is original.
+Reference: the Foodstars Facebook ad reel (`the reference files`, 57 s, portrait 720x1280). Frames checked for this plan are in `../ref/`. The real genre reference is the "idle arcade" type (for example My Mini Mart); a 2023 PocketGamer.biz breakdown of My Mini Mart describes its tutorial flow, short first-cycle distances and heavy use of animation ([PocketGamer.biz](https://www.pocketgamer.biz/under-the-hood-deconstructing-the-top-hypercasual-games/)). Our game takes the **loop and feel** only: every model, character, name, layout and sound is original.
 
 ---
 
@@ -236,7 +236,7 @@ Fallback: if a device benchmark on a mid-range Android phone misses the frame-ra
 - **Style:** low-poly stylized 3D, soft rounded shapes, hand-painted or flat-shaded textures with subtle gradients, warm lighting, soft shadows. Chunky readable silhouettes at phone size.
 - **Palette (Cairo street):** warm sand and clay walls, faded turquoise and blue wooden shutters and doors, brass/copper pot tones, deep green herbs, golden fried taameya, red and white awning stripes, warm morning/late-afternoon light. Lava in the reference is replaced by our own hazard-free backdrop (for example a canal edge, railway, or just walls), no copying.
 - **Characters:** original Egyptian characters with distinct silhouettes: the player (young shop worker with apron and taqiyah/cap), customers (school kid, office worker, umm in galabeya/abaya, tuk-tuk driver, elderly man with newspaper, delivery rider). Avoid caricature.
-- **Avoid generic AI look:** no glossy plastic, no random neon gradients, no symmetric stock layouts, no AI-generated faces. Designs come from the team's UI/UX and art designer using references as inspiration only (Behance, Pinterest, photos of real foul carts), then modelled in 3D.
+- **Avoid generic AI look:** no glossy plastic, no random neon gradients, no symmetric stock layouts, no AI-generated faces. Designs come from the UI/UX and art designer using references as inspiration only (Behance, Pinterest, photos of real foul carts), then modelled in 3D.
 - **UI:** minimal, hand-drawn-feeling icons, chunky rounded cost buttons, Arabic and English support, **Latin digits only** in all UI numbers.
 
 ### 6.2 Asset list
@@ -293,10 +293,10 @@ Fallback: if a device benchmark on a mid-range Android phone misses the frame-ra
 - Originality: the reference is an ad for another game. Mitigation: original theme, layouts, characters, names, sounds; designer review.
 - Economy tuning: the curve is a model; needs playtest data and an in-engine simulator that replays the economy.
 - Long content: 10 stages need many layouts and assets; branches reuse kits to control scope.
-- Cultural authenticity: food, characters and street details should feel genuinely Egyptian; Ahmed reviews.
+- Cultural authenticity: food, characters and street details should feel genuinely Egyptian; the owner reviews.
 
-**Open decisions for Ahmed (max 4)**
+**Open decisions for the owner (max 4)**
 1. **Engine:** (a) Godot 4 (recommended) / (b) Unity 6.
 2. **Game length target:** (a) about 50 h active play over 10 stages (as planned) / (b) shorter, about 20-25 h over 6-7 stages / (c) longer, 80 h+ with more branches and prestige generations.
 3. **Monetization:** (a) rewarded ads + cosmetics + remove-ads / (b) rewarded ads only / (c) no ads, cosmetics only / (d) completely free, no monetization.
-4. **Working title / publishing name:** (a) «عربية الفول» / (b) «معلم الفول» / (c) «فول وطعمية تايكون» / (d) another name Ahmed chooses. (Publishing under AURA or personal name to be confirmed.)
+4. **Working title / publishing name:** (a) «عربية الفول» / (b) «معلم الفول» / (c) «فول وطعمية تايكون» / (d) another name the owner chooses. (Publishing under AURA or personal name to be confirmed.)

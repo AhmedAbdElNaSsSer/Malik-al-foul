@@ -15,7 +15,7 @@ Design only. No implementation, no commits. All digits Latin (0-9). All numbers 
 All shots are real low-poly renders: three.js r170, handmade geometry, MeshStandardMaterial with flatShading, rendered in headless Chrome. The HUD is HTML/CSS composited on top. No AI-generated imagery.
 
 ## 2. Gameplay loop taken from the reference reel (gameplay only, not the look)
-Source: /workspace/reels/fb-game-20261214/reel.mp4 (Foodstars ad, 720×1280, 57 s), reviewed at 1 frame every 3 s.
+Source: the reference files (Foodstars ad, 720×1280, 57 s), reviewed at 1 frame every 3 s.
 1. Portrait screen, fixed camera tilted down at a 3/4 angle, no camera rotation.
 2. The player drags anywhere to move the character (virtual joystick appears under the thumb).
 3. The character walks to the ingredient sources and carries raw ingredients to a station.
@@ -36,7 +36,7 @@ Our mapping: ingredients = dried ful + chickpeas (and herbs for ta'meya). Statio
 - Vertical FOV 30° (near-orthographic feel, little perspective distortion).
 - Stage 1: distance 24, target (-0.4, 0.6, -1.4).
 - Restaurant: distance 28, target (0.5, 0.6, -1.0). Same angle and FOV.
-- Design boards use a fixed camera. The plan (/workspace/games/foul-taameya/plan/plan.md) proposes a camera that follows the player with damping; the angle and FOV stay as above either way.
+- Design boards use a fixed camera. The plan (the reference files) proposes a camera that follows the player with damping; the angle and FOV stay as above either way.
 - Character sheets: orthographic camera at the same 50° elevation.
 
 ## 4. Palette
@@ -149,7 +149,7 @@ Rough targets, to confirm on a mid-range device:
 
 The art is compatible: flat-shaded low-poly meshes, matte materials, no outlines, no bloom, canvas-painted sign textures.
 
-## 13. Open questions for Ahmed
+## 13. Open questions for the owner
 1. Game name and logo text? (cart sign uses «عربية الفول» as placeholder)
 2. Include the schoolkid «التلميذ» as a regular customer type? (now on the character sheet)
 3. Confirm Godot 4 as the engine and the mid-range Android target.

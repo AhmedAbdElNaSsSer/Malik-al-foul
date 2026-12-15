@@ -11,3 +11,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 005 | Redesign Step 1: shared-atlas 3D import pipeline | [005-redesign-step1-import-pipeline.md](005-redesign-step1-import-pipeline.md) | `585e0b5`, `920cc07`, `2e7026e` |
 | 006 | Task documents, skills and small documentation fixes | [006-task-docs-and-skills.md](006-task-docs-and-skills.md) | `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, `03b35ab`, `b1bb59a`, `1e8f71a` |
 | 007 | Redesign Step 2: Stage 1 world rebuild with CC0 props | [007-redesign-step2-stage1-world.md](007-redesign-step2-stage1-world.md) | `5dc23b9`, `e6a6948` |
+| 008 | Next plan after the Step 2 review (rejected Stage 1 look, planned changes, paused) | [008-next-plan-after-step2-review.md](008-next-plan-after-step2-review.md) | - |

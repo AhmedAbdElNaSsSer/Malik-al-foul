@@ -26,6 +26,7 @@ Coding agents: read [AGENT_CONTEXT.md](AGENT_CONTEXT.md) first.
 | Build, export and install of the debug APK | [build-and-export.md](build-and-export.md) |
 | Android deploy and live sync from the editor | [android-live-sync.md](android-live-sync.md) |
 | Task documents (one per task) | [tasks/README.md](tasks/README.md) |
+| Next plan after the Step 2 review | [tasks/008-next-plan-after-step2-review.md](tasks/008-next-plan-after-step2-review.md) |
 
 ## Repository layout
 

@@ -5,3 +5,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | # | Task | Document | Commits |
 | --- | --- | --- | --- |
 | 001 | Round 3: ground upgrade pads, missions and top progress bar | [001-round3-ground-pads-missions.md](001-round3-ground-pads-missions.md) | `25619a7`, `43c473f`, `0b6597f` |
+| 002 | Housekeeping: tests location, credits, stage names, signals and docs | [002-housekeeping.md](002-housekeeping.md) | `a830517`, `29cd8a3`, `f9527dc`, `1e74e41`, `cb8df17`, `41f7490` |

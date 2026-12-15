@@ -11,28 +11,41 @@ Suites are tracked in `tests/` (`logs/` holds gitignored outputs and screenshots
 
 **Rule: run every Godot test headless.** Every Godot test (touchtest, unit tests, screenshot captures, anything else) must run with `--headless`. Never open a visible game window for testing, and never launch anything on a phone for testing. If a test needs rendering, run it with `--headless` or an offscreen display driver, never a visible window.
 
+## Full headless run of all suites
+
+Run from the repository root, one suite at a time:
+
+```text
+godot --headless --path . --quit
+godot --headless --path . --script tests/feature_audit.gd
+godot --headless --path . --script tests/upgrade_audit.gd
+godot --headless --path . --script tests/economy_sim.gd
+godot --headless --path . --script tests/flowtest.gd
+godot --headless --path . --script tests/touchtest.gd
+godot --headless --path . --script tests/menu_test.gd
+godot --headless --path . --script tests/profile_upgraded.gd
+```
+
+For a full verification, run every command above. Run `touchtest` several times (at least 4) to confirm it is stable.
+
 ## Steps
 
 1. Load check: `godot --headless --path . --quit`. Any `SCRIPT ERROR` / parse error must be fixed first.
-2. Pick the suites for the change:
+2. Pick the suites for the change, or run all of them (see above):
    - Any change: `feature_audit`, `flowtest`.
    - Input/joystick/zoom/scroll: `touchtest`.
    - Purchases, pads, upgrades, conveyors: `upgrade_audit`.
    - Menus, pause sheet, credits, save/reset: `menu_test`.
    - Economy numbers or stages: `economy_sim`.
    - Performance: `profile_upgraded`.
-3. Commands:
-   - `godot --headless --path . --script tests/feature_audit.gd`
-   - `godot --headless --path . --script tests/upgrade_audit.gd`
-   - `godot --headless --path . --script tests/economy_sim.gd`
-   - `godot --headless --path . --script tests/flowtest.gd`
-   - `godot --headless --path . --script tests/touchtest.gd`
-   - `godot --headless --path . --script tests/menu_test.gd`
-   - `godot --headless --path . --script tests/profile_upgraded.gd`
-4. Read the `*_SUMMARY passed=.. failed=.. total=..` line (or the per-generation report from `economy_sim`). Exit code 0 means no failures.
-5. If a suite fails, open only the script under test named in the failing check.
+3. Read the results:
+   - `flowtest`, `touchtest`, `upgrade_audit`, `feature_audit`, `menu_test`: the `*_SUMMARY passed=.. failed=.. total=..` line, plus any `FAIL` lines. Exit code 0 means no failures.
+   - `economy_sim`: the per-generation report and `SIM_TOTAL_HOURS=..`.
+   - `profile_upgraded`: the `PROFILE_RESULT` line. Headless runs use the dummy renderer, so compare them only with other headless runs.
+4. If a suite fails, open only the script under test named in the failing check.
 
 ## Notes
 
 - Suites touch the real `user://save.json`; run them one at a time.
 - When a feature changes on purpose, update the affected checks in the suite instead of deleting them.
+- Record results in the task document (`docs/tasks/NNN-<slug>.md`) exactly as the suites printed them.

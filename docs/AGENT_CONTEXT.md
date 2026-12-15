@@ -53,6 +53,11 @@ Workspace skills live in `.agents/skills/<name>/SKILL.md`:
 - Do not change the visual design language; reuse `UIStyle`.
 - `.md` documentation is written in English.
 - Run every Godot test headless (`--headless`): never open a visible game window for testing, and never launch anything on a phone for testing. See [testing.md](testing.md).
+- Task documentation and skills:
+  1. Each task gets its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number). It records what was done, why, the files touched, how to test (headless), problems hit and how and why they were fixed, and results. Link each task document from [tasks/README.md](tasks/README.md).
+  2. If a task produces a reusable procedure, it also gets its own workspace skill in `.agents/skills/<name>/SKILL.md`. Skills and docs stay separate files.
+  3. Commit and push to `main` progressively as each piece lands, not only at the end. Normal commits only.
+- Docs describe only code and the system.
 
 ## Checks
 

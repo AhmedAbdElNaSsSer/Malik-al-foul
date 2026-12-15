@@ -37,3 +37,10 @@ Parses all scripts and scenes and reports parse errors.
 - Suites that test gameplay skip the main menu themselves with `Game.set_skip_main_menu(true)`; `menu_test.gd` tests the menu itself.
 - Suites read and write the real `user://save.json`; several reset it before running. Close the game before running suites so they do not race with a running instance.
 - After changing economy numbers, run `economy_sim.gd` and compare generation times.
+
+## Documentation and skills for tasks
+
+- Each task gets its own document, `docs/tasks/NNN-<slug>.md`, recording what was done, why, files touched, how to test (headless), problems hit and how and why they were fixed, and results. Task documents are listed in [tasks/README.md](tasks/README.md).
+- A reusable test procedure goes into its own skill in `.agents/skills/<name>/SKILL.md`; skills and docs stay separate files.
+- Commit and push to `main` progressively as each piece lands. Normal commits only.
+- Docs describe only code and the system. Record test results exactly as the suites printed them.

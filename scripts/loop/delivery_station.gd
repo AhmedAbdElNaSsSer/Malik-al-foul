@@ -6,7 +6,7 @@ extends Node3D
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 
-signal delivery_completed(item_kind: String, payout: int)
+signal delivery_completed(item_kind: String, payout: Variant)
 
 const ZONE_ID: String = "delivery_point"
 const MAX_VISUAL_BOXES: int = 3
@@ -161,6 +161,14 @@ func _get_station_level(axis: String) -> int:
 	return 1
 
 
+func clear_all_food() -> void:
+	_packed_boxes = 0
+	_pack_timer = 0.0
+	_box_clear_timer = 0.0
+	_bounce = 0.0
+	_refresh_box_visuals()
+
+
 func accept_delivery_item(item_kind: String, count: int = 1) -> bool:
 	if not _active:
 		return false
@@ -168,8 +176,7 @@ func accept_delivery_item(item_kind: String, count: int = 1) -> bool:
 		return false
 
 	var qty := maxi(1, count)
-	var unit_price := _get_item_price(item_kind)
-	var payout := maxi(1, int(round(float(unit_price * qty) * get_payout_multiplier())))
+	var payout: Variant = _compute_delivery_payout(item_kind, qty)
 
 	_packed_boxes = (_packed_boxes % MAX_VISUAL_BOXES) + 1
 	_box_clear_timer = 2.6
@@ -193,6 +200,37 @@ func accept_delivery_item(item_kind: String, count: int = 1) -> bool:
 
 	delivery_completed.emit(item_kind, payout)
 	return true
+
+
+func _compute_delivery_payout(item_kind: String, qty: int) -> Variant:
+	var mult: float = float(qty) * get_payout_multiplier()
+	var game := _get_game()
+	if game != null and game.has_method("get_item_price_bn"):
+		var bn: Variant = game.call("get_item_price_bn", item_kind)
+		if bn is Object:
+			if bn.has_method("mul_float"):
+				var r: Variant = bn.call("mul_float", mult)
+				if r != null:
+					return r
+			elif bn.has_method("multiply_float"):
+				var r: Variant = bn.call("multiply_float", mult)
+				if r != null:
+					return r
+			elif bn.has_method("scaled"):
+				var r: Variant = bn.call("scaled", mult)
+				if r != null:
+					return r
+			if bn.has_method("to_float"):
+				var f: float = float(bn.call("to_float")) * mult
+				if f <= 9.0e18:
+					return maxi(1, int(round(f)))
+			if bn.has_method("clone") and bn.has_method("normalize") and bn.get("mantissa") != null:
+				var c: Object = bn.call("clone")
+				c.set("mantissa", float(c.get("mantissa")) * mult)
+				c.call("normalize")
+				return c
+	var unit_price := _get_item_price(item_kind)
+	return maxi(1, int(round(float(unit_price) * mult)))
 
 
 func _query_is_active() -> bool:

@@ -17,6 +17,7 @@ const TAAMEYA_LAYER_H: float = 0.09
 @export var bread_dropoff_radius: float = 1.30
 @export var assembly_radius: float = 1.30
 @export var pickup_radius: float = 1.25
+@export var cook_radius: float = 1.25
 @export var transfer_interval: float = 0.12
 
 var _qidra_root: Node3D
@@ -28,9 +29,12 @@ var _tray_root: Node3D
 var _bread_dropoff_point: Marker3D
 var _assembly_point: Marker3D
 var _pickup_point: Marker3D
+var _cook_point: Marker3D
 var _bread_ring: MeshInstance3D
 var _asm_ring: MeshInstance3D
 var _tray_ring: MeshInstance3D
+var _cook_ring: MeshInstance3D
+var _cook_accent: MeshInstance3D
 
 var _steam_puffs: Array[MeshInstance3D] = []
 var _steam_phases: PackedFloat32Array = PackedFloat32Array([0.0, 0.33, 0.66])
@@ -49,6 +53,8 @@ var _bread_timer: float = 0.0
 var _taameya_timer: float = 0.0
 var _pickup_timer: float = 0.0
 var _simmer_time: float = 0.0
+var _cook_accent_phase: float = 0.0
+var _cook_helper_present: bool = false
 
 
 func _ready() -> void:
@@ -63,6 +69,7 @@ func _exit_tree() -> void:
 		loop_node.call("unregister_zone", "bread_dropoff")
 		loop_node.call("unregister_zone", "cart_assembly")
 		loop_node.call("unregister_zone", "output_tray")
+		loop_node.call("unregister_zone", "cart_cook")
 
 
 func update_zones() -> void:
@@ -75,11 +82,14 @@ func update_zones() -> void:
 		_asm_ring.position.y = ring_y
 	if _tray_ring != null:
 		_tray_ring.position.y = ring_y
+	if _cook_ring != null:
+		_cook_ring.position.y = ring_y
 	var loop_node := _get_loop()
 	if loop_node != null and loop_node.has_method("register_zone"):
 		loop_node.call("register_zone", "bread_dropoff", get_bread_dropoff_spot(), bread_dropoff_radius)
 		loop_node.call("register_zone", "cart_assembly", get_assembly_spot(), assembly_radius)
 		loop_node.call("register_zone", "output_tray", get_output_tray_spot(), pickup_radius)
+		loop_node.call("register_zone", "cart_cook", get_cook_spot(), cook_radius)
 
 
 func _build_visuals() -> void:
@@ -121,6 +131,30 @@ func _build_visuals() -> void:
 	_tray_ring.position = Vector3(0.92, -0.092, 1.75)
 	_tray_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tray_ring)
+
+	# Dedicated Cook Spot BEHIND the cart (world (-1.6, 0.0, -6.80) at stage 1)
+	_cook_point = Marker3D.new()
+	_cook_point.name = "CookPoint"
+	_cook_point.position = Vector3(0.0, -0.12, -1.20)
+	add_child(_cook_point)
+
+	_cook_ring = MeshInstance3D.new()
+	_cook_ring.name = "CookRing"
+	_cook_ring.mesh = LoopMeshes.build_floor_ring_mesh(0.48, LoopMeshes.COL_COPPER, LoopMeshes.COL_GOLD)
+	_cook_ring.position = Vector3(0.0, -0.092, -1.20)
+	_cook_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_cook_ring)
+
+	var cook_st := LoopMeshes.begin_surface()
+	LoopMeshes.add_cyl(cook_st, 0.19, 0.15, 0.045, 10, LoopMeshes.COL_COPPER_DARK, Vector3(0.0, 0.022, 0.0))
+	LoopMeshes.add_cyl(cook_st, 0.16, 0.16, 0.015, 10, LoopMeshes.COL_GOLD, Vector3(0.0, 0.048, 0.0))
+	LoopMeshes.add_box(cook_st, Vector3(0.045, 0.032, 0.22), LoopMeshes.COL_WOOD_DARK, Vector3(0.0, 0.042, 0.24), Vector3(-0.18, 0.0, 0.0))
+	_cook_accent = MeshInstance3D.new()
+	_cook_accent.name = "CookSpotAccent"
+	_cook_accent.mesh = LoopMeshes.finish_surface(cook_st, LoopMeshes.get_matte_material())
+	_cook_accent.position = Vector3(0.0, 0.26, -1.20)
+	_cook_accent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_cook_accent)
 
 	# Interactive Copper Qidra on rear-left of cart top
 	_qidra_root = Node3D.new()
@@ -336,8 +370,65 @@ func get_output_count() -> int:
 	return _output_count
 
 
-func is_assembling() -> bool:
+func has_ingredients_to_cook() -> bool:
 	return _bread_buffer > 0 and _taameya_buffer > 0 and _output_count < _get_max_tray()
+
+
+func is_assembling() -> bool:
+	return has_ingredients_to_cook() and can_cook_now()
+
+
+func get_cook_spot() -> Vector3:
+	return _cook_point.global_position if _cook_point != null else global_position + Vector3(0.0, -0.12, -1.20)
+
+
+func set_cook_helper_present(present: bool) -> void:
+	_cook_helper_present = present
+
+
+func is_cook_helper_present() -> bool:
+	return _cook_helper_present
+
+
+func is_player_behind_cart() -> bool:
+	var p := _get_player()
+	if p == null:
+		return false
+	if p.global_position.z >= global_position.z - 0.45:
+		return false
+	var c_pos := get_cook_spot()
+	return _dist_xz_sq(p.global_position, c_pos) <= cook_radius * cook_radius
+
+
+func can_cook_now() -> bool:
+	return _cook_helper_present or is_player_behind_cart()
+
+
+func clear_all_food() -> void:
+	_bread_buffer = 0
+	_taameya_buffer = 0
+	_output_count = 0
+	_cook_timer = 0.0
+	_cook_helper_present = false
+	_refresh_all_meshes()
+
+
+func deposit_extra_item_from_conveyor(kind: String, n: int) -> int:
+	if n <= 0:
+		return 0
+	match kind:
+		"bread":
+			return deposit_bread_from_helper(n)
+		"taameya":
+			return deposit_taameya_from_helper(n)
+		"sandwich":
+			var space := maxi(0, _get_max_tray() - _output_count)
+			var added := mini(n, space)
+			if added > 0:
+				_output_count += added
+				_refresh_all_meshes()
+			return added
+	return 0
 
 
 func get_bread_dropoff_spot() -> Vector3:
@@ -419,6 +510,14 @@ func _get_loop() -> Node:
 
 
 func _update_cooking_fx(delta: float, active: bool) -> void:
+	if _cook_accent != null:
+		var ready_no_helper := has_ingredients_to_cook() and not _cook_helper_present
+		_cook_accent.visible = not _cook_helper_present
+		if _cook_accent.visible:
+			_cook_accent_phase += delta * (6.5 if ready_no_helper else 2.4)
+			_cook_accent.position.y = 0.24 + sin(_cook_accent_phase) * (0.08 if ready_no_helper else 0.025)
+			_cook_accent.rotation.y += delta * (2.6 if ready_no_helper else 0.8)
+
 	if active:
 		_simmer_time += delta * 12.0
 		_qidra_lid.position.y = absf(sin(_simmer_time)) * 0.025

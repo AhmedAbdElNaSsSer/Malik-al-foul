@@ -10,11 +10,12 @@ extends Node3D
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 
-signal order_served(customer: Node3D, amount: int)
-signal payment_dropped(amount: int, drop_pos: Vector3)
+signal order_served(customer: Node3D, amount: Variant)
+signal payment_dropped(amount: Variant, drop_pos: Vector3)
 signal stool_freed(customer: Node3D, stool_idx: int)
 signal exited_street(customer: Node3D)
 signal order_updated(remaining: int)
+signal left_angry(customer: Node3D, comment: String)
 
 enum State {
 	WALKING_TO_COUNTER,
@@ -23,10 +24,24 @@ enum State {
 	WAITING_FOR_STOOL,
 	SITTING_EATING,
 	WALKING_OUT,
+	LEAVING_ANGRY,
 }
 
 const STAND_HIP_Y: float = 0.62
 const SIT_HIP_Y: float = 0.43
+const BASE_PATIENCE_SEC: float = 30.0
+const ANGRY_COMMENTS: Array[String] = [
+	"أنا ماشي!",
+	"استنيت كتير!",
+	"فين الأكل؟",
+	"إيه التأخير ده!",
+	"الأكل فين يا عم!",
+	"مفيش وقت!",
+]
+const COL_PATIENCE_GREEN := Color("#38C858")
+const COL_PATIENCE_YELLOW := Color("#E8B931")
+const COL_PATIENCE_RED := Color("#D63B2F")
+const FONT_ARABIC_PATH := "res://assets/fonts/Cairo-VariableFont_slnt,wght.ttf"
 
 @export var walk_speed: float = 2.8
 @export var serve_radius: float = 1.35
@@ -36,6 +51,11 @@ const SIT_HIP_Y: float = 0.43
 
 static var _bubble_textures: Dictionary = {}
 static var _vip_ring_mesh: ArrayMesh = null
+static var _patience_bg_mesh: QuadMesh = null
+static var _patience_fill_mesh: QuadMesh = null
+static var _patience_bg_mat: StandardMaterial3D = null
+static var _arabic_font: Font = null
+static var _angry_comment_cursor: int = 0
 
 var _rig_root: Node3D
 var _body_pivot: Node3D
@@ -47,19 +67,30 @@ var _arm_r: MeshInstance3D
 var _held_item: MeshInstance3D
 var _vip_ring: MeshInstance3D
 var _bubble: Sprite3D
+var _patience_root: Node3D
+var _patience_bg: MeshInstance3D
+var _patience_fill_pivot: Node3D
+var _patience_fill: MeshInstance3D
+var _patience_fill_mat: StandardMaterial3D
+var _angry_label: Label3D
 
 var _char_type: String = "effendi"
 var _ordered_item: String = "sandwich"
 var _sit_offset_y: float = 0.0
+var _base_rig_scale: float = 1.0
 
 var _state: State = State.WALKING_TO_COUNTER
 var _queue_index: int = 0
 var _stool_index: int = -1
 var _ordered_qty: int = 2
 var _remaining_qty: int = 2
-var _pending_payment: int = 0
+var _pending_payment: Variant = 0
 var _serve_timer: float = 0.0
 var _eat_timer: float = 0.0
+var _patience_timer: float = BASE_PATIENCE_SEC
+var _max_patience: float = BASE_PATIENCE_SEC
+var _angry_comment_timer: float = 0.0
+var _last_angry_comment: String = ""
 var _walk_phase: float = 0.0
 var _idle_phase: float = 0.0
 var _bubble_base_y: float = 2.25
@@ -82,6 +113,8 @@ func _ready() -> void:
 	_build_rig()
 	set_character_type(_char_type)
 	_build_order_bubble()
+	_build_patience_bar()
+	_build_angry_label()
 
 
 func _build_rig() -> void:
@@ -149,11 +182,16 @@ func set_character_type(char_type: String) -> void:
 	_arm_l.mesh = data["arm_l"]
 	_arm_r.mesh = data["arm_r"]
 	var scale_val := float(data.get("scale", 1.0))
+	_base_rig_scale = scale_val
 	_rig_root.scale = Vector3.ONE * scale_val
 	_sit_offset_y = float(data.get("sit_offset_y", 0.0))
 	_bubble_base_y = float(data.get("bubble_y", 2.25))
 	if _bubble != null:
 		_bubble.position.y = _bubble_base_y
+	if _patience_root != null:
+		_patience_root.position.y = _bubble_base_y - 0.52
+	if _angry_label != null:
+		_angry_label.position.y = _bubble_base_y + 0.15
 	_update_vip_ring()
 
 
@@ -180,6 +218,14 @@ func start_at_counter(
 	_pending_payment = _compute_payment()
 	_serve_timer = 0.0
 	_eat_timer = 0.0
+	_max_patience = _compute_max_patience()
+	_patience_timer = _max_patience
+	_angry_comment_timer = 0.0
+	_last_angry_comment = ""
+	if _angry_label != null:
+		_angry_label.visible = false
+	if _rig_root != null:
+		_rig_root.scale = Vector3.ONE * _base_rig_scale
 	_walk_phase = 0.0
 	_idle_phase = 0.0
 	_counter_pos = slot_pos
@@ -202,6 +248,7 @@ func start_at_counter(
 		_state = State.WALKING_TO_COUNTER
 
 	_update_bubble()
+	_update_patience_bar()
 	if _queue_index == 0:
 		_notify_order_changed(_remaining_qty)
 
@@ -220,6 +267,7 @@ func set_counter_slot(slot_idx: int, slot_pos: Vector3, face_yaw: float) -> void
 			global_position = slot_pos
 			_state = State.WAITING_AT_COUNTER
 		_update_bubble()
+		_update_patience_bar_visibility()
 		if _queue_index == 0:
 			_notify_order_changed(_remaining_qty)
 
@@ -234,6 +282,7 @@ func assign_stool(stool_idx: int, path_points: Array[Vector3], sit_yaw: float, c
 	_set_standing_pose()
 	_set_held_item_visible(true)
 	_update_bubble()
+	_update_patience_bar_visibility()
 
 
 func wait_for_free_stool(wait_pos: Vector3, approach_pos: Vector3 = Vector3(2.55, 0.0, -3.05)) -> void:
@@ -245,6 +294,7 @@ func wait_for_free_stool(wait_pos: Vector3, approach_pos: Vector3 = Vector3(2.55
 	_set_standing_pose()
 	_set_held_item_visible(true)
 	_update_bubble()
+	_update_patience_bar()
 
 
 func send_to_exit(exit_path: Array[Vector3]) -> void:
@@ -254,6 +304,39 @@ func send_to_exit(exit_path: Array[Vector3]) -> void:
 	_waypoint_idx = 0
 	_state = State.WALKING_OUT
 	_update_bubble()
+	_update_patience_bar_visibility()
+
+
+func send_to_angry_exit(exit_path: Array[Vector3]) -> void:
+	_set_standing_pose()
+	_set_held_item_visible(false)
+	_waypoints = exit_path.duplicate()
+	_waypoint_idx = 0
+	_state = State.LEAVING_ANGRY
+	_update_bubble()
+	_update_patience_bar_visibility()
+
+
+func reset_for_pool() -> void:
+	_stool_index = -1
+	_waypoints.clear()
+	_waypoint_idx = 0
+	_serve_timer = 0.0
+	_eat_timer = 0.0
+	_angry_comment_timer = 0.0
+	_last_angry_comment = ""
+	if _rig_root != null:
+		_rig_root.scale = Vector3.ONE * _base_rig_scale
+	_set_standing_pose()
+	_set_held_item_visible(false)
+	if _bubble != null:
+		_bubble.visible = false
+	if _vip_ring != null:
+		_vip_ring.visible = false
+	if _patience_root != null:
+		_patience_root.visible = false
+	if _angry_label != null:
+		_angry_label.visible = false
 
 
 func get_state() -> State:
@@ -268,6 +351,7 @@ func get_state_name() -> String:
 		State.WAITING_FOR_STOOL: return "WAITING_FOR_STOOL"
 		State.SITTING_EATING: return "SITTING_EATING"
 		State.WALKING_OUT: return "WALKING_OUT"
+		State.LEAVING_ANGRY: return "LEAVING_ANGRY"
 	return "UNKNOWN"
 
 
@@ -298,18 +382,61 @@ func get_effective_walk_speed() -> float:
 func get_effective_serve_interval() -> float:
 	var counter_spd := _get_station_level("counter", "speed")
 	var tp := 1.0
+	var cashier_mult := 1.0
 	var game := _get_game()
 	if game != null:
 		var v: Variant = game.get("tool_power")
 		if v != null:
 			tp = maxf(1.0, float(v))
-	return maxf(0.05, (serve_interval * pow(0.94, float(counter_spd - 1))) / sqrt(tp))
+		if game.has_method("get_cashier_serve_mult"):
+			cashier_mult = maxf(0.5, float(game.call("get_cashier_serve_mult")))
+	return maxf(0.05, (serve_interval * pow(0.94, float(counter_spd - 1))) / (sqrt(tp) * cashier_mult))
 
 
 func get_effective_eat_duration() -> float:
 	var tables_spd := _get_station_level("tables", "speed")
 	var dur := maxf(0.85, eat_duration * pow(0.94, float(tables_spd - 1)))
+	var cleaner_spd := 1.0
+	var game := _get_game()
+	if game != null and game.has_method("get_cleaner_speed_mult"):
+		cleaner_spd = maxf(0.5, float(game.call("get_cleaner_speed_mult")))
+	dur /= cleaner_spd
 	return dur * (0.75 if _is_rush_hour_active() else 1.0)
+
+
+func get_patience_ratio() -> float:
+	return clampf(_patience_timer / maxf(0.1, _max_patience), 0.0, 1.0)
+
+
+func get_patience_remaining() -> float:
+	return maxf(0.0, _patience_timer)
+
+
+func set_patience_remaining(sec: float) -> void:
+	_patience_timer = clampf(sec, 0.0, _max_patience)
+	_update_patience_bar()
+
+
+func restore_patience(sec: float) -> void:
+	if sec > 0.0 and _state == State.WAITING_AT_COUNTER:
+		_patience_timer = minf(_max_patience, _patience_timer + sec)
+		_update_patience_bar()
+
+
+func get_last_angry_comment() -> String:
+	return _last_angry_comment
+
+
+func is_angry_comment_visible() -> bool:
+	return _angry_label != null and _angry_label.visible
+
+
+func _compute_max_patience() -> float:
+	var mult := 1.0
+	var game := _get_game()
+	if game != null and game.has_method("get_patience_mult"):
+		mult = maxf(0.5, float(game.call("get_patience_mult")))
+	return BASE_PATIENCE_SEC * mult
 
 
 func _get_station_level(st_id: String, axis: String) -> int:
@@ -337,11 +464,105 @@ func _build_order_bubble() -> void:
 	_bubble.name = "OrderBubble"
 	_bubble.position = Vector3(0.0, _bubble_base_y, 0.0)
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bubble.pixel_size = 0.0062
+	_bubble.pixel_size = 0.0092
 	_bubble.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	_bubble.no_depth_test = false
 	_bubble.visible = false
 	add_child(_bubble)
+
+
+func _build_patience_bar() -> void:
+	if _patience_bg_mesh == null:
+		_patience_bg_mesh = QuadMesh.new()
+		_patience_bg_mesh.size = Vector2(0.78, 0.12)
+	if _patience_fill_mesh == null:
+		_patience_fill_mesh = QuadMesh.new()
+		_patience_fill_mesh.size = Vector2(0.72, 0.076)
+	if _patience_bg_mat == null:
+		_patience_bg_mat = StandardMaterial3D.new()
+		_patience_bg_mat.albedo_color = Color("#1E1814")
+		_patience_bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_patience_bg_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_patience_fill_mat = StandardMaterial3D.new()
+	_patience_fill_mat.albedo_color = COL_PATIENCE_GREEN
+	_patience_fill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_patience_fill_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_patience_root = Node3D.new()
+	_patience_root.name = "PatienceBar"
+	_patience_root.position = Vector3(0.0, _bubble_base_y - 0.52, 0.0)
+	_patience_root.visible = false
+	add_child(_patience_root)
+
+	_patience_bg = MeshInstance3D.new()
+	_patience_bg.name = "PatienceBg"
+	_patience_bg.mesh = _patience_bg_mesh
+	_patience_bg.material_override = _patience_bg_mat
+	_patience_bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_patience_root.add_child(_patience_bg)
+
+	_patience_fill_pivot = Node3D.new()
+	_patience_fill_pivot.name = "PatienceFillPivot"
+	_patience_fill_pivot.position = Vector3(-0.36, 0.0, 0.005)
+	_patience_root.add_child(_patience_fill_pivot)
+
+	_patience_fill = MeshInstance3D.new()
+	_patience_fill.name = "PatienceFill"
+	_patience_fill.mesh = _patience_fill_mesh
+	_patience_fill.material_override = _patience_fill_mat
+	_patience_fill.position = Vector3(0.36, 0.0, 0.0)
+	_patience_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_patience_fill_pivot.add_child(_patience_fill)
+
+
+func _build_angry_label() -> void:
+	if _arabic_font == null and ResourceLoader.exists(FONT_ARABIC_PATH):
+		var f: Variant = load(FONT_ARABIC_PATH)
+		if f is Font:
+			_arabic_font = f as Font
+	_angry_label = Label3D.new()
+	_angry_label.name = "AngryCommentLabel"
+	_angry_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	if _arabic_font != null:
+		_angry_label.font = _arabic_font
+	_angry_label.text_direction = TextServer.DIRECTION_RTL
+	_angry_label.font_size = 44
+	_angry_label.pixel_size = 0.0055
+	_angry_label.modulate = Color("#FFD6C4")
+	_angry_label.outline_modulate = Color("#2A211B")
+	_angry_label.outline_size = 10
+	_angry_label.no_depth_test = false
+	_angry_label.position = Vector3(0.0, _bubble_base_y + 0.15, 0.0)
+	_angry_label.visible = false
+	add_child(_angry_label)
+
+
+func _update_patience_bar_visibility() -> void:
+	if _patience_root == null:
+		return
+	var show := (_state == State.WAITING_AT_COUNTER or _state == State.WAITING_FOR_STOOL)
+	_patience_root.visible = show
+
+
+func _update_patience_bar() -> void:
+	if _patience_root == null:
+		return
+	_update_patience_bar_visibility()
+	if not _patience_root.visible:
+		return
+	var ratio := get_patience_ratio()
+	if _patience_fill_pivot != null:
+		_patience_fill_pivot.scale.x = maxf(0.001, ratio)
+	if _patience_fill_mat != null:
+		if ratio > 0.5:
+			_patience_fill_mat.albedo_color = COL_PATIENCE_YELLOW.lerp(COL_PATIENCE_GREEN, (ratio - 0.5) * 2.0)
+		else:
+			_patience_fill_mat.albedo_color = COL_PATIENCE_RED.lerp(COL_PATIENCE_YELLOW, ratio * 2.0)
+	var vp := get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		_patience_root.global_basis = cam.global_basis
 
 
 func _update_bubble() -> void:
@@ -362,6 +583,17 @@ func _update_vip_ring() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _angry_comment_timer > 0.0:
+		_angry_comment_timer -= delta
+		if _angry_label != null:
+			_angry_label.position.y += delta * 0.45
+			if _angry_comment_timer <= 0.5:
+				var fade := clampf(_angry_comment_timer / 0.5, 0.0, 1.0)
+				_angry_label.modulate.a = fade
+				_angry_label.outline_modulate.a = fade
+			if _angry_comment_timer <= 0.0:
+				_angry_label.visible = false
+
 	match _state:
 		State.WALKING_TO_COUNTER:
 			if _follow_waypoints(delta):
@@ -369,6 +601,7 @@ func _physics_process(delta: float) -> void:
 				_idle_phase = 0.0
 				_set_standing_pose()
 				_update_bubble()
+				_update_patience_bar()
 				if _queue_index == 0:
 					_notify_order_changed(_remaining_qty)
 		State.WAITING_AT_COUNTER:
@@ -387,19 +620,27 @@ func _physics_process(delta: float) -> void:
 				rotation.y = lerp_angle(rotation.y, _target_yaw, minf(1.0, delta * 8.0))
 				_idle_phase += delta
 				_body_pivot.position.y = STAND_HIP_Y + sin(_idle_phase * 2.4) * 0.008
+			_update_patience_bar()
 		State.SITTING_EATING:
 			_process_sitting_eating(delta)
 		State.WALKING_OUT:
-			if _follow_waypoints(delta):
+			if _follow_waypoints(delta, 1.0, true):
+				exited_street.emit(self)
+		State.LEAVING_ANGRY:
+			if _follow_waypoints(delta, 1.25, true):
 				exited_street.emit(self)
 
 
-func _follow_waypoints(delta: float) -> bool:
+func _follow_waypoints(delta: float, extra_speed_mult: float = 1.0, shrink_near_exit: bool = false) -> bool:
 	if _waypoint_idx >= _waypoints.size():
 		return true
 	var target := _waypoints[_waypoint_idx]
 	var to_target := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	var dist := to_target.length()
+	if shrink_near_exit and _waypoint_idx == _waypoints.size() - 1 and _rig_root != null:
+		if dist <= 1.2:
+			var s_t := clampf(dist / 1.2, 0.05, 1.0)
+			_rig_root.scale = Vector3.ONE * (_base_rig_scale * s_t)
 	if dist <= 0.09:
 		global_position = Vector3(target.x, 0.0, target.z)
 		_waypoint_idx += 1
@@ -409,7 +650,7 @@ func _follow_waypoints(delta: float) -> bool:
 		return false
 
 	var dir := to_target / dist
-	var rush_walk_mult := 1.3 if _is_rush_hour_active() else 1.0
+	var rush_walk_mult := (1.3 if _is_rush_hour_active() else 1.0) * extra_speed_mult
 	var step := minf(walk_speed * rush_walk_mult * delta, dist)
 	global_position += dir * step
 	var yaw := atan2(dir.x, dir.z)
@@ -435,6 +676,12 @@ func _process_waiting_at_counter(delta: float) -> void:
 	_body_pivot.position.y = STAND_HIP_Y + sin(_idle_phase * 2.4) * 0.008
 	if _bubble.visible:
 		_bubble.position.y = _bubble_base_y + sin(_idle_phase * 2.8) * 0.035
+
+	_patience_timer -= delta
+	_update_patience_bar()
+	if _patience_timer <= 0.0:
+		_trigger_angry_leave()
+		return
 
 	# Only the front customer (Slot 0) accepts items
 	if _queue_index != 0 or _remaining_qty <= 0:
@@ -479,16 +726,36 @@ func _try_serve_one(p: Node3D) -> void:
 	_apply_served_count(removed)
 
 
+func _trigger_angry_leave() -> void:
+	_patience_timer = 0.0
+	_angry_comment_cursor = (_angry_comment_cursor + 1 + _rng.randi_range(0, ANGRY_COMMENTS.size() - 2)) % ANGRY_COMMENTS.size()
+	_last_angry_comment = ANGRY_COMMENTS[_angry_comment_cursor]
+	if _angry_label != null:
+		_angry_label.text = _last_angry_comment
+		_angry_label.position = Vector3(0.0, _bubble_base_y + 0.15, 0.0)
+		_angry_label.modulate.a = 1.0
+		_angry_label.outline_modulate.a = 1.0
+		_angry_label.visible = true
+	_angry_comment_timer = 1.4
+	_state = State.LEAVING_ANGRY
+	_update_bubble()
+	_update_patience_bar_visibility()
+	left_angry.emit(self, _last_angry_comment)
+
+
 func _apply_served_count(removed: int) -> void:
 	_remaining_qty = maxi(0, _remaining_qty - removed)
+	_patience_timer = minf(_max_patience, _patience_timer + 5.0)
 	_set_held_item_visible(true)
 	_update_bubble()
+	_update_patience_bar()
 	order_updated.emit(_remaining_qty)
 	_notify_order_changed(_remaining_qty)
 
 	if _remaining_qty <= 0:
 		_pending_payment = _compute_payment()
 		_update_bubble()
+		_update_patience_bar_visibility()
 		order_served.emit(self, _pending_payment)
 
 
@@ -555,15 +822,44 @@ func _reset_limbs() -> void:
 	_body_pivot.position.y = STAND_HIP_Y
 
 
-func _compute_payment() -> int:
-	var unit_price := _get_item_price(_ordered_item)
+func _compute_payment() -> Variant:
 	var tables_qual := _get_station_level("tables", "quality")
 	var tables_cap := _get_station_level("tables", "capacity")
 	var table_mult := 1.0 + 0.06 * float(tables_qual - 1) + 0.05 * float(tables_cap - 1)
-	var total := roundi(float(unit_price * _ordered_qty) * table_mult)
-	if _char_type == "vip":
-		total = roundi(float(total) * 2.5)
-	return maxi(1, total)
+	var vip_mult := 2.5 if _char_type == "vip" else 1.0
+	var tip_mult := 1.0
+	var game := _get_game()
+	if game != null and game.has_method("get_cleaner_tip_mult"):
+		tip_mult = maxf(1.0, float(game.call("get_cleaner_tip_mult")))
+	var total_mult: float = float(_ordered_qty) * table_mult * vip_mult * tip_mult
+
+	if game != null and game.has_method("get_item_price_bn"):
+		var bn: Variant = game.call("get_item_price_bn", _ordered_item)
+		if bn is Object:
+			if bn.has_method("mul_float"):
+				var r: Variant = bn.call("mul_float", total_mult)
+				if r != null:
+					return r
+			elif bn.has_method("multiply_float"):
+				var r: Variant = bn.call("multiply_float", total_mult)
+				if r != null:
+					return r
+			elif bn.has_method("scaled"):
+				var r: Variant = bn.call("scaled", total_mult)
+				if r != null:
+					return r
+			if bn.has_method("to_float"):
+				var f: float = float(bn.call("to_float")) * total_mult
+				if f <= 9.0e18:
+					return maxi(1, int(round(f)))
+			if bn.has_method("clone") and bn.has_method("normalize") and bn.get("mantissa") != null:
+				var c: Object = bn.call("clone")
+				c.set("mantissa", float(c.get("mantissa")) * total_mult)
+				c.call("normalize")
+				return c
+
+	var unit_price := _get_item_price(_ordered_item)
+	return maxi(1, int(round(float(unit_price) * total_mult)))
 
 
 func _get_item_price(item_kind: String) -> int:
@@ -645,8 +941,10 @@ static func _get_bubble_texture(item_kind: String, qty: int, is_vip: bool = fals
 
 
 static func _bake_bubble_texture(item_kind: String, qty: int, is_vip: bool = false) -> ImageTexture:
-	const W := 192
-	const H := 224
+	const W := 128
+	const H := 148
+	const SX := 192.0 / float(W)
+	const SY := 224.0 / float(H)
 	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
@@ -666,7 +964,7 @@ static func _bake_bubble_texture(item_kind: String, qty: int, is_vip: bool = fal
 
 	for py in H:
 		for px in W:
-			var p := Vector2(float(px) + 0.5, float(py) + 0.5)
+			var p := Vector2((float(px) + 0.5) * SX, (float(py) + 0.5) * SY)
 
 			var d_circ := p.distance_to(bc) - br
 			var d_tail := _sd_triangle(p, Vector2(bc.x - tail_half_w, tail_top_y), Vector2(bc.x + tail_half_w, tail_top_y), Vector2(bc.x, tail_tip_y))

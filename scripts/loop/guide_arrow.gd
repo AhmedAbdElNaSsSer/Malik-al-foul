@@ -6,12 +6,16 @@ extends Node3D
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 
+const TARGET_UPDATE_INTERVAL: float = 0.2
+
 @export var bob_amplitude: float = 0.26
 @export var bob_speed: float = 5.2
 @export var spin_speed: float = 2.0
 
 var _arrow_mesh: MeshInstance3D
 var _phase: float = 0.0
+var _target_accum: float = 0.0
+var _target_eval_count: int = 0
 var _current_step: String = ""
 var _target_pos: Vector3 = Vector3.ZERO
 var _has_target: bool = false
@@ -55,9 +59,16 @@ func get_current_step() -> String:
 	return _current_step
 
 
+func get_target_eval_count() -> int:
+	return _target_eval_count
+
+
 func _process(delta: float) -> void:
 	_phase += delta
-	_update_target()
+	_target_accum += delta
+	if _target_accum >= TARGET_UPDATE_INTERVAL:
+		_target_accum -= TARGET_UPDATE_INTERVAL
+		_update_target()
 
 	if not _has_target:
 		_arrow_mesh.visible = false
@@ -76,6 +87,7 @@ func _process(delta: float) -> void:
 
 
 func _update_target() -> void:
+	_target_eval_count += 1
 	var p := _get_player()
 	if p == null or _bakery == null or _taameya == null or _cooking == null or _customers == null or _cash == null or _trash == null:
 		_has_target = false
@@ -175,6 +187,14 @@ func _update_target() -> void:
 		var aspot: Vector3 = _cooking.call("get_assembly_spot")
 		_set_target("cart_assembly", Vector3(aspot.x, 1.65, aspot.z))
 		return
+
+	# 7b. Behind-cart cook spot if ingredients are ready and no cook helper is present
+	if output_count == 0 and _cooking.has_method("has_ingredients_to_cook") and bool(_cooking.call("has_ingredients_to_cook")):
+		var cook_helper_present := _cooking.has_method("is_cook_helper_present") and bool(_cooking.call("is_cook_helper_present"))
+		if not cook_helper_present:
+			var cspot: Vector3 = _cooking.call("get_cook_spot")
+			_set_target("cart_cook", cspot + Vector3(0.0, 1.65, 0.0))
+			return
 
 	# 8. If cart is currently assembling, guide to output tray
 	if assembling and bread == 0 and taameya == 0:

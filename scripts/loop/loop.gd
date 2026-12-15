@@ -18,7 +18,7 @@ const DeliveryStationScript := preload("res://scripts/loop/delivery_station.gd")
 const STAGE_LAYOUTS_PATH := "res://scripts/world/stage_layouts.gd"
 const EXTRA_KINDS: Array[String] = ["potato", "egg", "pickles", "platter"]
 
-signal cash_collected(amount: int, world_pos: Vector3)
+signal cash_collected(amount: Variant, world_pos: Vector3)
 
 @onready var bakery_station: BakeryStationScript = $BakeryStation
 @onready var taameya_station: TaameyaStationScript = $TaameyaStation
@@ -68,6 +68,8 @@ func _ready() -> void:
 			game.connect("pad_completed", _on_pad_completed)
 		if game.has_signal("helper_unlocked") and not game.is_connected("helper_unlocked", _on_helper_unlocked):
 			game.connect("helper_unlocked", _on_helper_unlocked)
+		if game.has_signal("prestige_completed") and not game.is_connected("prestige_completed", _on_prestige_completed):
+			game.connect("prestige_completed", _on_prestige_completed)
 		var stage_num := 1
 		if game.has_method("get_stage_number"):
 			stage_num = maxi(1, int(game.call("get_stage_number")))
@@ -233,6 +235,29 @@ func _on_helper_unlocked(_helper_id: String = "", _level: int = 0) -> void:
 	_refresh_station_unlocks()
 
 
+func _on_prestige_completed(_generation: int = 0, _multiplier: float = 1.0) -> void:
+	clear_all_cooked_food_and_cash()
+
+
+func clear_all_cooked_food_and_cash() -> void:
+	if cooking_station != null and cooking_station.has_method("clear_all_food"):
+		cooking_station.call("clear_all_food")
+	if bakery_station != null and bakery_station.has_method("clear_all_food"):
+		bakery_station.call("clear_all_food")
+	if taameya_station != null and taameya_station.has_method("clear_all_food"):
+		taameya_station.call("clear_all_food")
+	for kind in EXTRA_KINDS:
+		var st: ExtraStationScript = _extra_stations.get(kind, null)
+		if st != null and st.has_method("clear_all_food"):
+			st.call("clear_all_food")
+	if _delivery_station != null and _delivery_station.has_method("clear_all_food"):
+		_delivery_station.call("clear_all_food")
+	if cash_manager != null and cash_manager.has_method("clear_all_cash"):
+		cash_manager.call("clear_all_cash")
+	if customer_manager != null and customer_manager.has_method("reset_for_prestige"):
+		customer_manager.call("reset_for_prestige")
+
+
 func _refresh_station_unlocks() -> void:
 	for kind in EXTRA_KINDS:
 		var st: ExtraStationScript = _extra_stations.get(kind, null)
@@ -243,7 +268,8 @@ func _refresh_station_unlocks() -> void:
 
 
 func _apply_stage_layout(stage_num: int) -> void:
-	var layout := _fetch_stage_layout(stage_num)
+	var s := clampi(stage_num, 1, 16)
+	var layout := _fetch_stage_layout(s)
 
 	if bakery_station != null and layout.has("bakery_pos"):
 		bakery_station.global_position = layout["bakery_pos"]
@@ -308,7 +334,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		_delivery_station.refresh_unlock_state()
 
 	if customer_manager != null and customer_manager.has_method("configure_for_stage"):
-		customer_manager.call("configure_for_stage", stage_num, layout)
+		customer_manager.call("configure_for_stage", s, layout)
 
 
 func _fetch_stage_layout(stage_num: int) -> Dictionary:
@@ -364,12 +390,12 @@ func _get_fallback_layout(stage_num: int) -> Dictionary:
 	}
 
 
-func _on_payment_dropped(amount: int, drop_pos: Vector3) -> void:
+func _on_payment_dropped(amount: Variant, drop_pos: Vector3) -> void:
 	if cash_manager != null:
 		cash_manager.spawn_cash(amount, drop_pos)
 
 
-func _on_cash_collected(amount: int, world_pos: Vector3) -> void:
+func _on_cash_collected(amount: Variant, world_pos: Vector3) -> void:
 	cash_collected.emit(amount, world_pos)
 
 

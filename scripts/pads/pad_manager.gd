@@ -4,7 +4,7 @@ extends Node3D
 ## Reconfigures pads and positions whenever Game.stage_changed fires.
 
 const UNLOCK_PAD_SCENE := preload("res://scenes/pads/unlock_pad.tscn")
-const STAGE_LAYOUTS_PATH := "res://scripts/world/stage_layouts.gd"
+const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
 
 const FALLBACK_POSITIONS: Array[Vector3] = [
 	Vector3(-3.3, 0.0, 1.2),
@@ -20,22 +20,23 @@ func _ready() -> void:
 	if not is_in_group("pad_manager"):
 		add_to_group("pad_manager")
 
-	_collect_or_spawn_pool()
+	_collect_or_spawn_pool(4)
 	Game.stage_changed.connect(_on_stage_changed)
-	_rebuild_pads(Game.current_stage)
+	var start_stage: int = int(Game.call("get_stage_number")) if Game.has_method("get_stage_number") else Game.current_stage
+	_rebuild_pads(start_stage)
 
 
 func get_pads() -> Array[Area3D]:
 	return _pad_pool
 
 
-func _collect_or_spawn_pool() -> void:
-	_pad_pool.clear()
-	for child in get_children():
-		if child is Area3D and child.has_method("reconfigure"):
-			_pad_pool.append(child as Area3D)
+func _collect_or_spawn_pool(min_count: int = 4) -> void:
+	if _pad_pool.is_empty():
+		for child in get_children():
+			if child is Area3D and child.has_method("reconfigure"):
+				_pad_pool.append(child as Area3D)
 
-	while _pad_pool.size() < 4:
+	while _pad_pool.size() < min_count:
 		var pad := UNLOCK_PAD_SCENE.instantiate() as Area3D
 		pad.name = "StagePad_%d" % (_pad_pool.size() + 1)
 		add_child(pad)
@@ -43,8 +44,12 @@ func _collect_or_spawn_pool() -> void:
 
 
 func _rebuild_pads(stage_num: int) -> void:
-	var stage_pads: Array = Game.get_stage_pads(stage_num)
-	var positions: Array = _get_pad_positions(stage_num)
+	var max_stages: int = int(Game.call("get_max_stage_count")) if Game.has_method("get_max_stage_count") else 16
+	var s: int = clampi(stage_num, 1, maxi(1, max_stages))
+	var stage_pads: Array = Game.get_stage_pads(s)
+	var positions: Array = _get_pad_positions(s)
+	if stage_pads.size() > _pad_pool.size():
+		_collect_or_spawn_pool(stage_pads.size())
 
 	for i in range(_pad_pool.size()):
 		var pad: Area3D = _pad_pool[i]
@@ -67,15 +72,10 @@ func _rebuild_pads(stage_num: int) -> void:
 
 
 func _get_pad_positions(stage_num: int) -> Array:
-	if ResourceLoader.exists(STAGE_LAYOUTS_PATH):
-		var layouts_script: Variant = load(STAGE_LAYOUTS_PATH)
-		if layouts_script != null and layouts_script is GDScript:
-			var layout_var: Variant = (layouts_script as GDScript).call("get_layout", stage_num)
-			if layout_var is Dictionary:
-				var layout: Dictionary = layout_var
-				var pos_var: Variant = layout.get("pad_positions", [])
-				if pos_var is Array and (pos_var as Array).size() > 0:
-					return pos_var as Array
+	var layout: Dictionary = StageLayoutsScript.get_layout(stage_num)
+	var pos_var: Variant = layout.get("pad_positions", [])
+	if pos_var is Array and (pos_var as Array).size() > 0:
+		return pos_var as Array
 	return FALLBACK_POSITIONS
 
 

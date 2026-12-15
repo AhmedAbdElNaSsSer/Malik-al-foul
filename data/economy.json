@@ -5,6 +5,104 @@
   "base_player_speed": 4.2,
   "base_collect_radius": 2.0,
   "base_tool_power": 1.0,
+  "economy_tuning_placeholders": {
+    "_note": "PLACEHOLDER tuning numbers — drop in final fitted numbers here for 50h+ / 6 generations / 16 stages.",
+    "income_slope_a": 0.25,
+    "milestones": [
+      { "level": 10, "mult": 2.0 },
+      { "level": 25, "mult": 2.0 },
+      { "level": 50, "mult": 2.0 }
+    ],
+    "prestige_star_divisor": 5000000,
+    "prestige_star_coeff": 3.0,
+    "prestige_star_bonus_per_star": 0.10,
+    "stage_cost_scale": [
+      1.0,
+      1.0,
+      1.8,
+      3.5,
+      7.5,
+      18.0,
+      45.0,
+      120.0,
+      350.0,
+      1100.0,
+      4000.0,
+      18000.0,
+      90000.0,
+      500000.0,
+      3500000.0,
+      30000000.0
+    ],
+    "stage_cost_growth_r": [
+      1.35,
+      1.35,
+      1.4,
+      1.45,
+      1.5,
+      1.55,
+      1.6,
+      1.6,
+      1.65,
+      1.65,
+      1.68,
+      1.7,
+      1.72,
+      1.73,
+      1.74,
+      1.75
+    ],
+    "stage_price_mult": [
+      1.0,
+      1.5,
+      2.2,
+      3.3,
+      4.8,
+      7.0,
+      10.0,
+      14.5,
+      21.0,
+      30.0,
+      48.0,
+      78.0,
+      130.0,
+      220.0,
+      380.0,
+      680.0
+    ]
+  },
+  "prestige_generations": [
+    {
+      "generation": 1,
+      "title": "الجيل الأول: بداية الحارة",
+      "description": "الخطوة الأولى نحو تأسيس اسم ملك الفول في الشارع المصري"
+    },
+    {
+      "generation": 2,
+      "title": "الجيل الثاني: معلم الحي",
+      "description": "خبرة متراكمة ترفع سرعة التحضير وقيمة الطلبات مع كل نجمة"
+    },
+    {
+      "generation": 3,
+      "title": "الجيل الثالث: اسم وسط البلد",
+      "description": "سمعة تتجاوز الحي وتجذب زبائن أكثر ومساعدين أسرع"
+    },
+    {
+      "generation": 4,
+      "title": "الجيل الرابع: فروع المحافظات",
+      "description": "شبكة فروع مترابطة تمتد من الصعيد إلى القاهرة"
+    },
+    {
+      "generation": 5,
+      "title": "الجيل الخامس: علامة قومية",
+      "description": "مضاعفات دخل عالية وإدارة آلية كاملة للسلسلة"
+    },
+    {
+      "generation": 6,
+      "title": "الجيل السادس: إمبراطورية ملك الفول",
+      "description": "قمة المجد من المنيا إلى الإسكندرية بأقصى بركة نجوم"
+    }
+  ],
   "items": {
     "bread": {
       "label": "عيش",
@@ -60,12 +158,21 @@
     {
       "number": 1,
       "name": "عربية الفول",
+      "city": "الحارة",
       "target_minutes": 15,
       "income_rate_k": 1.0,
       "growth_g": 1.35,
+      "cost_scale": 1.0,
+      "cost_growth_r": 1.35,
       "price_mult": 1.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 7,
       "station_levels": 8,
+      "unlocks": ["فرن العيش", "طاسة الطعمية", "ترابيزة التحضير", "الكاونتر"],
       "pads": [
         {
           "id": "upgrade_bakery_speed",
@@ -89,20 +196,35 @@
           "id": "stage_1_transform",
           "cost": 240,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 2,
-          "label": "الكشك"
+          "label": "الكشك",
+          "requires": [
+            { "type": "pad", "id": "upgrade_bakery_speed" },
+            { "type": "pad", "id": "upgrade_capacity" },
+            { "type": "pad", "id": "upgrade_production_speed" }
+          ]
         }
       ]
     },
     {
       "number": 2,
       "name": "الكشك",
+      "city": "الحارة",
       "target_minutes": 35,
       "income_rate_k": 1.1,
       "growth_g": 1.35,
+      "cost_scale": 1.0,
+      "cost_growth_r": 1.35,
       "price_mult": 1.5,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 8,
       "station_levels": 9,
+      "unlocks": ["صبي المحل", "زيت حار", "عامل التقديم"],
       "pads": [
         {
           "id": "unlock_shop_boy",
@@ -126,20 +248,35 @@
           "id": "stage_2_transform",
           "cost": 600,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 3,
-          "label": "المحل الصغير"
+          "label": "المحل الصغير",
+          "requires": [
+            { "type": "pad", "id": "unlock_shop_boy" },
+            { "type": "pad", "id": "unlock_foul_oil" },
+            { "type": "pad", "id": "unlock_server" }
+          ]
         }
       ]
     },
     {
       "number": 3,
       "name": "المحل الصغير",
+      "city": "الحي",
       "target_minutes": 70,
       "income_rate_k": 1.25,
       "growth_g": 1.4,
+      "cost_scale": 1.8,
+      "cost_growth_r": 1.4,
       "price_mult": 2.2,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 9,
       "station_levels": 9,
+      "unlocks": ["سير متحرك", "قهوجي", "توسيع الكاونتر"],
       "pads": [
         {
           "id": "unlock_conveyor",
@@ -165,20 +302,35 @@
           "id": "stage_3_transform",
           "cost": 1400,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 4,
-          "label": "محل الحي"
+          "label": "محل الحي",
+          "requires": [
+            { "type": "pad", "id": "unlock_conveyor" },
+            { "type": "pad", "id": "upgrade_bakery_s3" },
+            { "type": "pad", "id": "upgrade_counter_s3" }
+          ]
         }
       ]
     },
     {
       "number": 4,
       "name": "محل الحي",
+      "city": "الحي",
       "target_minutes": 150,
       "income_rate_k": 1.45,
       "growth_g": 1.45,
+      "cost_scale": 3.5,
+      "cost_growth_r": 1.45,
       "price_mult": 3.3,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 10,
       "station_levels": 10,
+      "unlocks": ["قلاية بطاطس", "جرسون", "محطة بيض", "معلم الطعمية"],
       "pads": [
         {
           "id": "unlock_potato",
@@ -202,20 +354,35 @@
           "id": "stage_4_transform",
           "cost": 3480,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 5,
-          "label": "المطعم الشعبي"
+          "label": "المطعم الشعبي",
+          "requires": [
+            { "type": "pad", "id": "unlock_potato" },
+            { "type": "pad", "id": "unlock_waiter" },
+            { "type": "pad", "id": "unlock_egg" }
+          ]
         }
       ]
     },
     {
       "number": 5,
       "name": "المطعم الشعبي",
+      "city": "الحي",
       "target_minutes": 240,
       "income_rate_k": 1.7,
       "growth_g": 1.5,
+      "cost_scale": 7.5,
+      "cost_growth_r": 1.5,
       "price_mult": 4.8,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 11,
       "station_levels": 10,
+      "unlocks": ["ركن المخلل", "معلم الفرن", "معلم القدرة", "كاشير"],
       "pads": [
         {
           "id": "unlock_pickles",
@@ -239,20 +406,35 @@
           "id": "stage_5_transform",
           "cost": 6520,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 6,
-          "label": "المطعم الكبير"
+          "label": "المطعم الكبير",
+          "requires": [
+            { "type": "pad", "id": "unlock_pickles" },
+            { "type": "pad", "id": "unlock_manager_bakery" },
+            { "type": "pad", "id": "unlock_manager_cart" }
+          ]
         }
       ]
     },
     {
       "number": 6,
       "name": "المطعم الكبير",
+      "city": "القاهرة",
       "target_minutes": 330,
       "income_rate_k": 2.0,
       "growth_g": 1.55,
+      "cost_scale": 18.0,
+      "cost_growth_r": 1.55,
       "price_mult": 7.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 12,
       "station_levels": 11,
+      "unlocks": ["أطباق عائلية", "الدليفري", "معلم المطبخ"],
       "pads": [
         {
           "id": "unlock_platter",
@@ -277,20 +459,35 @@
           "id": "stage_6_transform",
           "cost": 10560,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 7,
-          "label": "فرع وسط البلد"
+          "label": "فرع وسط البلد",
+          "requires": [
+            { "type": "pad", "id": "unlock_platter" },
+            { "type": "pad", "id": "unlock_delivery" },
+            { "type": "pad", "id": "unlock_manager_kitchen" }
+          ]
         }
       ]
     },
     {
       "number": 7,
       "name": "فرع وسط البلد",
+      "city": "القاهرة",
       "target_minutes": 420,
       "income_rate_k": 2.4,
       "growth_g": 1.6,
+      "cost_scale": 45.0,
+      "cost_growth_r": 1.6,
       "price_mult": 10.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 13,
       "station_levels": 11,
+      "unlocks": ["مدير وسط البلد", "شكشوكة", "نظام النجوم (البرستيج)"],
       "pads": [
         {
           "id": "unlock_branch_mgr_7",
@@ -315,20 +512,35 @@
           "id": "stage_7_transform",
           "cost": 16120,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 8,
-          "label": "فرع مصر الجديدة"
+          "label": "فرع مصر الجديدة",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_7" },
+            { "type": "pad", "id": "unlock_shakshuka" },
+            { "type": "pad", "id": "upgrade_branch_7" }
+          ]
         }
       ]
     },
     {
       "number": 8,
       "name": "فرع مصر الجديدة",
+      "city": "القاهرة",
       "target_minutes": 510,
       "income_rate_k": 2.9,
       "growth_g": 1.6,
+      "cost_scale": 120.0,
+      "cost_growth_r": 1.6,
       "price_mult": 14.5,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 14,
       "station_levels": 12,
+      "unlocks": ["مدير مصر الجديدة", "سمنة بلدي", "طعمية محشية"],
       "pads": [
         {
           "id": "unlock_branch_mgr_8",
@@ -352,20 +564,35 @@
           "id": "stage_8_transform",
           "cost": 23680,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 9,
-          "label": "فرع المعادي"
+          "label": "فرع المعادي",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_8" },
+            { "type": "pad", "id": "unlock_ghee_foul" },
+            { "type": "pad", "id": "unlock_stuffed_taameya" }
+          ]
         }
       ]
     },
     {
       "number": 9,
       "name": "فرع المعادي",
+      "city": "القاهرة",
       "target_minutes": 600,
       "income_rate_k": 3.5,
       "growth_g": 1.65,
+      "cost_scale": 350.0,
+      "cost_growth_r": 1.65,
       "price_mult": 21.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 15,
       "station_levels": 12,
+      "unlocks": ["مدير المعادي", "فول بالبسطرمة", "ركن كبار الزوار"],
       "pads": [
         {
           "id": "unlock_branch_mgr_9",
@@ -389,20 +616,35 @@
           "id": "stage_9_transform",
           "cost": 33600,
           "is_transform": true,
+          "is_final_pad": true,
           "next_stage": 10,
-          "label": "المقر على النيل"
+          "label": "المقر على النيل",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_9" },
+            { "type": "pad", "id": "unlock_pastrami_foul" },
+            { "type": "pad", "id": "unlock_vip_lounge" }
+          ]
         }
       ]
     },
     {
       "number": 10,
       "name": "السلسلة على النيل",
+      "city": "القاهرة",
       "target_minutes": 720,
       "income_rate_k": 4.2,
       "growth_g": 1.65,
+      "cost_scale": 1100.0,
+      "cost_growth_r": 1.65,
       "price_mult": 30.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
       "player_levels": 16,
       "station_levels": 13,
+      "unlocks": ["مدير المقر", "القائمة الملكية", "تراس النيل", "الانطلاق نحو المنيا"],
       "pads": [
         {
           "id": "unlock_branch_mgr_10",
@@ -426,11 +668,402 @@
           "id": "stage_10_flagship",
           "cost": 48400,
           "upgrade_id": "flagship_crown",
-          "label": "افتتاح السلسلة"
+          "is_transform": true,
+          "is_final_pad": true,
+          "next_stage": 11,
+          "label": "افتتاح السلسلة",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_10" },
+            { "type": "pad", "id": "unlock_royal_menu" },
+            { "type": "pad", "id": "unlock_nile_terrace" }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "name": "فرع المنيا - الكورنيش",
+      "city": "المنيا",
+      "target_minutes": 900,
+      "income_rate_k": 5.2,
+      "growth_g": 1.68,
+      "cost_scale": 4000.0,
+      "cost_growth_r": 1.68,
+      "price_mult": 48.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
+      "player_levels": 18,
+      "station_levels": 14,
+      "unlocks": ["مدير كورنيش المنيا", "توسعة أطباق الصعيد", "توصيل سريع للمنيا"],
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_11",
+          "cost": 12000,
+          "helper_id": "branch_manager_11",
+          "label": "مدير المنيا"
+        },
+        {
+          "id": "upgrade_platter_s11",
+          "cost": 24000,
+          "station_id": "platter",
+          "axis": "quality",
+          "label": "أطباق الكورنيش"
+        },
+        {
+          "id": "upgrade_delivery_s11",
+          "cost": 48000,
+          "station_id": "delivery",
+          "axis": "speed",
+          "label": "أسطول المنيا"
+        },
+        {
+          "id": "stage_11_transform",
+          "cost": 96000,
+          "is_transform": true,
+          "is_final_pad": true,
+          "next_stage": 12,
+          "label": "مطعم المنيا الكبير",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_11" },
+            { "type": "pad", "id": "upgrade_platter_s11" },
+            { "type": "pad", "id": "upgrade_delivery_s11" }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "name": "مطعم المنيا الكبير",
+      "city": "المنيا",
+      "target_minutes": 1140,
+      "income_rate_k": 6.4,
+      "growth_g": 1.7,
+      "cost_scale": 18000.0,
+      "cost_growth_r": 1.7,
+      "price_mult": 78.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
+      "player_levels": 20,
+      "station_levels": 15,
+      "unlocks": ["مدير المنيا الكبير", "مخبز الصعيد الآلي", "صالة العائلات"],
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_12",
+          "cost": 28000,
+          "helper_id": "branch_manager_12",
+          "label": "مدير المنيا الكبير"
+        },
+        {
+          "id": "upgrade_bakery_s12",
+          "cost": 56000,
+          "station_id": "bakery",
+          "axis": "quality",
+          "label": "عيش الصعيد"
+        },
+        {
+          "id": "upgrade_tables_s12",
+          "cost": 112000,
+          "station_id": "tables",
+          "axis": "quality",
+          "label": "صالة العائلات"
+        },
+        {
+          "id": "stage_12_transform",
+          "cost": 224000,
+          "is_transform": true,
+          "is_final_pad": true,
+          "next_stage": 13,
+          "label": "فرع الزمالك",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_12" },
+            { "type": "pad", "id": "upgrade_bakery_s12" },
+            { "type": "pad", "id": "upgrade_tables_s12" }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "name": "فرع الزمالك - القاهرة",
+      "city": "القاهرة",
+      "target_minutes": 1440,
+      "income_rate_k": 8.0,
+      "growth_g": 1.72,
+      "cost_scale": 90000.0,
+      "cost_growth_r": 1.72,
+      "price_mult": 130.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
+      "player_levels": 22,
+      "station_levels": 16,
+      "unlocks": ["مدير الزمالك", "مطبخ الزمالك الفاخر", "كاونتر الضيافة"],
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_13",
+          "cost": 65000,
+          "helper_id": "branch_manager_13",
+          "label": "مدير الزمالك"
+        },
+        {
+          "id": "upgrade_assembly_s13",
+          "cost": 130000,
+          "station_id": "assembly",
+          "axis": "quality",
+          "label": "تجهيز الزمالك"
+        },
+        {
+          "id": "upgrade_counter_s13",
+          "cost": 260000,
+          "station_id": "counter",
+          "axis": "quality",
+          "label": "كاونتر الضيافة"
+        },
+        {
+          "id": "stage_13_transform",
+          "cost": 520000,
+          "is_transform": true,
+          "is_final_pad": true,
+          "next_stage": 14,
+          "label": "قصر الفول",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_13" },
+            { "type": "pad", "id": "upgrade_assembly_s13" },
+            { "type": "pad", "id": "upgrade_counter_s13" }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "name": "قصر الفول - القاهرة الجديدة",
+      "city": "القاهرة",
+      "target_minutes": 1800,
+      "income_rate_k": 10.0,
+      "growth_g": 1.73,
+      "cost_scale": 500000.0,
+      "cost_growth_r": 1.73,
+      "price_mult": 220.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
+      "player_levels": 24,
+      "station_levels": 18,
+      "unlocks": ["مدير القاهرة الجديدة", "قلايات القصر الذهبية", "خدمة الليموزين"],
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_14",
+          "cost": 150000,
+          "helper_id": "branch_manager_14",
+          "label": "مدير القاهرة الجديدة"
+        },
+        {
+          "id": "upgrade_taameya_s14",
+          "cost": 300000,
+          "station_id": "taameya",
+          "axis": "quality",
+          "label": "طاسة القصر"
+        },
+        {
+          "id": "upgrade_delivery_s14",
+          "cost": 600000,
+          "station_id": "delivery",
+          "axis": "quality",
+          "label": "دليفري التجمع"
+        },
+        {
+          "id": "stage_14_transform",
+          "cost": 1200000,
+          "is_transform": true,
+          "is_final_pad": true,
+          "next_stage": 15,
+          "label": "محطة الرمل",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_14" },
+            { "type": "pad", "id": "upgrade_taameya_s14" },
+            { "type": "pad", "id": "upgrade_delivery_s14" }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "name": "فرع محطة الرمل - الإسكندرية",
+      "city": "الإسكندرية",
+      "target_minutes": 2400,
+      "income_rate_k": 12.5,
+      "growth_g": 1.74,
+      "cost_scale": 3500000.0,
+      "cost_growth_r": 1.74,
+      "price_mult": 380.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
+      "player_levels": 26,
+      "station_levels": 20,
+      "unlocks": ["مدير محطة الرمل", "فول إسكندراني حار", "تراس الترام"],
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_15",
+          "cost": 350000,
+          "helper_id": "branch_manager_15",
+          "label": "مدير محطة الرمل"
+        },
+        {
+          "id": "upgrade_egg_s15",
+          "cost": 700000,
+          "station_id": "egg",
+          "axis": "quality",
+          "label": "فول إسكندراني"
+        },
+        {
+          "id": "upgrade_potato_s15",
+          "cost": 1400000,
+          "station_id": "potato",
+          "axis": "quality",
+          "label": "تراس الترام"
+        },
+        {
+          "id": "stage_15_transform",
+          "cost": 2800000,
+          "is_transform": true,
+          "is_final_pad": true,
+          "next_stage": 16,
+          "label": "إمبراطورية البحر",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_15" },
+            { "type": "pad", "id": "upgrade_egg_s15" },
+            { "type": "pad", "id": "upgrade_potato_s15" }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "name": "إمبراطورية البحر - الإسكندرية",
+      "city": "الإسكندرية",
+      "target_minutes": 3000,
+      "income_rate_k": 16.0,
+      "growth_g": 1.75,
+      "cost_scale": 30000000.0,
+      "cost_growth_r": 1.75,
+      "price_mult": 680.0,
+      "milestones": [
+        { "level": 10, "mult": 2.0 },
+        { "level": 25, "mult": 2.0 },
+        { "level": 50, "mult": 2.0 }
+      ],
+      "player_levels": 30,
+      "station_levels": 25,
+      "unlocks": ["مدير الإمبراطورية", "مأدبة المتوسط", "تاج ملك الفول"],
+      "pads": [
+        {
+          "id": "unlock_branch_mgr_16",
+          "cost": 800000,
+          "helper_id": "branch_manager_16",
+          "label": "مدير الإمبراطورية"
+        },
+        {
+          "id": "upgrade_platter_s16",
+          "cost": 1600000,
+          "station_id": "platter",
+          "axis": "capacity",
+          "label": "مأدبة المتوسط"
+        },
+        {
+          "id": "upgrade_pickles_s16",
+          "cost": 3200000,
+          "station_id": "pickles",
+          "axis": "quality",
+          "label": "نكهة البحر"
+        },
+        {
+          "id": "stage_16_empire",
+          "cost": 6400000,
+          "upgrade_id": "flagship_crown",
+          "is_final_pad": true,
+          "label": "تاج ملك الفول",
+          "requires": [
+            { "type": "pad", "id": "unlock_branch_mgr_16" },
+            { "type": "pad", "id": "upgrade_platter_s16" },
+            { "type": "pad", "id": "upgrade_pickles_s16" }
+          ]
         }
       ]
     }
   ],
+  "sub_upgrades": {
+    "sub_copper_ladle": {
+      "label": "مغرفة نحاس",
+      "parent_upgrade": "tool_power",
+      "base_cost": 40,
+      "unlock_level": 3,
+      "bonus_desc": "تجهيز أدوات التحضير",
+      "requires": []
+    },
+    "sub_sharp_spatula": {
+      "label": "مقصوصة حامية",
+      "parent_upgrade": "tool_power",
+      "base_cost": 55,
+      "unlock_level": 3,
+      "bonus_desc": "سرعة تقليب الطعمية",
+      "requires": [
+        { "type": "sub_upgrade", "id": "sub_copper_ladle" }
+      ]
+    },
+    "sub_tahini_mix": {
+      "label": "خلطة طحينة بلدي",
+      "parent_upgrade": "foul_oil",
+      "base_cost": 70,
+      "unlock_level": 2,
+      "bonus_desc": "أساس طبق الفول",
+      "requires": []
+    },
+    "sub_lemon_cumin": {
+      "label": "دقة كمون وليمون",
+      "parent_upgrade": "foul_oil",
+      "base_cost": 95,
+      "unlock_level": 2,
+      "bonus_desc": "نكهة حارة أصلية",
+      "requires": []
+    },
+    "sub_spiced_tomato": {
+      "label": "صلصة طماطم طازة",
+      "parent_upgrade": "shakshuka_menu",
+      "base_cost": 1800,
+      "unlock_level": 7,
+      "bonus_desc": "تجهيز الشكشوكة",
+      "requires": []
+    },
+    "sub_baladi_ghee": {
+      "label": "سمنة فلاحي أصلي",
+      "parent_upgrade": "ghee_foul_menu",
+      "base_cost": 2600,
+      "unlock_level": 8,
+      "bonus_desc": "تجهيز الفول بالسمنة",
+      "requires": []
+    },
+    "sub_royal_spices": {
+      "label": "بهارات القصر",
+      "parent_upgrade": "royal_menu",
+      "base_cost": 5500,
+      "unlock_level": 10,
+      "bonus_desc": "تجهيز القائمة الملكية",
+      "requires": []
+    }
+  },
   "upgrades": {
     "capacity": {
       "label": "سعة أكبر",
@@ -439,7 +1072,8 @@
       "step": 2,
       "unlock_level": 1,
       "max_level": 20,
-      "is_player_track": true
+      "is_player_track": true,
+      "requires": []
     },
     "bakery_speed": {
       "label": "فرن أسرع",
@@ -448,7 +1082,8 @@
       "step": 0.5,
       "unlock_level": 1,
       "max_level": 15,
-      "is_player_track": true
+      "is_player_track": true,
+      "requires": []
     },
     "production_speed": {
       "label": "تحضير أسرع",
@@ -457,7 +1092,8 @@
       "step": 0.4,
       "unlock_level": 1,
       "max_level": 15,
-      "is_player_track": true
+      "is_player_track": true,
+      "requires": []
     },
     "speed": {
       "label": "سرعة أكبر",
@@ -466,7 +1102,8 @@
       "step": 0.4,
       "unlock_level": 2,
       "max_level": 15,
-      "is_player_track": true
+      "is_player_track": true,
+      "requires": []
     },
     "collect_radius": {
       "label": "نطاق الجمع",
@@ -475,16 +1112,20 @@
       "step": 0.25,
       "unlock_level": 2,
       "max_level": 15,
-      "is_player_track": true
+      "is_player_track": true,
+      "requires": []
     },
     "more_customers": {
       "label": "زباين أكتر",
       "base_cost": 50,
       "growth": 2.0,
+      "growth_override": 2.0,
+      "use_stage_cost_scale": false,
       "step": 1,
       "unlock_level": 2,
       "max_level": 8,
-      "is_player_track": true
+      "is_player_track": true,
+      "requires": []
     },
     "tool_power": {
       "label": "قوة الأدوات",
@@ -493,7 +1134,11 @@
       "step": 0.2,
       "unlock_level": 3,
       "max_level": 15,
-      "is_player_track": true
+      "is_player_track": true,
+      "requires": [
+        { "type": "sub_upgrade", "id": "sub_copper_ladle" },
+        { "type": "sub_upgrade", "id": "sub_sharp_spatula" }
+      ]
     },
     "foul_oil": {
       "label": "زيت حار",
@@ -501,7 +1146,11 @@
       "growth": 1.45,
       "price_bonus": 0.15,
       "unlock_level": 2,
-      "max_level": 5
+      "max_level": 5,
+      "requires": [
+        { "type": "sub_upgrade", "id": "sub_tahini_mix" },
+        { "type": "sub_upgrade", "id": "sub_lemon_cumin" }
+      ]
     },
     "shakshuka_menu": {
       "label": "شكشوكة",
@@ -509,7 +1158,10 @@
       "growth": 1.6,
       "price_bonus": 0.2,
       "unlock_level": 7,
-      "max_level": 5
+      "max_level": 5,
+      "requires": [
+        { "type": "sub_upgrade", "id": "sub_spiced_tomato" }
+      ]
     },
     "ghee_foul_menu": {
       "label": "سمنة بلدي",
@@ -517,7 +1169,10 @@
       "growth": 1.6,
       "price_bonus": 0.22,
       "unlock_level": 8,
-      "max_level": 5
+      "max_level": 5,
+      "requires": [
+        { "type": "sub_upgrade", "id": "sub_baladi_ghee" }
+      ]
     },
     "stuffed_taameya_menu": {
       "label": "طعمية محشية",
@@ -525,7 +1180,8 @@
       "growth": 1.6,
       "price_bonus": 0.25,
       "unlock_level": 8,
-      "max_level": 5
+      "max_level": 5,
+      "requires": []
     },
     "pastrami_menu": {
       "label": "فول بالبسطرمة",
@@ -533,7 +1189,8 @@
       "growth": 1.65,
       "price_bonus": 0.3,
       "unlock_level": 9,
-      "max_level": 5
+      "max_level": 5,
+      "requires": []
     },
     "vip_lounge": {
       "label": "ركن كبار الزوار",
@@ -541,7 +1198,8 @@
       "growth": 1.65,
       "price_bonus": 0.25,
       "unlock_level": 9,
-      "max_level": 5
+      "max_level": 5,
+      "requires": []
     },
     "royal_menu": {
       "label": "القائمة الملكية",
@@ -549,7 +1207,10 @@
       "growth": 1.65,
       "price_bonus": 0.35,
       "unlock_level": 10,
-      "max_level": 5
+      "max_level": 5,
+      "requires": [
+        { "type": "sub_upgrade", "id": "sub_royal_spices" }
+      ]
     },
     "nile_terrace": {
       "label": "تراس النيل",
@@ -557,7 +1218,8 @@
       "growth": 1.65,
       "price_bonus": 0.3,
       "unlock_level": 10,
-      "max_level": 5
+      "max_level": 5,
+      "requires": []
     },
     "flagship_crown": {
       "label": "افتتاح السلسلة",
@@ -565,7 +1227,8 @@
       "growth": 1.65,
       "price_bonus": 0.5,
       "unlock_level": 10,
-      "max_level": 3
+      "max_level": 5,
+      "requires": []
     }
   },
   "stations": {
@@ -681,6 +1344,14 @@
     }
   },
   "helpers": {
+    "cook": {
+      "label": "طباخ",
+      "intro_stage": 1,
+      "unlock_level": 1,
+      "base_cost": 110,
+      "max_level": 5,
+      "role": "يقف خلف العربية ويحضر الساندوتشات تلقائياً"
+    },
     "shop_boy": {
       "label": "صبي المحل",
       "intro_stage": 2,
@@ -697,6 +1368,14 @@
       "max_level": 5,
       "role": "ينقل الساندوتشات من الصينية إلى الكاونتر"
     },
+    "cleaner": {
+      "label": "عامل نظافة",
+      "intro_stage": 2,
+      "unlock_level": 2,
+      "base_cost": 160,
+      "max_level": 5,
+      "role": "ينظف الترابيزات ويسرّع الأكل ويزيد البقشيش"
+    },
     "conveyor": {
       "label": "سير متحرك",
       "intro_stage": 3,
@@ -705,6 +1384,14 @@
       "max_level": 5,
       "role": "ينقل العيش تلقائياً من الفرن إلى التحضير"
     },
+    "tea_boy": {
+      "label": "قهوجي",
+      "intro_stage": 3,
+      "unlock_level": 3,
+      "base_cost": 280,
+      "max_level": 5,
+      "role": "يقدم شاي للزباين في الانتظار ويزيد صبرهم"
+    },
     "waiter": {
       "label": "جرسون",
       "intro_stage": 4,
@@ -712,6 +1399,22 @@
       "base_cost": 520,
       "max_level": 5,
       "role": "يخدم الترابيزات ويجمع النقود تلقائياً"
+    },
+    "fryer_chef": {
+      "label": "معلم الطعمية",
+      "intro_stage": 4,
+      "unlock_level": 4,
+      "base_cost": 620,
+      "max_level": 5,
+      "role": "يساعد في الطاسة والمحطات الجانبية ويغذي التحضير"
+    },
+    "cashier": {
+      "label": "كاشير",
+      "intro_stage": 5,
+      "unlock_level": 5,
+      "base_cost": 1150,
+      "max_level": 5,
+      "role": "يسرّع الحساب عند الكاونتر ويزيد دخل الطلبات"
     },
     "delivery_rider": {
       "label": "الدليفري",
@@ -780,6 +1483,60 @@
       "base_cost": 6500,
       "max_level": 3,
       "role": "يدير المقر الرئيسي على النيل ويدر دخلاً تلقائياً"
+    },
+    "branch_manager_11": {
+      "label": "مدير المنيا",
+      "intro_stage": 11,
+      "unlock_level": 11,
+      "branch_stage": 11,
+      "base_cost": 12000,
+      "max_level": 3,
+      "role": "يدير فرع كورنيش المنيا ويدر دخلاً تلقائياً أثناء غيابك"
+    },
+    "branch_manager_12": {
+      "label": "مدير المنيا الكبير",
+      "intro_stage": 12,
+      "unlock_level": 12,
+      "branch_stage": 12,
+      "base_cost": 28000,
+      "max_level": 3,
+      "role": "يدير مطعم المنيا الكبير ويدر دخلاً تلقائياً أثناء غيابك"
+    },
+    "branch_manager_13": {
+      "label": "مدير الزمالك",
+      "intro_stage": 13,
+      "unlock_level": 13,
+      "branch_stage": 13,
+      "base_cost": 65000,
+      "max_level": 3,
+      "role": "يدير فرع الزمالك ويدر دخلاً تلقائياً أثناء غيابك"
+    },
+    "branch_manager_14": {
+      "label": "مدير القاهرة الجديدة",
+      "intro_stage": 14,
+      "unlock_level": 14,
+      "branch_stage": 14,
+      "base_cost": 150000,
+      "max_level": 3,
+      "role": "يدير قصر الفول بالقاهرة الجديدة ويدر دخلاً تلقائياً"
+    },
+    "branch_manager_15": {
+      "label": "مدير محطة الرمل",
+      "intro_stage": 15,
+      "unlock_level": 15,
+      "branch_stage": 15,
+      "base_cost": 350000,
+      "max_level": 3,
+      "role": "يدير فرع محطة الرمل بالإسكندرية ويدر دخلاً تلقائياً"
+    },
+    "branch_manager_16": {
+      "label": "مدير الإمبراطورية",
+      "intro_stage": 16,
+      "unlock_level": 16,
+      "branch_stage": 16,
+      "base_cost": 800000,
+      "max_level": 3,
+      "role": "يدير إمبراطورية البحر بالإسكندرية ويدر دخلاً تلقائياً"
     }
   },
   "decor_sets": {
@@ -836,42 +1593,242 @@
     "upgrade_bakery_speed": { "cost": 30, "upgrade_id": "bakery_speed", "label": "فرن أسرع" },
     "upgrade_capacity": { "cost": 60, "upgrade_id": "capacity", "label": "سعة أكبر" },
     "upgrade_production_speed": { "cost": 120, "upgrade_id": "production_speed", "label": "تحضير أسرع" },
-    "stage_1_transform": { "cost": 240, "is_transform": true, "next_stage": 2, "label": "الكشك" },
+    "stage_1_transform": {
+      "cost": 240,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 2,
+      "label": "الكشك",
+      "requires": [
+        { "type": "pad", "id": "upgrade_bakery_speed" },
+        { "type": "pad", "id": "upgrade_capacity" },
+        { "type": "pad", "id": "upgrade_production_speed" }
+      ]
+    },
     "unlock_shop_boy": { "cost": 75, "helper_id": "shop_boy", "label": "صبي المحل" },
     "unlock_foul_oil": { "cost": 150, "upgrade_id": "foul_oil", "label": "زيت حار" },
     "unlock_server": { "cost": 300, "helper_id": "server", "label": "عامل تقديم" },
-    "stage_2_transform": { "cost": 600, "is_transform": true, "next_stage": 3, "label": "المحل الصغير" },
+    "stage_2_transform": {
+      "cost": 600,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 3,
+      "label": "المحل الصغير",
+      "requires": [
+        { "type": "pad", "id": "unlock_shop_boy" },
+        { "type": "pad", "id": "unlock_foul_oil" },
+        { "type": "pad", "id": "unlock_server" }
+      ]
+    },
     "unlock_conveyor": { "cost": 175, "helper_id": "conveyor", "label": "سير متحرك" },
     "upgrade_bakery_s3": { "cost": 350, "station_id": "bakery", "axis": "speed", "label": "فرن العيش" },
     "upgrade_counter_s3": { "cost": 700, "station_id": "counter", "axis": "quality", "label": "كاونتر أوسع" },
-    "stage_3_transform": { "cost": 1400, "is_transform": true, "next_stage": 4, "label": "محل الحي" },
+    "stage_3_transform": {
+      "cost": 1400,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 4,
+      "label": "محل الحي",
+      "requires": [
+        { "type": "pad", "id": "unlock_conveyor" },
+        { "type": "pad", "id": "upgrade_bakery_s3" },
+        { "type": "pad", "id": "upgrade_counter_s3" }
+      ]
+    },
     "unlock_potato": { "cost": 435, "station_unlock": "potato", "label": "قلاية بطاطس" },
     "unlock_waiter": { "cost": 870, "helper_id": "waiter", "label": "جرسون" },
     "unlock_egg": { "cost": 1740, "station_unlock": "egg", "label": "محطة بيض" },
-    "stage_4_transform": { "cost": 3480, "is_transform": true, "next_stage": 5, "label": "المطعم الشعبي" },
+    "stage_4_transform": {
+      "cost": 3480,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 5,
+      "label": "المطعم الشعبي",
+      "requires": [
+        { "type": "pad", "id": "unlock_potato" },
+        { "type": "pad", "id": "unlock_waiter" },
+        { "type": "pad", "id": "unlock_egg" }
+      ]
+    },
     "unlock_pickles": { "cost": 815, "station_unlock": "pickles", "label": "ركن المخلل" },
     "unlock_manager_bakery": { "cost": 1630, "helper_id": "manager_bakery", "label": "معلم الفرن" },
     "unlock_manager_cart": { "cost": 3260, "helper_id": "manager_cart", "label": "معلم القدرة" },
-    "stage_5_transform": { "cost": 6520, "is_transform": true, "next_stage": 6, "label": "المطعم الكبير" },
+    "stage_5_transform": {
+      "cost": 6520,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 6,
+      "label": "المطعم الكبير",
+      "requires": [
+        { "type": "pad", "id": "unlock_pickles" },
+        { "type": "pad", "id": "unlock_manager_bakery" },
+        { "type": "pad", "id": "unlock_manager_cart" }
+      ]
+    },
     "unlock_platter": { "cost": 1320, "station_unlock": "platter", "label": "أطباق عائلية" },
     "unlock_delivery": { "cost": 2640, "helper_id": "delivery_rider", "station_unlock": "delivery", "label": "الدليفري" },
     "unlock_manager_kitchen": { "cost": 5280, "helper_id": "manager_kitchen", "label": "معلم المطبخ" },
-    "stage_6_transform": { "cost": 10560, "is_transform": true, "next_stage": 7, "label": "فرع وسط البلد" },
+    "stage_6_transform": {
+      "cost": 10560,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 7,
+      "label": "فرع وسط البلد",
+      "requires": [
+        { "type": "pad", "id": "unlock_platter" },
+        { "type": "pad", "id": "unlock_delivery" },
+        { "type": "pad", "id": "unlock_manager_kitchen" }
+      ]
+    },
     "unlock_branch_mgr_7": { "cost": 2015, "helper_id": "branch_manager_7", "label": "مدير وسط البلد" },
     "unlock_shakshuka": { "cost": 4030, "upgrade_id": "shakshuka_menu", "label": "شكشوكة" },
     "upgrade_branch_7": { "cost": 8060, "station_id": "assembly", "axis": "quality", "label": "توسعة الفرع" },
-    "stage_7_transform": { "cost": 16120, "is_transform": true, "next_stage": 8, "label": "فرع مصر الجديدة" },
+    "stage_7_transform": {
+      "cost": 16120,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 8,
+      "label": "فرع مصر الجديدة",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_7" },
+        { "type": "pad", "id": "unlock_shakshuka" },
+        { "type": "pad", "id": "upgrade_branch_7" }
+      ]
+    },
     "unlock_branch_mgr_8": { "cost": 2960, "helper_id": "branch_manager_8", "label": "مدير مصر الجديدة" },
     "unlock_ghee_foul": { "cost": 5920, "upgrade_id": "ghee_foul_menu", "label": "سمنة بلدي" },
     "unlock_stuffed_taameya": { "cost": 11840, "upgrade_id": "stuffed_taameya_menu", "label": "طعمية محشية" },
-    "stage_8_transform": { "cost": 23680, "is_transform": true, "next_stage": 9, "label": "فرع المعادي" },
+    "stage_8_transform": {
+      "cost": 23680,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 9,
+      "label": "فرع المعادي",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_8" },
+        { "type": "pad", "id": "unlock_ghee_foul" },
+        { "type": "pad", "id": "unlock_stuffed_taameya" }
+      ]
+    },
     "unlock_branch_mgr_9": { "cost": 4200, "helper_id": "branch_manager_9", "label": "مدير المعادي" },
     "unlock_pastrami_foul": { "cost": 8400, "upgrade_id": "pastrami_menu", "label": "فول بالبسطرمة" },
     "unlock_vip_lounge": { "cost": 16800, "upgrade_id": "vip_lounge", "label": "ركن كبار الزوار" },
-    "stage_9_transform": { "cost": 33600, "is_transform": true, "next_stage": 10, "label": "المقر على النيل" },
+    "stage_9_transform": {
+      "cost": 33600,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 10,
+      "label": "المقر على النيل",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_9" },
+        { "type": "pad", "id": "unlock_pastrami_foul" },
+        { "type": "pad", "id": "unlock_vip_lounge" }
+      ]
+    },
     "unlock_branch_mgr_10": { "cost": 6050, "helper_id": "branch_manager_10", "label": "مدير المقر" },
     "unlock_royal_menu": { "cost": 12100, "upgrade_id": "royal_menu", "label": "القائمة الملكية" },
     "unlock_nile_terrace": { "cost": 24200, "upgrade_id": "nile_terrace", "label": "تراس النيل" },
-    "stage_10_flagship": { "cost": 48400, "upgrade_id": "flagship_crown", "label": "افتتاح السلسلة" }
+    "stage_10_flagship": {
+      "cost": 48400,
+      "upgrade_id": "flagship_crown",
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 11,
+      "label": "افتتاح السلسلة",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_10" },
+        { "type": "pad", "id": "unlock_royal_menu" },
+        { "type": "pad", "id": "unlock_nile_terrace" }
+      ]
+    },
+    "unlock_branch_mgr_11": { "cost": 12000, "helper_id": "branch_manager_11", "label": "مدير المنيا" },
+    "upgrade_platter_s11": { "cost": 24000, "station_id": "platter", "axis": "quality", "label": "أطباق الكورنيش" },
+    "upgrade_delivery_s11": { "cost": 48000, "station_id": "delivery", "axis": "speed", "label": "أسطول المنيا" },
+    "stage_11_transform": {
+      "cost": 96000,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 12,
+      "label": "مطعم المنيا الكبير",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_11" },
+        { "type": "pad", "id": "upgrade_platter_s11" },
+        { "type": "pad", "id": "upgrade_delivery_s11" }
+      ]
+    },
+    "unlock_branch_mgr_12": { "cost": 28000, "helper_id": "branch_manager_12", "label": "مدير المنيا الكبير" },
+    "upgrade_bakery_s12": { "cost": 56000, "station_id": "bakery", "axis": "quality", "label": "عيش الصعيد" },
+    "upgrade_tables_s12": { "cost": 112000, "station_id": "tables", "axis": "quality", "label": "صالة العائلات" },
+    "stage_12_transform": {
+      "cost": 224000,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 13,
+      "label": "فرع الزمالك",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_12" },
+        { "type": "pad", "id": "upgrade_bakery_s12" },
+        { "type": "pad", "id": "upgrade_tables_s12" }
+      ]
+    },
+    "unlock_branch_mgr_13": { "cost": 65000, "helper_id": "branch_manager_13", "label": "مدير الزمالك" },
+    "upgrade_assembly_s13": { "cost": 130000, "station_id": "assembly", "axis": "quality", "label": "تجهيز الزمالك" },
+    "upgrade_counter_s13": { "cost": 260000, "station_id": "counter", "axis": "quality", "label": "كاونتر الضيافة" },
+    "stage_13_transform": {
+      "cost": 520000,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 14,
+      "label": "قصر الفول",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_13" },
+        { "type": "pad", "id": "upgrade_assembly_s13" },
+        { "type": "pad", "id": "upgrade_counter_s13" }
+      ]
+    },
+    "unlock_branch_mgr_14": { "cost": 150000, "helper_id": "branch_manager_14", "label": "مدير القاهرة الجديدة" },
+    "upgrade_taameya_s14": { "cost": 300000, "station_id": "taameya", "axis": "quality", "label": "طاسة القصر" },
+    "upgrade_delivery_s14": { "cost": 600000, "station_id": "delivery", "axis": "quality", "label": "دليفري التجمع" },
+    "stage_14_transform": {
+      "cost": 1200000,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 15,
+      "label": "محطة الرمل",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_14" },
+        { "type": "pad", "id": "upgrade_taameya_s14" },
+        { "type": "pad", "id": "upgrade_delivery_s14" }
+      ]
+    },
+    "unlock_branch_mgr_15": { "cost": 350000, "helper_id": "branch_manager_15", "label": "مدير محطة الرمل" },
+    "upgrade_egg_s15": { "cost": 700000, "station_id": "egg", "axis": "quality", "label": "فول إسكندراني" },
+    "upgrade_potato_s15": { "cost": 1400000, "station_id": "potato", "axis": "quality", "label": "تراس الترام" },
+    "stage_15_transform": {
+      "cost": 2800000,
+      "is_transform": true,
+      "is_final_pad": true,
+      "next_stage": 16,
+      "label": "إمبراطورية البحر",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_15" },
+        { "type": "pad", "id": "upgrade_egg_s15" },
+        { "type": "pad", "id": "upgrade_potato_s15" }
+      ]
+    },
+    "unlock_branch_mgr_16": { "cost": 800000, "helper_id": "branch_manager_16", "label": "مدير الإمبراطورية" },
+    "upgrade_platter_s16": { "cost": 1600000, "station_id": "platter", "axis": "capacity", "label": "مأدبة المتوسط" },
+    "upgrade_pickles_s16": { "cost": 3200000, "station_id": "pickles", "axis": "quality", "label": "نكهة البحر" },
+    "stage_16_empire": {
+      "cost": 6400000,
+      "upgrade_id": "flagship_crown",
+      "is_final_pad": true,
+      "label": "تاج ملك الفول",
+      "requires": [
+        { "type": "pad", "id": "unlock_branch_mgr_16" },
+        { "type": "pad", "id": "upgrade_platter_s16" },
+        { "type": "pad", "id": "upgrade_pickles_s16" }
+      ]
+    }
   }
 }

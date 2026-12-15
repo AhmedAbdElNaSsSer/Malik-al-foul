@@ -59,6 +59,26 @@ const SWAY_STIFFNESS: float = 115.0
 const SWAY_DAMPING: float = 11.5
 const SWAY_MAX_ANGLE: float = 0.42
 
+const DEFAULT_CHAR_ID: String = "moallem"
+const DEFAULT_SKIN_ID: String = "warm"
+const DEFAULT_OUTFIT_ID: String = "classic"
+
+const SKIN_PALETTE: Dictionary = {
+	"light": {"skin": Color("#DFB08A"), "nose": Color("#C2906A")},
+	"warm": {"skin": Color("#B97E52"), "nose": Color("#A86E46")},
+	"bronze": {"skin": Color("#98613C"), "nose": Color("#7E4D2D")},
+	"deep": {"skin": Color("#6F4429"), "nose": Color("#58331D")},
+}
+
+const OUTFIT_PALETTE: Dictionary = {
+	"classic": {"main": Color("#EFE8D8"), "apron": Color("#2C4A6E"), "trim": Color("#203754")},
+	"teal_cairo": {"main": Color("#EFE2C4"), "apron": Color("#2E7A74"), "trim": Color("#E0B23A")},
+	"royal_gold": {"main": Color("#1F4F4C"), "apron": Color("#E0B23A"), "trim": Color("#F4E8CC")},
+	"street_red": {"main": Color("#F2EFE6"), "apron": Color("#B8402F"), "trim": Color("#7E261A")},
+	"alex_blue": {"main": Color("#EEF4F7"), "apron": Color("#2B629B"), "trim": Color("#E0B23A")},
+}
+
+@onready var _visual: Node3D = $Visual
 @onready var _body: Node3D = $Visual/Body
 @onready var _arm_l: Node3D = $Visual/Body/ArmL
 @onready var _arm_r: Node3D = $Visual/Body/ArmR
@@ -108,6 +128,10 @@ var _sway_vel: Vector2 = Vector2.ZERO
 var _was_swaying: bool = false
 var _stack_transforms_dirty: bool = false
 
+var _current_char_id: String = DEFAULT_CHAR_ID
+var _current_skin_id: String = DEFAULT_SKIN_ID
+var _current_outfit_id: String = DEFAULT_OUTFIT_ID
+
 
 func _ready() -> void:
 	if not is_in_group("player"):
@@ -119,17 +143,35 @@ func _ready() -> void:
 	_shared_material.vertex_color_use_as_albedo = true
 	_shared_material.vertex_color_is_srgb = true
 
-	_bake_character_meshes()
+	_bake_single_mesh_instance(_stack_tray)
 	_setup_tool_prop()
 	_setup_stack_multimeshes()
 
 	_game = get_node_or_null("/root/Game")
+	var init_char: String = DEFAULT_CHAR_ID
+	var init_skin: String = DEFAULT_SKIN_ID
+	var init_outfit: String = DEFAULT_OUTFIT_ID
 	if _game != null:
 		if _game.has_signal("upgrade_changed"):
 			_game.connect("upgrade_changed", Callable(self, "_on_upgrade_changed"))
 		if _game.has_signal("stage_changed"):
 			_game.connect("stage_changed", Callable(self, "_on_stage_changed"))
+		if _game.has_signal("character_customized"):
+			_game.connect("character_customized", Callable(self, "_on_character_customized"))
+		if _game.has_signal("prestige_completed"):
+			_game.connect("prestige_completed", Callable(self, "_on_prestige_completed"))
 
+		var c_val: Variant = _game.get("player_character")
+		if c_val is String and not (c_val as String).is_empty():
+			init_char = c_val as String
+		var s_val: Variant = _game.get("player_skin")
+		if s_val is String and not (s_val as String).is_empty():
+			init_skin = s_val as String
+		var o_val: Variant = _game.get("player_outfit")
+		if o_val is String and not (o_val as String).is_empty():
+			init_outfit = o_val as String
+
+	apply_character_appearance(init_char, init_skin, init_outfit)
 	_update_tool_visual()
 	_refresh_stack_visuals()
 
@@ -321,6 +363,67 @@ func _on_upgrade_changed(id: String, _level: int) -> void:
 		_emit_stack_changed(get_carry_capacity())
 	elif id == "tool_power" or id == "":
 		_update_tool_visual()
+
+
+func _on_character_customized(char_id: String, skin_id: String, outfit_id: String, _display_name: String = "") -> void:
+	apply_character_appearance(char_id, skin_id, outfit_id)
+
+
+func _on_prestige_completed(_generation: int = 0, _multiplier: float = 1.0) -> void:
+	clear_stack()
+
+
+func get_current_character_id() -> String:
+	return _current_char_id
+
+
+func get_current_skin_id() -> String:
+	return _current_skin_id
+
+
+func get_current_outfit_id() -> String:
+	return _current_outfit_id
+
+
+func apply_character_appearance(char_id: String, skin_id: String, outfit_id: String) -> void:
+	var c_id: String = char_id if char_id in ["moallem", "shab", "hagga", "usta"] else DEFAULT_CHAR_ID
+	var s_id: String = skin_id if SKIN_PALETTE.has(skin_id) else DEFAULT_SKIN_ID
+	var o_id: String = outfit_id if OUTFIT_PALETTE.has(outfit_id) else DEFAULT_OUTFIT_ID
+
+	_current_char_id = c_id
+	_current_skin_id = s_id
+	_current_outfit_id = o_id
+
+	var skin_cfg: Dictionary = SKIN_PALETTE[s_id]
+	var outfit_cfg: Dictionary = OUTFIT_PALETTE[o_id]
+	var skin_col: Color = skin_cfg["skin"]
+	var nose_col: Color = skin_cfg["nose"]
+	var main_col: Color = outfit_cfg["main"]
+	var apron_col: Color = outfit_cfg["apron"]
+	var trim_col: Color = outfit_cfg["trim"]
+
+	var build_scale: float = 1.0
+	match c_id:
+		"shab":
+			build_scale = 0.96
+		"hagga":
+			build_scale = 0.98
+		"usta":
+			build_scale = 1.05
+	if _visual != null:
+		_visual.scale = Vector3.ONE * build_scale
+
+	_clear_part_meshes(_body, true)
+	_clear_part_meshes(_arm_l, false)
+	_clear_part_meshes(_arm_r, false)
+	_clear_part_meshes(_leg_l, false)
+	_clear_part_meshes(_leg_r, false)
+
+	_build_baked_part(_body, "BodyMesh", _build_character_body_mesh(c_id, skin_col, nose_col, main_col, apron_col, trim_col))
+	_build_baked_part(_arm_l, "ArmLMesh", _build_character_arm_mesh(c_id, skin_col, main_col, apron_col, trim_col))
+	_build_baked_part(_arm_r, "ArmRMesh", _build_character_arm_mesh(c_id, skin_col, main_col, apron_col, trim_col))
+	_build_baked_part(_leg_l, "LegLMesh", _build_character_leg_mesh(c_id, skin_col, main_col, trim_col))
+	_build_baked_part(_leg_r, "LegRMesh", _build_character_leg_mesh(c_id, skin_col, main_col, trim_col))
 
 
 func _on_stage_changed(stage_number: int, _stage_name: String = "", _is_transformation: bool = false) -> void:
@@ -653,12 +756,244 @@ func _update_tool_visual() -> void:
 	_tool_prop.mesh = _tool_meshes[tier]
 
 
+func _clear_part_meshes(parent: Node3D, skip_sub_pivots: bool) -> void:
+	if parent == null:
+		return
+	var to_free: Array[Node] = []
+	for child in parent.get_children():
+		if child == _tool_prop or child == _stack_anchor:
+			continue
+		if child is MeshInstance3D:
+			to_free.append(child)
+		elif not skip_sub_pivots and child is Node3D:
+			for sub in child.get_children():
+				if sub != _tool_prop and sub is MeshInstance3D:
+					to_free.append(sub)
+	for node in to_free:
+		var p_node: Node = node.get_parent()
+		if p_node != null:
+			p_node.remove_child(node)
+		node.queue_free()
+
+
+func _build_baked_part(parent: Node3D, baked_name: String, mesh: ArrayMesh) -> void:
+	if parent == null or mesh == null:
+		return
+	var baked := MeshInstance3D.new()
+	baked.name = baked_name
+	baked.mesh = mesh
+	parent.add_child(baked)
+
+
+func _append_box(
+	verts: PackedVector3Array,
+	normals: PackedVector3Array,
+	colors: PackedColorArray,
+	size: Vector3,
+	pos: Vector3,
+	col: Color,
+	rot: Vector3 = Vector3.ZERO
+) -> void:
+	var bm := BoxMesh.new()
+	bm.size = size
+	_append_mesh_flat(verts, normals, colors, bm, Transform3D(Basis.from_euler(rot), pos), col)
+
+
+func _append_cyl(
+	verts: PackedVector3Array,
+	normals: PackedVector3Array,
+	colors: PackedColorArray,
+	top_r: float,
+	bot_r: float,
+	h: float,
+	seg: int,
+	pos: Vector3,
+	col: Color,
+	rot: Vector3 = Vector3.ZERO
+) -> void:
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = h
+	cm.radial_segments = seg
+	cm.rings = 1
+	_append_mesh_flat(verts, normals, colors, cm, Transform3D(Basis.from_euler(rot), pos), col)
+
+
+func _append_sph(
+	verts: PackedVector3Array,
+	normals: PackedVector3Array,
+	colors: PackedColorArray,
+	radius: float,
+	seg: int,
+	rings: int,
+	pos: Vector3,
+	col: Color,
+	scl: Vector3 = Vector3.ONE
+) -> void:
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = seg
+	sm.rings = rings
+	_append_mesh_flat(verts, normals, colors, sm, Transform3D(Basis.IDENTITY.scaled(scl), pos), col)
+
+
+func _build_character_body_mesh(
+	char_id: String,
+	skin_col: Color,
+	nose_col: Color,
+	main_col: Color,
+	apron_col: Color,
+	trim_col: Color
+) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+
+	var ink_col := Color("#1E1814")
+	var hair_col := Color("#241C18")
+	var white_col := Color("#F4EFE2")
+
+	# 1. Torso & Outfit
+	match char_id:
+		"shab":
+			_append_box(verts, normals, colors, Vector3(0.40, 0.18, 0.26), Vector3(0.0, -0.02, 0.0), trim_col)
+			_append_cyl(verts, normals, colors, 0.245, 0.255, 0.055, 8, Vector3(0.0, 0.05, 0.0), ink_col)
+			_append_cyl(verts, normals, colors, 0.215, 0.235, 0.60, 8, Vector3(0.0, 0.31, 0.0), main_col)
+			_append_sph(verts, normals, colors, 0.215, 8, 4, Vector3(0.0, 0.59, 0.0), main_col, Vector3(1.02, 0.52, 0.82))
+			_append_box(verts, normals, colors, Vector3(0.32, 0.48, 0.038), Vector3(0.0, 0.33, 0.22), apron_col)
+			_append_box(verts, normals, colors, Vector3(0.38, 0.26, 0.05), Vector3(0.0, -0.06, 0.14), apron_col)
+			_append_box(verts, normals, colors, Vector3(0.14, 0.10, 0.025), Vector3(0.0, 0.02, 0.23), trim_col)
+			_append_box(verts, normals, colors, Vector3(0.085, 0.13, 0.035), Vector3(0.0, 0.52, 0.215), skin_col)
+		"hagga":
+			_append_cyl(verts, normals, colors, 0.27, 0.41, 0.62, 8, Vector3(0.0, -0.30, 0.0), main_col)
+			_append_cyl(verts, normals, colors, 0.405, 0.415, 0.06, 8, Vector3(0.0, -0.58, 0.0), trim_col)
+			_append_cyl(verts, normals, colors, 0.23, 0.27, 0.60, 8, Vector3(0.0, 0.30, 0.0), main_col)
+			_append_sph(verts, normals, colors, 0.23, 8, 4, Vector3(0.0, 0.58, 0.0), main_col, Vector3(1.02, 0.54, 0.84))
+			_append_box(verts, normals, colors, Vector3(0.35, 0.50, 0.04), Vector3(0.0, 0.33, 0.23), apron_col)
+			_append_cyl(verts, normals, colors, 0.275, 0.38, 0.48, 8, Vector3(0.0, -0.25, 0.03), apron_col)
+			_append_box(verts, normals, colors, Vector3(0.18, 0.12, 0.025), Vector3(0.0, -0.09, 0.32), trim_col)
+		"usta":
+			_append_cyl(verts, normals, colors, 0.285, 0.37, 0.56, 8, Vector3(0.0, -0.28, 0.0), main_col)
+			_append_cyl(verts, normals, colors, 0.265, 0.29, 0.62, 8, Vector3(0.0, 0.31, 0.0), main_col)
+			_append_sph(verts, normals, colors, 0.265, 8, 4, Vector3(0.0, 0.60, 0.0), main_col, Vector3(1.12, 0.58, 0.90))
+			_append_box(verts, normals, colors, Vector3(0.40, 0.52, 0.04), Vector3(0.0, 0.32, 0.255), apron_col)
+			_append_cyl(verts, normals, colors, 0.295, 0.375, 0.48, 8, Vector3(0.0, -0.25, 0.03), apron_col)
+			_append_box(verts, normals, colors, Vector3(0.18, 0.12, 0.025), Vector3(0.0, -0.10, 0.33), trim_col)
+			# Master chef neckerchief around collar
+			_append_cyl(verts, normals, colors, 0.18, 0.22, 0.09, 8, Vector3(0.0, 0.63, 0.02), trim_col)
+			_append_box(verts, normals, colors, Vector3(0.10, 0.12, 0.06), Vector3(0.0, 0.56, 0.24), trim_col)
+		_:
+			# "moallem": classic Egyptian ful seller with galabeya & apron
+			_append_cyl(verts, normals, colors, 0.258, 0.36, 0.58, 8, Vector3(0.0, -0.29, 0.0), main_col)
+			_append_cyl(verts, normals, colors, 0.23, 0.258, 0.62, 8, Vector3(0.0, 0.31, 0.0), main_col)
+			_append_sph(verts, normals, colors, 0.23, 8, 4, Vector3(0.0, 0.60, 0.0), main_col, Vector3(1.05, 0.55, 0.85))
+			_append_box(verts, normals, colors, Vector3(0.36, 0.52, 0.04), Vector3(0.0, 0.34, 0.23), apron_col)
+			_append_cyl(verts, normals, colors, 0.265, 0.355, 0.48, 8, Vector3(0.0, -0.26, 0.03), apron_col)
+			_append_box(verts, normals, colors, Vector3(0.16, 0.12, 0.025), Vector3(0.0, -0.10, 0.31), trim_col)
+			_append_box(verts, normals, colors, Vector3(0.08, 0.14, 0.035), Vector3(0.0, 0.51, 0.23), skin_col)
+
+	# 2. Head & Face
+	_append_sph(verts, normals, colors, 0.23, 8, 4, Vector3(0.0, 0.82, 0.0), skin_col, Vector3(1.0, 1.08, 0.98))
+	_append_box(verts, normals, colors, Vector3(0.05, 0.07, 0.06), Vector3(0.0, 0.79, 0.218), nose_col)
+
+	if char_id == "hagga":
+		for sd in [-1.0, 1.0]:
+			_append_box(verts, normals, colors, Vector3(0.052, 0.058, 0.025), Vector3(sd * 0.08, 0.85, 0.214), ink_col)
+			_append_box(verts, normals, colors, Vector3(0.068, 0.018, 0.025), Vector3(sd * 0.08, 0.895, 0.212), hair_col)
+	else:
+		for sd in [-1.0, 1.0]:
+			_append_box(verts, normals, colors, Vector3(0.045, 0.05, 0.025), Vector3(sd * 0.08, 0.85, 0.214), ink_col)
+
+	# 3. Facial Hair & Headgear
+	match char_id:
+		"shab":
+			_append_sph(verts, normals, colors, 0.242, 8, 4, Vector3(0.0, 0.94, -0.01), hair_col, Vector3(1.02, 0.68, 1.04))
+			_append_box(verts, normals, colors, Vector3(0.16, 0.09, 0.18), Vector3(0.0, 1.04, 0.07), hair_col, Vector3(0.22, 0.0, 0.0))
+		"hagga":
+			# Patterned headscarf (طرحة) draping over head & shoulders
+			_append_sph(verts, normals, colors, 0.255, 8, 4, Vector3(0.0, 0.87, -0.03), apron_col, Vector3(1.08, 1.02, 1.12))
+			_append_cyl(verts, normals, colors, 0.248, 0.256, 0.065, 8, Vector3(0.0, 0.94, 0.01), trim_col)
+			_append_box(verts, normals, colors, Vector3(0.48, 0.44, 0.24), Vector3(0.0, 0.66, -0.13), apron_col)
+			for sd in [-1.0, 1.0]:
+				_append_box(verts, normals, colors, Vector3(0.12, 0.36, 0.16), Vector3(sd * 0.21, 0.66, 0.01), apron_col)
+				_append_box(verts, normals, colors, Vector3(0.125, 0.05, 0.165), Vector3(sd * 0.21, 0.50, 0.01), trim_col)
+		"usta":
+			# Proud full mustache + tall pleated chef toque hat (طاقية شيف)
+			_append_box(verts, normals, colors, Vector3(0.19, 0.045, 0.042), Vector3(0.0, 0.728, 0.218), hair_col)
+			_append_box(verts, normals, colors, Vector3(0.055, 0.038, 0.035), Vector3(-0.095, 0.738, 0.212), hair_col, Vector3(0.0, 0.0, -0.35))
+			_append_box(verts, normals, colors, Vector3(0.055, 0.038, 0.035), Vector3(0.095, 0.738, 0.212), hair_col, Vector3(0.0, 0.0, 0.35))
+			_append_sph(verts, normals, colors, 0.238, 8, 4, Vector3(0.0, 0.92, -0.02), hair_col, Vector3(1.02, 0.58, 1.02))
+			_append_cyl(verts, normals, colors, 0.235, 0.235, 0.035, 8, Vector3(0.0, 0.98, 0.0), trim_col)
+			_append_cyl(verts, normals, colors, 0.23, 0.238, 0.14, 8, Vector3(0.0, 1.03, 0.0), white_col)
+			_append_cyl(verts, normals, colors, 0.26, 0.225, 0.24, 10, Vector3(0.0, 1.21, 0.0), Color("#FAF7EF"))
+			_append_sph(verts, normals, colors, 0.26, 10, 3, Vector3(0.0, 1.33, 0.0), Color("#FAF7EF"), Vector3(1.0, 0.45, 1.0))
+		_:
+			# "moallem": thick dark mustache + white/striped taqiyah cap
+			_append_box(verts, normals, colors, Vector3(0.16, 0.038, 0.038), Vector3(0.0, 0.73, 0.214), hair_col)
+			_append_sph(verts, normals, colors, 0.239, 8, 4, Vector3(0.0, 0.945, -0.005), hair_col, Vector3(1.0, 0.62, 1.0))
+			_append_cyl(verts, normals, colors, 0.215, 0.232, 0.09, 8, Vector3(0.0, 0.99, 0.0), white_col)
+			_append_cyl(verts, normals, colors, 0.212, 0.22, 0.045, 8, Vector3(0.0, 1.045, 0.0), trim_col)
+			_append_cyl(verts, normals, colors, 0.16, 0.212, 0.04, 8, Vector3(0.0, 1.085, 0.0), white_col)
+
+	return _create_array_mesh(verts, normals, colors)
+
+
+func _build_character_arm_mesh(
+	char_id: String,
+	skin_col: Color,
+	main_col: Color,
+	apron_col: Color,
+	trim_col: Color
+) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+
+	if char_id == "shab":
+		_append_cyl(verts, normals, colors, 0.09, 0.085, 0.22, 6, Vector3(0.0, -0.11, 0.0), main_col)
+		_append_cyl(verts, normals, colors, 0.088, 0.088, 0.04, 6, Vector3(0.0, -0.22, 0.0), apron_col)
+		_append_cyl(verts, normals, colors, 0.072, 0.066, 0.24, 6, Vector3(0.0, -0.35, 0.0), skin_col)
+	elif char_id == "hagga":
+		_append_cyl(verts, normals, colors, 0.095, 0.088, 0.45, 6, Vector3(0.0, -0.225, 0.0), main_col)
+		_append_cyl(verts, normals, colors, 0.09, 0.09, 0.045, 6, Vector3(0.0, -0.44, 0.0), trim_col)
+	elif char_id == "usta":
+		_append_cyl(verts, normals, colors, 0.105, 0.092, 0.48, 6, Vector3(0.0, -0.24, 0.0), main_col)
+	else:
+		_append_cyl(verts, normals, colors, 0.095, 0.085, 0.48, 6, Vector3(0.0, -0.24, 0.0), main_col)
+
+	_append_sph(verts, normals, colors, 0.075, 6, 3, Vector3(0.0, -0.50, 0.0), skin_col)
+	return _create_array_mesh(verts, normals, colors)
+
+
+func _build_character_leg_mesh(
+	char_id: String,
+	skin_col: Color,
+	main_col: Color,
+	trim_col: Color
+) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+
+	var sandal_col := Color("#6B4A2E")
+	if char_id == "shab":
+		_append_cyl(verts, normals, colors, 0.095, 0.08, 0.54, 6, Vector3(0.0, -0.27, 0.0), trim_col)
+		_append_box(verts, normals, colors, Vector3(0.14, 0.075, 0.25), Vector3(0.0, -0.58, 0.04), Color("#2A221C"))
+		_append_box(verts, normals, colors, Vector3(0.145, 0.022, 0.255), Vector3(0.0, -0.608, 0.04), Color("#EFE8D8"))
+	elif char_id == "hagga":
+		_append_cyl(verts, normals, colors, 0.085, 0.075, 0.24, 6, Vector3(0.0, -0.45, 0.0), main_col)
+		_append_box(verts, normals, colors, Vector3(0.14, 0.07, 0.24), Vector3(0.0, -0.585, 0.04), sandal_col)
+	else:
+		_append_cyl(verts, normals, colors, 0.06, 0.055, 0.22, 6, Vector3(0.0, -0.48, 0.0), skin_col)
+		_append_box(verts, normals, colors, Vector3(0.14, 0.07, 0.24), Vector3(0.0, -0.585, 0.04), sandal_col)
+
+	return _create_array_mesh(verts, normals, colors)
+
+
 func _bake_character_meshes() -> void:
-	_merge_part_meshes(_body, "BodyMesh", true)
-	_merge_part_meshes(_arm_l, "ArmLMesh", false)
-	_merge_part_meshes(_arm_r, "ArmRMesh", false)
-	_merge_part_meshes(_leg_l, "LegLMesh", false)
-	_merge_part_meshes(_leg_r, "LegRMesh", false)
+	apply_character_appearance(_current_char_id, _current_skin_id, _current_outfit_id)
 	_bake_single_mesh_instance(_stack_tray)
 
 

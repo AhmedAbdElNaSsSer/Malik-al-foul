@@ -112,6 +112,11 @@ func take_taameya_for_helper(max_n: int) -> int:
 	return max_n
 
 
+func clear_all_food() -> void:
+	_timer = 0.0
+	_active = false
+
+
 func get_pickup_batch() -> int:
 	var game := _get_game()
 	if game != null and game.has_method("station_level"):

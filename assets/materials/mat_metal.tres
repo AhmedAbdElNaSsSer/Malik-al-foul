@@ -3,5 +3,5 @@
 [resource]
 vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
-metallic = 0.3
-roughness = 0.5
+metallic = 0.45
+roughness = 0.36

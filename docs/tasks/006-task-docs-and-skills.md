@@ -1,6 +1,6 @@
 # 006 - Task Documents, Skills and Small Documentation Fixes
 
-Commits: `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, `03b35ab` (added this document as 004), `b1bb59a` (renumbered to 005), `920cc07`, and the commit that renumbers it to 006.
+Commits: `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, `03b35ab` (added this document as 004), `b1bb59a` (renumbered to 005), `920cc07`, and `1e8f71a` (renumbered to 006).
 
 ## What was done
 

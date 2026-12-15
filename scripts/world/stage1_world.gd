@@ -9,7 +9,23 @@ extends Node3D
 const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
 const PropMultiMesh := preload("res://scripts/world/prop_multimesh.gd")
 
-const IMPORT_PREVIEW_ENABLED: bool = true
+const STAGE1_PROP_PATHS := {
+	"crate_tomatoes": "res://assets/models/prp_food_crate_tomatoes.gltf",
+	"crate_buns": "res://assets/models/prp_food_crate_buns.gltf",
+	"crate_onions": "res://assets/models/prp_food_crate_onions.gltf",
+	"pot_stew": "res://assets/models/prp_food_pot_stew.gltf",
+	"stool": "res://assets/models/prp_furniture_stool.gltf",
+	"table_round": "res://assets/models/prp_furniture_table_round.gltf",
+	"bench": "res://assets/models/prp_street_bench.glb",
+	"lantern": "res://assets/models/prp_street_lantern.glb",
+	"lamp_post": "res://assets/models/prp_street_lamp_post.glb",
+	"planter": "res://assets/models/prp_street_planter.glb",
+	"trashcan": "res://assets/models/prp_street_trashcan.glb",
+	"stall_red": "res://assets/models/prp_street_stall_red.glb",
+	"stall_green": "res://assets/models/prp_street_stall_green.glb",
+	"street_cart": "res://assets/models/prp_street_cart.glb",
+	"taxi": "res://assets/models/prp_vehicle_taxi.glb",
+}
 
 # Palette (design/specs.md & design/src/lib.js)
 const C_ASPHALT := Color("#9A8B78")
@@ -113,6 +129,7 @@ const BASE_SUN_ENERGY: float = 1.48
 var _mat_matte: StandardMaterial3D
 var _mat_metal: StandardMaterial3D
 var _mat_glass: StandardMaterial3D
+var _glow_mat: StandardMaterial3D
 var _tex_cache: Dictionary = {}
 
 var _current_stage: int = 1
@@ -266,15 +283,20 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 
 
 # ==============================================================================
-# STAGE 1: عربية الفول (Preserves approved design/02-gameplay-stage1.png)
+# STAGE 1: عربية الفول (v2 warm alley + sourced CC0 props + MultiMesh batching)
 # ==============================================================================
 
 func _build_stage_1(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, glass: LowPolyBuilder, layout: Dictionary) -> void:
 	_build_ground(root, C_ASPHALT, C_PAVE_LINE, 8)
+	_add_stage1_ground_details(matte, metal)
 
-	# Sidewalk along the back
+	# Sidewalk along the back + painted curb edge
 	matte.add_box_grounded(Vector3(30.0, 0.12, 3.2), C_SIDEWALK, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -6.2)))
-	matte.add_box_grounded(Vector3(30.0, 0.125, 0.14), C_CURB, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -4.62)))
+	matte.add_box_grounded(Vector3(30.0, 0.125, 0.16), C_CURB, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -4.62)))
+	for ci: int in range(18):
+		var cx: float = -12.0 + float(ci) * 1.4
+		var ccol: Color = C_CART_TEAL_DARK if (ci % 2 == 0) else C_CART_CREAM
+		matte.add_box_grounded(Vector3(0.65, 0.128, 0.17), ccol, Transform3D(Basis.IDENTITY, Vector3(cx, 0.0, -4.62)))
 
 	# Alley buildings
 	_build_building(root, matte, Vector3(-4.2, 0.0, -9.6), Vector3(6.5, 7.5, 4.0),
@@ -287,57 +309,308 @@ func _build_stage_1(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 		C_BLUE_WALL, C_BLUE_WALL_LIGHT, C_TILE_WHITE, C_TILE_GREEN, C_TILE_BLUE, false, false, 53, layout)
 
 	# Ful cart + Taameya pan stand (base tier 0; tier 1/2 overlays toggled cleanly)
-	_build_ful_cart(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), true, 0)
+	var cart_pos: Vector3 = layout["cart_pos"]
+	_build_ful_cart(root, matte, metal, glass, cart_pos, str(layout["sign_cart"]), true, 0)
 	_build_pan_stand(matte, metal, layout["taameya_pos"], 0)
 
-	# Tables & stools from StageLayouts
-	_build_tables_and_stools(matte, layout["tables"], false)
+	# Stage 1 dining table (imported round table + stools + striped umbrella)
+	_build_stage1_dining_tables(root, matte, metal, layout["tables"])
 
-	# Potted plant in back-left corner
-	_add_plant(matte, Vector3(-6.0, 0.12, -6.6), 1.1)
-
-	# String lights across the alley
+	# String lights across the alley + additive glow sprites
+	var glow_points: Array[Vector3] = []
+	_collect_string_light_points(Vector3(-6.6, 5.2, -7.4), Vector3(6.5, 5.0, -7.6), 0.9, 12, glow_points)
+	_collect_string_light_points(Vector3(-6.6, 5.6, -3.0), Vector3(-1.0, 5.6, -7.4), 0.7, 8, glow_points)
 	_add_string_lights(matte, Vector3(-6.6, 5.2, -7.4), Vector3(6.5, 5.0, -7.6), 0.9, 12)
 	_add_string_lights(matte, Vector3(-6.6, 5.6, -3.0), Vector3(-1.0, 5.6, -7.4), 0.7, 8)
 
-	if IMPORT_PREVIEW_ENABLED:
-		_build_import_preview(root)
+	_add_stage1_imported_props(root, cart_pos, glow_points)
+	_add_glow_sprites(root, glow_points, 0.78)
 
 
-func _build_import_preview(root: Node3D) -> void:
-	var preview := Node3D.new()
-	preview.name = "ImportPipelinePreview"
-	root.add_child(preview)
+func _build_stage1_dining_tables(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, tables: Array) -> void:
+	var tbl_scene := load(STAGE1_PROP_PATHS["table_round"]) as PackedScene
+	var stool_scene := load(STAGE1_PROP_PATHS["stool"]) as PackedScene
+	var stool_xforms: Array[Transform3D] = []
+	var s_tbl := Vector3(0.85, 0.85, 0.85)
+	var s_stool := Vector3(0.80, 0.80, 0.80)
 
-	var bench_scene: PackedScene = load("res://assets/models/prp_street_bench.glb")
-	if bench_scene != null:
-		var bench := bench_scene.instantiate() as Node3D
-		if bench != null:
-			bench.position = Vector3(0.55, 0.12 + 0.354, -6.65)
-			bench.rotation.y = 0.0
-			bench.scale = Vector3(2.2, 2.2, 2.2)
-			preview.add_child(bench)
+	for tbl in tables:
+		var c: Vector3 = tbl["center"]
+		if tbl_scene != null:
+			_spawn_prop_instance(root, "Stage1Table", tbl_scene, Transform3D(Basis.IDENTITY.scaled(s_tbl), c))
+		else:
+			matte.add_cylinder_grounded(0.75, 0.75, 0.74, 10, C_WOOD, Transform3D(Basis.IDENTITY, c))
+		_add_striped_umbrella(matte, metal, c + Vector3(0.0, 0.75, 0.0), C_CART_RED, C_CART_CREAM, 1.05)
 
-	var lantern_scene: PackedScene = load("res://assets/models/prp_street_lantern.glb")
-	if lantern_scene != null:
-		var lantern := lantern_scene.instantiate() as Node3D
-		if lantern != null:
-			lantern.position = Vector3(-0.35, 0.12 + 0.13, -6.75)
-			lantern.scale = Vector3(0.65, 0.65, 0.65)
-			preview.add_child(lantern)
+		var stools: Array = tbl.get("stools", [])
+		for i: int in range(stools.size()):
+			var sp: Vector3 = stools[i]
+			stool_xforms.append(Transform3D(Basis(Vector3.UP, float(i) * 1.1).scaled(s_stool), sp))
 
-	var crate_scene: PackedScene = load("res://assets/models/prp_food_crate_tomatoes.gltf")
-	if crate_scene != null:
-		var s_crate := Vector3(0.40, 0.40, 0.40)
-		var transforms: Array[Transform3D] = [
-			Transform3D(Basis.IDENTITY.scaled(s_crate), Vector3(-0.35, 0.12, -5.95)),
-			Transform3D(Basis(Vector3.UP, 0.35).scaled(s_crate), Vector3(0.35, 0.12, -5.90)),
-			Transform3D(Basis(Vector3.UP, -0.2).scaled(s_crate), Vector3(0.95, 0.12, -6.05)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(crate_scene, transforms, null, false)
+	if stool_scene != null and not stool_xforms.is_empty():
+		var mmi := PropMultiMesh.build_from_scene(stool_scene, stool_xforms, null, false)
 		if mmi != null:
-			mmi.name = "PreviewCrateMultiMesh"
-			preview.add_child(mmi)
+			mmi.name = "Stage1StoolMultiMesh"
+			root.add_child(mmi)
+
+
+func _add_stage1_ground_details(matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
+	# Cracked asphalt patches, tile breaks, and storm drains across visible alley (y <= 0.004, below rings at 0.028)
+	var crack_col := Color("#5F544A")
+	var patch_col := Color("#887A68")
+	var tile_a := Color("#D8CCB4")
+	var tile_b := Color("#3E7566")
+	var tile_c := Color("#9E4A3A")
+
+	# Checkerboard tile apron around dining table area (matches board 03-world-stage01)
+	var tx0: float = 2.6
+	var tz0: float = -4.5
+	for gx: int in range(6):
+		for gz: int in range(5):
+			var p := Vector3(tx0 + float(gx) * 0.62, 0.002, tz0 + float(gz) * 0.62)
+			var col: Color = tile_a if ((gx + gz) % 2 == 0) else (tile_b if ((gx * 3 + gz) % 3 != 0) else tile_c)
+			matte.add_box_grounded(Vector3(0.58, 0.002, 0.58), col, Transform3D(Basis.IDENTITY, p))
+
+	# Storm drain grates along curb & queue edge
+	for dx: float in [-2.4, 2.2]:
+		metal.add_box_grounded(Vector3(0.85, 0.003, 0.45), C_IRON, Transform3D(Basis.IDENTITY, Vector3(dx, 0.001, -4.25)))
+		for bar: int in range(4):
+			metal.add_box_grounded(Vector3(0.75, 0.004, 0.04), C_STEEL_DARK,
+				Transform3D(Basis.IDENTITY, Vector3(dx, 0.001, -4.38 + float(bar) * 0.09)))
+
+	# Asphalt cracks & stone patches distributed across 2x2m alley cells
+	var patches: Array = [
+		[Vector3(-4.2, 0.0015, -3.2), Vector3(1.1, 0.002, 0.65), 0.25, patch_col],
+		[Vector3(-3.8, 0.0020, -0.4), Vector3(0.95, 0.002, 0.10), -0.42, crack_col],
+		[Vector3(-1.8, 0.0015, 1.4), Vector3(1.2, 0.002, 0.70), -0.18, patch_col],
+		[Vector3(-4.5, 0.0020, 2.8), Vector3(1.15, 0.002, 0.09), 0.55, crack_col],
+		[Vector3(-1.2, 0.0020, 3.6), Vector3(0.90, 0.002, 0.08), -0.60, crack_col],
+		[Vector3(1.6, 0.0015, 0.4), Vector3(1.05, 0.002, 0.60), 0.32, patch_col],
+		[Vector3(3.4, 0.0020, 2.8), Vector3(1.10, 0.002, 0.09), 0.22, crack_col],
+		[Vector3(0.2, 0.0015, 5.2), Vector3(1.25, 0.002, 0.65), -0.15, patch_col],
+		[Vector3(-3.2, 0.0015, 5.4), Vector3(0.95, 0.002, 0.55), 0.40, patch_col],
+		[Vector3(4.2, 0.0015, 5.0), Vector3(1.00, 0.002, 0.55), -0.35, patch_col],
+	]
+	for pd in patches:
+		matte.add_box_grounded(pd[1], pd[3], Transform3D(Basis(Vector3.UP, float(pd[2])), pd[0]))
+
+
+func _add_stage1_imported_props(root: Node3D, cart_pos: Vector3, glow_points: Array[Vector3]) -> void:
+	var props := Node3D.new()
+	props.name = "Stage1ImportedProps"
+	root.add_child(props)
+
+	# 1. Batched Tomato Crates (MultiMesh)
+	var tomato_scene := load(STAGE1_PROP_PATHS["crate_tomatoes"]) as PackedScene
+	if tomato_scene != null:
+		var s_cr := Vector3(0.36, 0.36, 0.36)
+		var xforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY.scaled(s_cr), Vector3(-0.25, 0.12, -5.95)),
+			Transform3D(Basis(Vector3.UP, 0.35).scaled(s_cr), Vector3(0.35, 0.12, -5.90)),
+			Transform3D(Basis(Vector3.UP, -0.22).scaled(s_cr), Vector3(-1.45, 0.015, 7.80)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(tomato_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1CrateTomatoesMultiMesh"
+			props.add_child(mmi)
+
+	# 2. Batched Baladi Bread / Bun Crates (MultiMesh)
+	var buns_scene := load(STAGE1_PROP_PATHS["crate_buns"]) as PackedScene
+	if buns_scene != null:
+		var s_bun := Vector3(0.36, 0.36, 0.36)
+		var xforms: Array[Transform3D] = [
+			Transform3D(Basis(Vector3.UP, 0.15).scaled(s_bun), Vector3(-6.15, 0.12, -5.15)),
+			Transform3D(Basis(Vector3.UP, -0.30).scaled(s_bun), Vector3(-4.05, 0.12, -6.85)),
+			Transform3D(Basis(Vector3.UP, 0.45).scaled(s_bun), Vector3(-2.85, 0.015, 7.75)),
+			Transform3D(Basis(Vector3.UP, -0.10).scaled(s_bun), Vector3(8.55, 0.0, -3.20)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(buns_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1CrateBunsMultiMesh"
+			props.add_child(mmi)
+
+	# 3. Batched Onion Crates (MultiMesh)
+	var onions_scene := load(STAGE1_PROP_PATHS["crate_onions"]) as PackedScene
+	if onions_scene != null:
+		var s_on := Vector3(0.36, 0.36, 0.36)
+		var xforms: Array[Transform3D] = [
+			Transform3D(Basis(Vector3.UP, -0.20).scaled(s_on), Vector3(0.95, 0.12, -6.05)),
+			Transform3D(Basis(Vector3.UP, 0.40).scaled(s_on), Vector3(3.05, 0.12, -6.55)),
+			Transform3D(Basis(Vector3.UP, 0.25).scaled(s_on), Vector3(8.55, 0.0, -2.10)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(onions_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1CrateOnionsMultiMesh"
+			props.add_child(mmi)
+
+	# 4. Batched Copper Pots / Qidras (MultiMesh)
+	var pot_scene := load(STAGE1_PROP_PATHS["pot_stew"]) as PackedScene
+	if pot_scene != null:
+		var s_pot := Vector3(0.42, 0.48, 0.42)
+		var xforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY.scaled(s_pot), cart_pos + Vector3(-0.72, 1.30, -0.30)),
+			Transform3D(Basis(Vector3.UP, 0.6).scaled(s_pot), Vector3(2.85, 0.12, -5.85)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(pot_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1PotMultiMesh"
+			props.add_child(mmi)
+
+	# 5. Batched Potted Planters (MultiMesh)
+	var planter_scene := load(STAGE1_PROP_PATHS["planter"]) as PackedScene
+	if planter_scene != null:
+		var s_pl := Vector3(1.55, 1.55, 1.55)
+		var xforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY.scaled(s_pl), Vector3(-6.15, 0.12, -6.95)),
+			Transform3D(Basis(Vector3.UP, 0.8).scaled(s_pl), Vector3(-6.35, 0.0, -3.75)),
+			Transform3D(Basis(Vector3.UP, -0.5).scaled(s_pl), Vector3(6.15, 0.12, -6.95)),
+			Transform3D(Basis(Vector3.UP, 1.2).scaled(s_pl), Vector3(-5.80, 0.015, 7.55)),
+			Transform3D(Basis(Vector3.UP, 0.3).scaled(s_pl), Vector3(0.55, 0.015, 7.55)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(planter_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1PlanterMultiMesh"
+			props.add_child(mmi)
+
+	# 6. Batched Street Trashcans (MultiMesh)
+	var trash_scene := load(STAGE1_PROP_PATHS["trashcan"]) as PackedScene
+	if trash_scene != null:
+		var s_tr := Vector3(0.75, 0.75, 0.75)
+		var xforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY.scaled(s_tr), Vector3(-6.25, 0.0, -0.95)),
+			Transform3D(Basis(Vector3.UP, 0.5).scaled(s_tr), Vector3(6.35, 0.12, -5.05)),
+			Transform3D(Basis(Vector3.UP, -0.3).scaled(s_tr), Vector3(4.20, 0.015, 7.35)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(trash_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1TrashcanMultiMesh"
+			props.add_child(mmi)
+
+	# 7. Batched Street Benches (MultiMesh)
+	var bench_scene := load(STAGE1_PROP_PATHS["bench"]) as PackedScene
+	if bench_scene != null:
+		var s_bn := Vector3(2.2, 2.2, 2.2)
+		var xforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY.scaled(s_bn), Vector3(0.55, 0.12, -6.85)),
+			Transform3D(Basis(Vector3.UP, PI).scaled(s_bn), Vector3(-4.40, 0.015, 8.20)),
+			Transform3D(Basis(Vector3.UP, PI).scaled(s_bn), Vector3(1.60, 0.015, 8.20)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(bench_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1BenchMultiMesh"
+			props.add_child(mmi)
+
+	# 8. Batched Street Lanterns (MultiMesh) + glow sprite positions at lantern heads
+	var lantern_scene := load(STAGE1_PROP_PATHS["lantern"]) as PackedScene
+	if lantern_scene != null:
+		var s_lt := Vector3(0.72, 0.72, 0.72)
+		var lantern_positions: Array[Vector3] = [
+			Vector3(-3.65, 0.12 + 0.14, -6.95),
+			Vector3(-0.35, 0.12 + 0.14, -6.95),
+			Vector3(3.15, 0.12 + 0.14, -6.95),
+			Vector3(-6.20, 0.015 + 0.14, 7.45),
+		]
+		var xforms: Array[Transform3D] = []
+		for lp in lantern_positions:
+			xforms.append(Transform3D(Basis.IDENTITY.scaled(s_lt), lp))
+			glow_points.append(lp + Vector3(0.0, 2.95, 0.0))
+		var mmi := PropMultiMesh.build_from_scene(lantern_scene, xforms, null, false)
+		if mmi != null:
+			mmi.name = "Stage1LanternMultiMesh"
+			props.add_child(mmi)
+
+	# 9. Hero Props (Neighboring stalls, street lamp post, bread street cart, parked taxi)
+	var stall_red := load(STAGE1_PROP_PATHS["stall_red"]) as PackedScene
+	if stall_red != null:
+		_spawn_prop_instance(props, "Stage1NeighborStallRed", stall_red,
+			Transform3D(Basis.IDENTITY.scaled(Vector3(2.1, 2.1, 2.1)), Vector3(4.95, 0.12, -6.75)))
+
+	var stall_green := load(STAGE1_PROP_PATHS["stall_green"]) as PackedScene
+	if stall_green != null:
+		_spawn_prop_instance(props, "Stage1NeighborStallGreen", stall_green,
+			Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3(2.1, 2.1, 2.1)), Vector3(-7.45, 0.0, 2.80)))
+
+	var lamp_post := load(STAGE1_PROP_PATHS["lamp_post"]) as PackedScene
+	if lamp_post != null:
+		var lamp_pos := Vector3(-6.35, 0.12, -4.85)
+		_spawn_prop_instance(props, "Stage1StreetLampPost", lamp_post,
+			Transform3D(Basis(Vector3.UP, 0.45).scaled(Vector3(0.75, 0.75, 0.75)), lamp_pos))
+		glow_points.append(lamp_pos + Vector3(0.55, 3.85, 0.65))
+
+	var street_cart := load(STAGE1_PROP_PATHS["street_cart"]) as PackedScene
+	if street_cart != null:
+		_spawn_prop_instance(props, "Stage1BreadCart", street_cart,
+			Transform3D(Basis(Vector3.UP, 0.35).scaled(Vector3(1.35, 1.35, 1.35)), Vector3(-5.95, 0.0, 5.20)))
+
+	var taxi_scene := load(STAGE1_PROP_PATHS["taxi"]) as PackedScene
+	if taxi_scene != null:
+		_spawn_prop_instance(props, "Stage1Taxi", taxi_scene,
+			Transform3D(Basis(Vector3.UP, -PI * 0.48).scaled(Vector3(1.05, 1.05, 1.05)), Vector3(7.80, 0.0, 9.20)))
+
+
+func _spawn_prop_instance(parent: Node3D, node_name: String, scene: PackedScene, xform: Transform3D) -> Node3D:
+	var inst := scene.instantiate() as Node3D
+	if inst == null:
+		return null
+	inst.name = node_name
+	inst.transform = xform
+	parent.add_child(inst)
+	return inst
+
+
+func _collect_string_light_points(p0: Vector3, p2: Vector3, sag: float, bulb_count: int, out: Array[Vector3]) -> void:
+	var mid := (p0 + p2) * 0.5 + Vector3(0.0, -sag, 0.0)
+	for i: int in range(bulb_count):
+		var t: float = float(i + 1) / float(bulb_count + 1)
+		var q := (1.0 - t) * (1.0 - t) * p0 + 2.0 * (1.0 - t) * t * mid + t * t * p2
+		out.append(q - Vector3(0.0, 0.08, 0.0))
+
+
+func _get_glow_sprite_material() -> StandardMaterial3D:
+	if _glow_mat != null:
+		return _glow_mat
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y: int in range(64):
+		for x: int in range(64):
+			var dx := (float(x) + 0.5) / 32.0 - 1.0
+			var dy := (float(y) + 0.5) / 32.0 - 1.0
+			var dist := sqrt(dx * dx + dy * dy)
+			var alpha := clampf(1.0 - dist, 0.0, 1.0)
+			alpha = alpha * alpha * (3.0 - 2.0 * alpha)
+			img.set_pixel(x, y, Color(1.0, 0.78, 0.45, alpha))
+	var tex := ImageTexture.create_from_image(img)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(1.0, 0.70, 0.28, 0.55)
+	mat.albedo_texture = tex
+	_glow_mat = mat
+	return _glow_mat
+
+
+func _add_glow_sprites(root: Node3D, positions: Array[Vector3], sprite_size: float = 0.75) -> void:
+	var count := mini(positions.size(), 40)
+	if count <= 0:
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2(sprite_size, sprite_size)
+	quad.surface_set_material(0, _get_glow_sprite_material())
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = count
+	for i: int in range(count):
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, positions[i]))
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Stage1GlowSprites"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mmi)
 
 
 # ==============================================================================
@@ -1535,8 +1808,16 @@ func _apply_stage_lighting(s: int) -> void:
 	var sun_energy: float = BASE_SUN_ENERGY
 	var fog_col := Color("#E8D6BC")
 	var amb_col := Color(0.95, 0.86, 0.75)
+	var shadow_blur: float = 1.2
 
-	if s >= 5 and s <= 8:
+	if s == 1:
+		# Art direction v2: golden-hour / early evening warm lighting
+		sun_col = Color("#FFC98A")
+		sun_energy = 1.20
+		fog_col = Color("#D9A978")
+		amb_col = Color("#FFD9A6")
+		shadow_blur = 2.0
+	elif s >= 5 and s <= 8:
 		sun_col = Color(1.0, 0.95, 0.85)
 		sun_energy = 1.50
 		fog_col = Color("#EDE0C8")
@@ -1563,11 +1844,16 @@ func _apply_stage_lighting(s: int) -> void:
 	if sun != null:
 		sun.light_color = sun_col
 		sun.light_energy = sun_energy
+		sun.shadow_blur = shadow_blur
 
 	var world_env := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if world_env != null and world_env.environment != null:
 		world_env.environment.fog_light_color = fog_col
 		world_env.environment.ambient_light_color = amb_col
+		world_env.environment.glow_enabled = false
+		if world_env.environment.sky != null and world_env.environment.sky.sky_material is ProceduralSkyMaterial:
+			var sky_mat := world_env.environment.sky.sky_material as ProceduralSkyMaterial
+			sky_mat.ground_bottom_color = Color("#7A5446") if s == 1 else Color(0.541176, 0.415686, 0.313725, 1.0)
 
 
 # ==============================================================================

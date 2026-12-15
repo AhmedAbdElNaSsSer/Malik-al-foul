@@ -68,10 +68,10 @@ func _process(_delta: float) -> bool:
 			_step = 1
 			_wait_frames = 12
 		1:
-			var preview_mmi := _main_node.find_child("PreviewCrateMultiMesh", true, false) as MultiMeshInstance3D
+			var preview_mmi := _main_node.find_child("Stage1CrateTomatoesMultiMesh", true, false) as MultiMeshInstance3D
 			if preview_mmi != null and preview_mmi.multimesh != null and preview_mmi.multimesh.mesh != null:
 				var mat := preview_mmi.multimesh.mesh.surface_get_material(0)
-				print("PreviewCrateMultiMesh surface_0_mat=%s" % [mat.resource_path if mat != null else "null"])
+				print("Stage1CrateTomatoesMultiMesh surface_0_mat=%s" % [mat.resource_path if mat != null else "null"])
 			_try_save_viewport(root, "res://logs/step1_props_in_game.png")
 
 			var game_node := root.get_node_or_null("/root/Game")

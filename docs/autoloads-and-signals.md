@@ -15,7 +15,7 @@ There is one autoload: `Game` (`scripts/autoload/game.gd`, registered in `projec
 | `stage_changed(stage_number, stage_name, is_transformation)` | `advance_stage()` (transformation = true), `switch_stage()`, debug jump, load, reset, prestige |
 | `helper_unlocked(helper_id, level)` | `buy_helper_upgrade()` or a pad that grants a helper |
 | `conveyor_unlocked(conveyor_id, machine_id)` | `buy_conveyor_upgrade()` |
-| `sub_upgrade_completed(sub_id)` | Declared on `Game` (note: `buy_sub_upgrade()` currently emits `upgrade_changed(sub_id, 1)`) |
+| `sub_upgrade_completed(sub_id)` | Emitted by `buy_sub_upgrade()` after the purchase is recorded (it also emits `upgrade_changed(sub_id, 1)`) |
 | `decor_unlocked(stage_num, decor_id)` | `buy_decor()` |
 | `rush_hour_changed(active, remaining_sec, multiplier)` | Rush hour starts/ends, load, reset |
 | `daily_goals_updated()` | Daily goal claimed, load, reset |
@@ -29,7 +29,7 @@ There is one autoload: `Game` (`scripts/autoload/game.gd`, registered in `projec
 | `game_reset()` | `reset_save()` |
 | `gameplay_entered(from_continue)` | Main menu Continue / New Game finished (`notify_gameplay_entered`) |
 
-Note: `hud.gd` and `unlock_pad.gd` connect to `sub_upgrade_completed` when present and also refresh through `upgrade_changed`.
+Note: `hud.gd` and `unlock_pad.gd` connect directly to `sub_upgrade_completed` and also refresh through `upgrade_changed`.
 
 ## Other signals
 

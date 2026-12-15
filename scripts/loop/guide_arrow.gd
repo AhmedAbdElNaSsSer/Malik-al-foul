@@ -17,6 +17,7 @@ var _phase: float = 0.0
 var _target_accum: float = 0.0
 var _target_eval_count: int = 0
 var _current_step: String = ""
+var _guiding_to_transform_pad: bool = false
 var _target_pos: Vector3 = Vector3.ZERO
 var _has_target: bool = false
 var _initialized: bool = false
@@ -57,6 +58,10 @@ func configure(bakery: Node, taameya: Node, cooking: Node, customers: Node, cash
 
 func get_current_step() -> String:
 	return _current_step
+
+
+func is_guiding_to_transform_pad() -> bool:
+	return _guiding_to_transform_pad
 
 
 func get_target_eval_count() -> int:
@@ -149,6 +154,14 @@ func _update_target() -> void:
 		_set_target("cash", Vector3(cash_pos.x, cash_pos.y + 1.25, cash_pos.z))
 		return
 
+	# 3b. When stage progress is 100% ready for next stage, guide directly to the transform pad
+	if Game.has_method("is_stage_ready_for_transform") and bool(Game.call("is_stage_ready_for_transform")):
+		var transform_pos := _find_transform_pad_pos()
+		if transform_pos != Vector3.INF:
+			_guiding_to_transform_pad = true
+			_set_target("upgrade_pad", Vector3(transform_pos.x, 1.55, transform_pos.z))
+			return
+
 	# 4. Affordable upgrade / transformation pad
 	var pad_pos := _find_affordable_pad_pos(p.global_position)
 	if pad_pos != Vector3.INF:
@@ -228,20 +241,47 @@ func _update_target() -> void:
 
 
 func _set_target(step_name: String, pos: Vector3) -> void:
+	if step_name != "upgrade_pad":
+		_guiding_to_transform_pad = false
 	_current_step = step_name
 	_target_pos = pos
 	_has_target = true
 
 
-func _find_affordable_pad_pos(from_pos: Vector3) -> Vector3:
+func _refresh_pads_cache() -> void:
+	_pads.clear()
+	var tree := get_tree()
+	if tree == null:
+		return
+	var pad_nodes := tree.get_nodes_in_group("unlock_pad")
+	for node in pad_nodes:
+		if node is Node3D:
+			_pads.append(node as Node3D)
+
+
+func _find_transform_pad_pos() -> Vector3:
+	var final_id: String = str(Game.call("get_stage_final_pad_id")) if Game.has_method("get_stage_final_pad_id") else ""
+	if final_id.is_empty():
+		return Vector3.INF
 	if _pads.is_empty():
-		var tree := get_tree()
-		if tree == null:
-			return Vector3.INF
-		var pad_nodes := tree.get_nodes_in_group("unlock_pad")
-		for node in pad_nodes:
-			if node is Node3D:
-				_pads.append(node as Node3D)
+		_refresh_pads_cache()
+	for pad in _pads:
+		if not is_instance_valid(pad):
+			_refresh_pads_cache()
+			break
+	for pad in _pads:
+		if is_instance_valid(pad) and pad.visible and str(pad.get("pad_id")) == final_id:
+			if pad.has_method("is_unlocked") and not bool(pad.call("is_unlocked")):
+				return pad.global_position
+	return Vector3.INF
+
+
+func _find_affordable_pad_pos(from_pos: Vector3) -> Vector3:
+	_guiding_to_transform_pad = false
+	if _pads.is_empty():
+		_refresh_pads_cache()
+	if _pads.is_empty():
+		return Vector3.INF
 
 	var best_pos := Vector3.INF
 	var best_sq := INF

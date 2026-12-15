@@ -2,7 +2,7 @@ extends SceneTree
 
 ## 27-check end-to-end gameplay flow test for "ملك الفول" using simulated touch events.
 ## Run:
-##   D:\tools\godot\Godot_v4.8-stable_win64_console.exe --path D:\game --resolution 540x960 --script D:\game\tests\flowtest.gd
+##   godot --path . --script tests/flowtest.gd --resolution 540x960
 
 const TOTAL_CHECKS: int = 27
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
@@ -412,8 +412,9 @@ func _run_suite() -> void:
 	_report(16, "Floor unlock pad payment via touch", c16_ok,
 		"completed=%s bakery_speed=%d->%d" % [str(_game.call("is_pad_completed", "upgrade_bakery_speed")), bak_lvl_before, bak_lvl_after])
 
-	# 17. Stage 1->2 transformation (complete Stage 1 requirements & transform pad -> HUD updates to stage 2 "الكشك")
+	# 17. Stage 1->2 transformation (complete Stage 1 missions + upgrades & transform pad -> HUD updates to stage 2 "الكشك")
 	_game.call("add_cash", 50000)
+	_game.call("record_customer_served", "sandwich", 0)
 	# Satisfy 60% station upgrades share for stage 1
 	for st_id in ["bakery", "taameya", "assembly", "counter", "tables"]:
 		for axis in ["speed", "capacity", "quality"]:
@@ -621,36 +622,42 @@ func _run_suite() -> void:
 	_report(25, "Stage 10 Nile flagship + VIP + layout", c25_ok,
 		"name='%s' tables=%d cam=%.1f vip=%s" % [str(_game.call("get_stage_name")), int(layout10.get("tables", []).size()), float(layout10.get("camera_distance", 0.0)), str(found_vip)])
 
-	# 26. Upgrades Drawer opens cleanly with populated tabs & Latin digits only
-	var up_btn := _ui.get_node_or_null("Root/SideMenu/SideBtn_upgrades") as Button
-	await _tap_control(up_btn)
-	var up_drawer := _ui.call("get_upgrades_drawer") as Control
-	var tabs_ok := up_drawer != null and up_drawer.visible
+	# 26. NO HUD Upgrades button/drawer; Missions/Daily Goals Drawer & Top Progress Bar use Latin digits only
+	var no_upgrades_ui: bool = (
+		_ui.get_node_or_null("Root/SideMenu/SideBtn_upgrades") == null
+		and _ui.get_node_or_null("Root/UpgradeButton") == null
+		and _ui.find_child("UpgradesDrawer", true, false) == null
+	)
+	var daily_btn := _ui.get_node_or_null("Root/SideMenu/SideBtn_daily_goals") as Button
+	await _tap_control(daily_btn)
+	var dg_drawer := _ui.call("get_daily_goals_drawer") as Control
+	var tabs_ok := no_upgrades_ui and dg_drawer != null and dg_drawer.visible
 	var non_latin_found := ""
 	var total_cards := 0
 	if tabs_ok:
-		var tab_buttons: Dictionary = up_drawer.get("_tab_buttons")
-		var list_box := up_drawer.get("_list_box") as VBoxContainer
-		for t_id in ["player", "stations", "helpers", "decor"]:
+		var tab_buttons: Dictionary = dg_drawer.get("_tab_buttons")
+		var goals_box := dg_drawer.get("_goals_box") as VBoxContainer
+		for t_id in ["missions", "daily"]:
 			var t_btn: Button = tab_buttons.get(t_id, null)
 			if t_btn != null:
 				await _tap_control(t_btn)
-			var cnt := list_box.get_child_count() if list_box != null else 0
+			var cnt := goals_box.get_child_count() if goals_box != null else 0
 			total_cards += cnt
 			if cnt <= 0:
 				tabs_ok = false
 			var labels: Array[Label] = []
-			_collect_labels(up_drawer, labels)
+			_collect_labels(dg_drawer, labels)
 			for lbl in labels:
 				if lbl.is_visible_in_tree() and _has_non_latin_digits(lbl.text):
 					non_latin_found = lbl.text
 					tabs_ok = false
 					break
-	if up_drawer != null and up_drawer.visible:
-		up_drawer.call("close_drawer")
+	if dg_drawer != null and dg_drawer.visible:
+		dg_drawer.call("close_drawer")
 		await _wait_frames(2)
-	_report(26, "Upgrades Drawer tabs & Latin digits only", tabs_ok and non_latin_found.is_empty(),
-		"total_cards=%d non_latin='%s'" % [total_cards, non_latin_found])
+	var up_pads_cnt: int = (_pads.call("get_upgrade_pads") as Array).size()
+	_report(26, "No HUD upgrades UI; Ground pads & Missions Drawer Latin digits only", tabs_ok and up_pads_cnt >= 8 and non_latin_found.is_empty(),
+		"no_up_ui=%s up_pads=%d total_cards=%d non_latin='%s'" % [str(no_upgrades_ui), up_pads_cnt, total_cards, non_latin_found])
 
 	# 27. Branch Map Drawer + Prestige UI + Offline Earnings modal open & claim cleanly
 	var branches_btn := _ui.get_node_or_null("Root/SideMenu/BranchesBtn") as Button

@@ -75,6 +75,8 @@ static func get_layout(stage_num: int) -> Dictionary:
 		},
 	}
 
+	var upgrade_pad_slots: Dictionary = get_upgrade_pad_slots(s)
+
 	return {
 		"stage": s,
 		"camera_distance": camera_distance,
@@ -92,12 +94,130 @@ static func get_layout(stage_num: int) -> Dictionary:
 		"tables": tables,
 		"extra_stations": extra_stations,
 		"pad_positions": pad_positions,
+		"upgrade_pad_slots": upgrade_pad_slots,
 		"street_entry": street_entry,
 		"street_exit": street_exit,
 		"sign_cart": str(signs["cart"]),
 		"sign_street": str(signs["street"]),
 		"sign_sub": str(signs["sub"]),
 		"city": str(signs.get("city", "القاهرة")),
+	}
+
+
+static func get_upgrade_pad_slots(stage_num: int) -> Dictionary:
+	var s: int = clampi(stage_num, 1, 16)
+	var service_pos: Vector3 = Vector3(4.5, 0.0, 1.8) if s <= 5 else Vector3(3.8, 0.0, 2.7)
+	var slots: Dictionary = {
+		"bakery": Vector3(-2.75, 0.0, -2.30),
+		"cart": Vector3(-1.55, 0.0, -0.20),
+		"taameya": Vector3(2.85, 0.0, -2.15),
+		"service": service_pos,
+		"player": Vector3(-2.60, 0.0, 3.40),
+		"sub_menu": Vector3(-2.60, 0.0, 5.30),
+		"helpers": Vector3(1.80, 0.0, 3.40),
+		"decor": Vector3(1.80, 0.0, 5.30),
+	}
+	if s >= 4:
+		slots["extras_west"] = Vector3(-4.85, 0.0, 5.75)
+	if s >= 5:
+		slots["extras_east"] = Vector3(-0.40, 0.0, 6.15)
+	return slots
+
+
+static func validate_pad_layout(stage_num: int) -> Dictionary:
+	var s: int = clampi(stage_num, 1, 16)
+	var layout: Dictionary = get_layout(s)
+	var bmin: Vector2 = layout["bounds_min_xz"]
+	var bmax: Vector2 = layout["bounds_max_xz"]
+	var violations: Array[String] = []
+
+	var all_pads: Array[Dictionary] = []
+	var stage_pads: Array = layout.get("pad_positions", [])
+	for i in range(stage_pads.size()):
+		all_pads.append({
+			"id": "stage_pad_%d" % i,
+			"pos": stage_pads[i] as Vector3,
+			"is_stage": true,
+		})
+	var up_slots: Dictionary = layout.get("upgrade_pad_slots", {})
+	for cid in up_slots.keys():
+		all_pads.append({
+			"id": "up_cluster_%s" % str(cid),
+			"pos": up_slots[cid] as Vector3,
+			"is_stage": false,
+		})
+
+	# 1. Bounds and behind-cart cook lane check
+	var margin: float = 0.72
+	for p in all_pads:
+		var pos: Vector3 = p["pos"]
+		var pid: String = str(p["id"])
+		if pos.x < bmin.x + margin or pos.x > bmax.x - margin or pos.z < bmin.y + margin or pos.z > bmax.y - margin:
+			violations.append("s%d %s out of bounds (%s)" % [s, pid, str(pos)])
+		if pos.z < -5.8:
+			violations.append("s%d %s intrudes on behind-cart cook lane (%s)" % [s, pid, str(pos)])
+
+	# 2. Pairwise separation between all pads
+	for i in range(all_pads.size()):
+		for j in range(i + 1, all_pads.size()):
+			var pi: Vector3 = all_pads[i]["pos"]
+			var pj: Vector3 = all_pads[j]["pos"]
+			var dist: float = Vector2(pi.x - pj.x, pi.z - pj.z).length()
+			var min_sep: float = 1.85 if (bool(all_pads[i]["is_stage"]) or bool(all_pads[j]["is_stage"])) else 1.80
+			if dist < min_sep:
+				violations.append("s%d overlap %s <-> %s (dist=%.2f < %.2f)" % [s, str(all_pads[i]["id"]), str(all_pads[j]["id"]), dist, min_sep])
+
+	# 3. No overlap with stations, standing spots, cook spot, waiting area, tables/stools, trash, spawn
+	var keepouts: Array[Dictionary] = [
+		{"name": "player_spawn", "pos": layout["player_spawn"], "r": 1.25},
+		{"name": "bakery", "pos": layout["bakery_pos"], "r": 1.65},
+		{"name": "bakery_stand", "pos": Vector3(-5.2, 0.0, -4.1), "r": 1.35},
+		{"name": "cart", "pos": layout["cart_pos"], "r": 1.65},
+		{"name": "cook_spot", "pos": layout["cook_spot"], "r": 1.50},
+		{"name": "bread_dropoff", "pos": Vector3(-2.5, 0.0, -4.5), "r": 1.35},
+		{"name": "assembly_spot", "pos": Vector3(-1.6, 0.0, -4.2), "r": 1.35},
+		{"name": "output_tray", "pos": Vector3(-0.7, 0.0, -4.5), "r": 1.35},
+		{"name": "taameya", "pos": layout["taameya_pos"], "r": 1.60},
+		{"name": "taameya_stand", "pos": Vector3(1.85, 0.0, -3.9), "r": 1.35},
+		{"name": "counter_serve", "pos": layout["counter_serve_spot"], "r": 1.35},
+		{"name": "trash", "pos": layout["trash_pos"], "r": 1.40},
+		{"name": "trash_stand", "pos": (layout["trash_pos"] as Vector3) + Vector3(1.0, 0.0, 0.0), "r": 1.20},
+	]
+	for slot_v in layout.get("counter_slots", []):
+		keepouts.append({"name": "waiting_slot", "pos": slot_v, "r": 1.35})
+	for tbl in layout.get("tables", []):
+		if tbl is Dictionary:
+			keepouts.append({"name": "table", "pos": (tbl as Dictionary)["center"], "r": 1.60})
+			for st_v in (tbl as Dictionary).get("stools", []):
+				keepouts.append({"name": "stool", "pos": st_v, "r": 1.05})
+	var extras: Dictionary = layout.get("extra_stations", {})
+	for ex_k in extras.keys():
+		var ex_s: String = str(ex_k)
+		var ex_active: bool = (
+			(ex_s in ["potato", "egg"] and s >= 4)
+			or (ex_s == "pickles" and s >= 5)
+			or (ex_s in ["platter", "delivery"] and s >= 6)
+		)
+		if ex_active and extras[ex_k] is Dictionary:
+			var ex_d: Dictionary = extras[ex_k]
+			keepouts.append({"name": "extra_" + ex_s, "pos": ex_d["pos"], "r": 1.45})
+			keepouts.append({"name": "extra_stand_" + ex_s, "pos": ex_d["standing"], "r": 1.30})
+
+	for p in all_pads:
+		var ppos: Vector3 = p["pos"]
+		var pid: String = str(p["id"])
+		for ko in keepouts:
+			var kpos: Vector3 = ko["pos"]
+			var kr: float = float(ko["r"])
+			var d: float = Vector2(ppos.x - kpos.x, ppos.z - kpos.z).length()
+			if d < kr:
+				violations.append("s%d %s overlaps %s (dist=%.2f < %.2f)" % [s, pid, str(ko["name"]), d, kr])
+
+	return {
+		"ok": violations.is_empty(),
+		"stage": s,
+		"violations": violations,
+		"pad_count": all_pads.size(),
 	}
 
 

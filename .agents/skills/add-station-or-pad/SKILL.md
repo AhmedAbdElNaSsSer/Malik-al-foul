@@ -8,11 +8,11 @@ description: Adds a new production station or a ground purchase pad (stage pad) 
 Read: `docs/stations-pads-and-gating.md`, `docs/stages-and-world.md`.
 
 Files:
-- `data/economy.json` (`stations`, `pads`, `stages[i].pads`, optionally `conveyor_upgrades`, `items`)
-- `scripts/world/stage_layouts.gd` (positions: `extra_stations`, `pad_positions`)
+- `data/economy.json` (`stations`, `pads`, `stages[i].pads`, `upgrade_pads`, optionally `conveyor_upgrades`, `items`)
+- `scripts/world/stage_layouts.gd` (positions: `extra_stations`, `pad_positions`, `get_upgrade_pad_slots`)
 - `scripts/loop/extra_station.gd` and `scripts/loop/loop.gd` (`EXTRA_KINDS`, `_ensure_extra_stations`) for a new station
-- `scripts/autoload/game.gd` (`CORE_STATIONS`, `_station_for_item`, `complete_pad` effects) only if new behaviour is needed
-- `scripts/pads/pad_manager.gd` for pad pooling/positions
+- `scripts/autoload/game.gd` (`CORE_STATIONS`, `_station_for_item`, `complete_pad` effects, `get_upgrade_pads_for_cluster`) only if new behaviour is needed
+- `scripts/pads/pad_manager.gd` (`CLUSTER_ORDER`, pooling/positions for stage pads & ground upgrade pads) and `scripts/pads/unlock_pad.gd`
 - `scripts/world/stage1_world.gd` for station visuals (grep the closest `_build_*` helper)
 
 ## Add a pad
@@ -20,6 +20,11 @@ Files:
 1. Add a pad object to the target stage's `pads` array and the same id to the top-level `pads` dict if used: `id`, `cost`, `label` (Arabic), and one effect (`upgrade_id`, `helper_id`, `station_id`+`axis`, `station_unlock`, or `is_transform`+`next_stage`). Add `requires` if gated.
 2. `pad_manager.gd` shows 4 pads per stage from `layout.pad_positions`; a stage with more than 4 pads needs the pool and positions extended.
 3. If it is a final pad, set `is_final_pad` and include the stage's other pads plus `station_upgrades_share`.
+
+## Add a ground upgrade pad entry or cluster
+
+1. Add an entry to `upgrade_pads` in `data/economy.json` with `id`, `cluster`, `target_type` (`upgrade`, `sub_upgrade`, `station`, `conveyor`, `helper`, `decor`), `target_id` (plus `axis` for `station`), and optional `priority` / `is_minor`.
+2. If adding a new cluster, add its id to `PadManager.CLUSTER_ORDER` in `scripts/pads/pad_manager.gd` and a collision-free slot in `StageLayouts.get_upgrade_pad_slots()` in `scripts/world/stage_layouts.gd`, then validate all 16 stages with `StageLayouts.validate_pad_layout()`.
 
 ## Add a station
 

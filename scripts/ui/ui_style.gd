@@ -87,6 +87,54 @@ static func make_plaque_style(
 	return sb
 
 
+static func make_subtle_inset_style(
+	bg: Color,
+	border: Color,
+	radius: int,
+	border_w: int = 2
+) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(border_w)
+	sb.set_corner_radius_all(radius)
+	sb.corner_detail = 6
+	return sb
+
+
+static func style_line_edit(
+	le: LineEdit,
+	font: Font,
+	font_size: int,
+	color: Color
+) -> void:
+	if font != null:
+		le.add_theme_font_override("font", font)
+	le.add_theme_font_size_override("font_size", font_size)
+	le.add_theme_color_override("font_color", color)
+	le.add_theme_color_override("font_placeholder_color", Color(GREY_INK.r, GREY_INK.g, GREY_INK.b, 0.72))
+	le.add_theme_color_override("caret_color", DARK_GREEN)
+	le.text_direction = Control.TEXT_DIRECTION_RTL
+	le.language = "ar"
+	le.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	var normal_sb := make_subtle_inset_style(CREAM, INK, 14, 2)
+	normal_sb.content_margin_left = 16.0
+	normal_sb.content_margin_right = 16.0
+	normal_sb.content_margin_top = 10.0
+	normal_sb.content_margin_bottom = 10.0
+
+	var focus_sb := make_subtle_inset_style(Color("#FFFDF7"), TEAL, 14, 3)
+	focus_sb.content_margin_left = 16.0
+	focus_sb.content_margin_right = 16.0
+	focus_sb.content_margin_top = 10.0
+	focus_sb.content_margin_bottom = 10.0
+
+	le.add_theme_stylebox_override("normal", normal_sb)
+	le.add_theme_stylebox_override("focus", focus_sb)
+	le.add_theme_stylebox_override("read_only", normal_sb)
+
+
 static func style_label(
 	lbl: Label,
 	font: Font,

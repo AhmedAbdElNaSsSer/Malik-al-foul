@@ -4,14 +4,19 @@ extends CanvasLayer
 ## cheapest-upgrade button, side menu buttons, modular drawers, floating cash, and joystick.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 const ArrowUpIcon := preload("res://scripts/ui/arrow_up_icon.gd")
 const UpgradesDrawerScript := preload("res://scripts/ui/upgrades_drawer.gd")
 const DailyGoalsDrawerScript := preload("res://scripts/ui/daily_goals_drawer.gd")
 const BranchMapDrawerScript := preload("res://scripts/ui/branch_map_drawer.gd")
 const OfflineModalScript := preload("res://scripts/ui/offline_modal.gd")
+const CharacterDrawerScript := preload("res://scripts/ui/character_drawer.gd")
 
 const FLOAT_POOL_SIZE := 6
+const UI_REFRESH_INTERVAL := 0.12
+const HOLD_INITIAL_DELAY := 0.32
+const HOLD_REPEAT_INTERVAL := 0.08
 
 const UPGRADE_FALLBACK_LABELS := {
 	"capacity": "سعة أكبر",
@@ -19,6 +24,7 @@ const UPGRADE_FALLBACK_LABELS := {
 	"production_speed": "تحضير أسرع",
 	"speed": "سرعة أكبر",
 	"collect_radius": "نطاق الجمع",
+	"more_customers": "زباين أكتر",
 	"tool_power": "قوة الأدوات",
 }
 
@@ -49,10 +55,19 @@ const UPGRADE_FALLBACK_LABELS := {
 @onready var _floating_layer: Control = $Root/FloatingLayer
 
 var _fonts: Dictionary = {}
-var _last_cash: int = 0
-var _unhandled_cash_delta: int = 0
+var _last_cash_bn: BigNumberScript = BigNumberScript.zero()
+var _unhandled_cash_delta_bn: BigNumberScript = BigNumberScript.zero()
 var _flush_float_queued: bool = false
 var _tracked_upgrade_id: String = "capacity"
+
+var _ui_dirty: bool = false
+var _ui_refresh_accum: float = 0.0
+var _hud_refresh_count: int = 0
+
+var _upgrade_held: bool = false
+var _upgrade_hold_elapsed: float = 0.0
+var _upgrade_hold_repeat_accum: float = 0.0
+var _upgrade_hold_did_repeat: bool = false
 
 var _float_pool: Array[Label] = []
 var _float_tweens: Array[Tween] = []
@@ -85,6 +100,9 @@ var _upgrades_drawer: Control
 var _daily_goals_drawer: Control
 var _branch_map_drawer: Control
 var _offline_modal: Control
+var _character_drawer: Control
+var _player_name_plaque: PanelContainer
+var _player_name_label: Label
 var _branch_badge_accum: float = 0.0
 
 
@@ -92,13 +110,15 @@ func _ready() -> void:
 	_root.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	_fonts = UIStyle.get_fonts()
 	_setup_styles()
+	_setup_player_name_plaque()
 	_setup_floating_pool()
 	_setup_rush_banner()
 	_setup_zoom_controls()
 	_setup_side_menu_and_drawers()
 
-	_last_cash = Game.cash
+	_last_cash_bn = Game.cash_bn.clone()
 	_refresh_stage()
+	_refresh_player_name()
 	_refresh_wallet()
 	_refresh_stack(0, Game.carry_capacity)
 	_refresh_upgrade_button()
@@ -112,7 +132,12 @@ func _ready() -> void:
 	Game.rush_hour_changed.connect(_on_rush_hour_changed)
 	Game.daily_goals_updated.connect(_on_daily_goals_updated)
 	Game.prestige_completed.connect(_on_prestige_completed)
+	Game.character_customized.connect(_on_character_customized)
+	if Game.has_signal("sub_upgrade_completed"):
+		Game.connect("sub_upgrade_completed", _on_sub_upgrade_completed)
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
+	_upgrade_button.button_down.connect(_on_upgrade_button_down)
+	_upgrade_button.button_up.connect(_on_upgrade_button_up)
 
 	if Game.is_rush_hour_active():
 		_on_rush_hour_changed(true, Game._rush_remaining, Game.get_rush_multiplier())
@@ -128,10 +153,26 @@ func _process(delta: float) -> void:
 			_rush_last_sec = sec_ceil
 			_rush_timer_label.text = _format_mm_ss(sec_ceil)
 
+	if _ui_dirty:
+		_ui_refresh_accum += delta
+		if _ui_refresh_accum >= UI_REFRESH_INTERVAL:
+			_flush_hud_refresh()
+
+	if _upgrade_held:
+		_process_upgrade_hold(delta)
+
 	_branch_badge_accum += delta
 	if _branch_badge_accum >= 1.0:
 		_branch_badge_accum = 0.0
 		_refresh_branches_badge()
+
+
+func get_hud_refresh_count() -> int:
+	return _hud_refresh_count
+
+
+func is_hold_upgrading() -> bool:
+	return _upgrade_held
 
 
 func add_side_menu_button(
@@ -236,6 +277,10 @@ func get_offline_modal() -> Control:
 	return _offline_modal
 
 
+func get_character_drawer() -> Control:
+	return _character_drawer
+
+
 func _connect_world_signals() -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null:
@@ -303,6 +348,39 @@ func _setup_styles() -> void:
 	UIStyle.style_label(_level_label, inter, 20, UIStyle.CREAM, false)
 
 	_wallet_coin.affordable = true
+
+
+func _setup_player_name_plaque() -> void:
+	_player_name_plaque = PanelContainer.new()
+	_player_name_plaque.name = "PlayerNamePlaque"
+	_player_name_plaque.anchor_left = 0.0
+	_player_name_plaque.anchor_right = 0.0
+	_player_name_plaque.offset_left = 44.0
+	_player_name_plaque.offset_top = 168.0
+	_player_name_plaque.offset_right = 276.0
+	_player_name_plaque.offset_bottom = 218.0
+	_player_name_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_player_name_plaque.add_theme_stylebox_override(
+		"panel",
+		UIStyle.make_plaque_style(UIStyle.TEAL, UIStyle.CREAM, 16, 2, 1, 3)
+	)
+	_root.add_child(_player_name_plaque)
+
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 4)
+	_player_name_plaque.add_child(margin)
+
+	_player_name_label = Label.new()
+	_player_name_label.name = "PlayerNameLabel"
+	_player_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_player_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_player_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UIStyle.style_label(_player_name_label, _fonts.get("cairo"), 22, UIStyle.CREAM, true)
+	margin.add_child(_player_name_label)
 
 
 func _setup_floating_pool() -> void:
@@ -378,9 +456,9 @@ func _setup_zoom_controls() -> void:
 	_zoom_controls.anchor_left = 0.0
 	_zoom_controls.anchor_right = 0.0
 	_zoom_controls.offset_left = 44.0
-	_zoom_controls.offset_top = 184.0
+	_zoom_controls.offset_top = 236.0
 	_zoom_controls.offset_right = 108.0
-	_zoom_controls.offset_bottom = 314.0
+	_zoom_controls.offset_bottom = 366.0
 	_zoom_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_zoom_controls.add_theme_constant_override("separation", 10)
 	_root.add_child(_zoom_controls)
@@ -436,7 +514,7 @@ func _setup_side_menu_and_drawers() -> void:
 	_side_menu.offset_left = -196.0
 	_side_menu.offset_top = 184.0
 	_side_menu.offset_right = -44.0
-	_side_menu.offset_bottom = 520.0
+	_side_menu.offset_bottom = 560.0
 	_side_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_side_menu.add_theme_constant_override("separation", 12)
 	_root.add_child(_side_menu)
@@ -463,9 +541,14 @@ func _setup_side_menu_and_drawers() -> void:
 	_offline_modal.name = "OfflineModal"
 	register_modal_drawer(_offline_modal)
 
+	_character_drawer = CharacterDrawerScript.new()
+	_character_drawer.name = "CharacterDrawer"
+	register_modal_drawer(_character_drawer)
+
 	add_side_menu_button("upgrades", "ترقيات", _toggle_upgrades_drawer, UIStyle.DARK_GREEN, UIStyle.SIGN_YELLOW)
 	add_side_menu_button("daily_goals", "مهام", _toggle_daily_goals_drawer, UIStyle.TEAL, UIStyle.CREAM)
 	add_side_menu_button("branches", "فروع", _toggle_branch_map_drawer, UIStyle.GOLD, UIStyle.INK, "BranchesBtn")
+	add_side_menu_button("character", "شخصيتي", _toggle_character_drawer, UIStyle.RED, UIStyle.CREAM, "CharacterBtn")
 
 
 func _toggle_upgrades_drawer() -> void:
@@ -492,14 +575,29 @@ func _toggle_branch_map_drawer() -> void:
 		_branch_map_drawer.call("open_drawer")
 
 
+func _toggle_character_drawer() -> void:
+	if _character_drawer.visible:
+		_character_drawer.call("close_drawer")
+	else:
+		close_all_modals(_character_drawer)
+		_character_drawer.call("open_drawer")
+
+
 func _refresh_stage() -> void:
 	_stage_num_label.text = Game.format_number(Game.get_stage_number())
 	_stage_name_label.text = Game.get_stage_name()
 	_stage_tag.reset_size()
 
 
+func _refresh_player_name() -> void:
+	if _player_name_label != null:
+		_player_name_label.text = Game.player_name
+	if _player_name_plaque != null:
+		_player_name_plaque.reset_size()
+
+
 func _refresh_wallet() -> void:
-	_wallet_label.text = Game.format_number(Game.cash)
+	_wallet_label.text = Game.format_number(Game.cash_bn)
 
 
 func _refresh_stack(count: int, capacity: int) -> void:
@@ -523,14 +621,14 @@ func _refresh_upgrade_button() -> void:
 
 	var lvl: int = Game.upgrade_level(_tracked_upgrade_id)
 	var maxed: bool = Game.is_upgrade_maxed(_tracked_upgrade_id)
-	var cost: int = Game.upgrade_cost(_tracked_upgrade_id)
-	var affordable: bool = (not maxed) and (Game.cash >= cost)
+	var cost_bn: BigNumberScript = Game.upgrade_cost_bn(_tracked_upgrade_id)
+	var affordable: bool = (not maxed) and Game.cash_bn.gte(cost_bn)
 	var cfg: Dictionary = Game._upgrades_cfg.get(_tracked_upgrade_id, {})
 	var title_ar: String = str(cfg.get("label", UPGRADE_FALLBACK_LABELS.get(_tracked_upgrade_id, "ترقية")))
 
 	_upgrade_title.text = title_ar
 	_level_label.text = "Lv %s" % Game.format_number(lvl)
-	_upgrade_cost_label.text = "MAX" if maxed else Game.format_number(cost)
+	_upgrade_cost_label.text = "MAX" if maxed else Game.format_number(cost_bn)
 	_upgrade_coin.visible = not maxed
 	_upgrade_coin.affordable = affordable
 	_arrow_icon.affordable = affordable
@@ -556,15 +654,23 @@ func _refresh_branches_badge() -> void:
 	set_side_button_badge("branches", BranchMapDrawerScript.has_branch_notification())
 
 
-func _on_cash_changed(total: int) -> void:
-	var delta: int = total - _last_cash
-	_last_cash = total
+func _flush_hud_refresh() -> void:
+	_ui_refresh_accum = 0.0
+	_ui_dirty = false
 	_refresh_wallet()
 	_refresh_upgrade_button()
 	_refresh_branches_badge()
+	_hud_refresh_count += 1
 
-	if delta > 0:
-		_unhandled_cash_delta += delta
+
+func _on_cash_changed(_total: int) -> void:
+	var cur_bn := Game.cash_bn.clone()
+	var delta_bn := cur_bn.sub(_last_cash_bn)
+	_last_cash_bn = cur_bn
+	_ui_dirty = true
+
+	if delta_bn.is_positive():
+		_unhandled_cash_delta_bn = _unhandled_cash_delta_bn.add(delta_bn)
 		if not _flush_float_queued:
 			_flush_float_queued = true
 			call_deferred("_flush_unhandled_cash_float")
@@ -573,17 +679,18 @@ func _on_cash_changed(total: int) -> void:
 func _on_loop_cash_collected(amount: int, world_pos: Vector3) -> void:
 	if amount <= 0:
 		return
-	_unhandled_cash_delta = maxi(0, _unhandled_cash_delta - amount)
+	var amt_bn := BigNumberScript.from_int(amount)
+	_unhandled_cash_delta_bn = _unhandled_cash_delta_bn.sub_clamped(amt_bn)
 	var screen_pos := _world_to_screen(world_pos + Vector3(0.0, 0.8, 0.0))
-	_spawn_floating_cash(amount, screen_pos)
+	_spawn_floating_cash(amt_bn, screen_pos)
 
 
 func _flush_unhandled_cash_float() -> void:
 	_flush_float_queued = false
-	if _unhandled_cash_delta > 0:
-		var amount := _unhandled_cash_delta
-		_unhandled_cash_delta = 0
-		_spawn_floating_cash(amount, _fallback_float_screen_pos())
+	if _unhandled_cash_delta_bn.is_positive():
+		var amount_bn := _unhandled_cash_delta_bn.clone()
+		_unhandled_cash_delta_bn = BigNumberScript.zero()
+		_spawn_floating_cash(amount_bn, _fallback_float_screen_pos())
 
 
 func _on_stack_changed(_kind: String, count: int, capacity: int) -> void:
@@ -591,21 +698,29 @@ func _on_stack_changed(_kind: String, count: int, capacity: int) -> void:
 
 
 func _on_upgrade_changed(_id: String, _level: int) -> void:
-	_refresh_upgrade_button()
+	_flush_hud_refresh()
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null and player.has_method("get_stack_count"):
 		var cnt: int = int(player.get_stack_count(""))
 		_refresh_stack(cnt, Game.carry_capacity)
+
+
+func _on_sub_upgrade_completed(_sub_id: String = "") -> void:
+	_flush_hud_refresh()
 
 
 func _on_stage_changed(_stage_number: int, _stage_name: String, _is_transformation: bool) -> void:
 	_refresh_stage()
-	_refresh_upgrade_button()
-	_refresh_branches_badge()
+	_refresh_player_name()
+	_flush_hud_refresh()
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null and player.has_method("get_stack_count"):
 		var cnt: int = int(player.get_stack_count(""))
 		_refresh_stack(cnt, Game.carry_capacity)
+
+
+func _on_character_customized(_char_id: String, _skin_id: String, _outfit_id: String, _display_name: String) -> void:
+	_refresh_player_name()
 
 
 func _on_rush_hour_changed(active: bool, remaining_sec: float, multiplier: float) -> void:
@@ -627,10 +742,63 @@ func _on_daily_goals_updated() -> void:
 
 
 func _on_prestige_completed(_gen: int, _mult: float) -> void:
-	_refresh_branches_badge()
+	_flush_hud_refresh()
+
+
+func _on_upgrade_button_down() -> void:
+	_upgrade_held = true
+	_upgrade_hold_elapsed = 0.0
+	_upgrade_hold_repeat_accum = 0.0
+	_upgrade_hold_did_repeat = false
+
+
+func _on_upgrade_button_up() -> void:
+	_stop_upgrade_hold()
+
+
+func _stop_upgrade_hold() -> void:
+	_upgrade_held = false
+	_upgrade_hold_elapsed = 0.0
+	_upgrade_hold_repeat_accum = 0.0
+
+
+func _process_upgrade_hold(delta: float) -> void:
+	if _tracked_upgrade_id.is_empty() or not _upgrade_button.is_visible_in_tree() or _upgrade_button.disabled:
+		_stop_upgrade_hold()
+		return
+	if Game.is_upgrade_maxed(_tracked_upgrade_id) or not Game.is_upgrade_unlocked_for_level(_tracked_upgrade_id) or not Game.is_upgrade_requirements_met(_tracked_upgrade_id):
+		_stop_upgrade_hold()
+		return
+	var cost_bn := Game.upgrade_cost_bn(_tracked_upgrade_id)
+	if not Game.cash_bn.gte(cost_bn):
+		_stop_upgrade_hold()
+		return
+
+	_upgrade_hold_elapsed += delta
+	if _upgrade_hold_elapsed < HOLD_INITIAL_DELAY:
+		return
+
+	_upgrade_hold_repeat_accum += delta
+	while _upgrade_hold_repeat_accum >= HOLD_REPEAT_INTERVAL:
+		_upgrade_hold_repeat_accum -= HOLD_REPEAT_INTERVAL
+		if Game.buy_upgrade(_tracked_upgrade_id):
+			_upgrade_hold_did_repeat = true
+			if _tracked_upgrade_id.is_empty() or Game.is_upgrade_maxed(_tracked_upgrade_id):
+				_stop_upgrade_hold()
+				break
+			var next_cost := Game.upgrade_cost_bn(_tracked_upgrade_id)
+			if not Game.cash_bn.gte(next_cost):
+				_stop_upgrade_hold()
+				break
+		else:
+			_stop_upgrade_hold()
+			break
 
 
 func _on_upgrade_pressed() -> void:
+	if _upgrade_hold_did_repeat:
+		_upgrade_hold_did_repeat = false
+		return
 	if not _tracked_upgrade_id.is_empty():
 		Game.buy_upgrade(_tracked_upgrade_id)
 
@@ -658,7 +826,7 @@ func _fallback_float_screen_pos() -> Vector2:
 	return Vector2(_wallet.global_position.x + _wallet.size.x * 0.5, _wallet.global_position.y + _wallet.size.y + 36.0)
 
 
-func _spawn_floating_cash(amount: int, screen_pos: Vector2) -> void:
+func _spawn_floating_cash(amount_val: Variant, screen_pos: Vector2) -> void:
 	var idx: int = _float_cursor
 	_float_cursor = (_float_cursor + 1) % FLOAT_POOL_SIZE
 
@@ -667,7 +835,7 @@ func _spawn_floating_cash(amount: int, screen_pos: Vector2) -> void:
 	if prev_tween != null and prev_tween.is_valid():
 		prev_tween.kill()
 
-	lbl.text = "+%s" % Game.format_number(amount)
+	lbl.text = "+%s" % Game.format_number(amount_val)
 	lbl.reset_size()
 	var half_w: float = maxf(60.0, lbl.size.x * 0.5)
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size

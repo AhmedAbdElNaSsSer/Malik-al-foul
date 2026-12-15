@@ -1,15 +1,20 @@
 extends Node3D
 ## Pooled manager for all autonomous helper workers and the Conveyor Belt (group: "helpers").
-## Connects to Game signals to activate/deactivate helpers and reposition them per stage layout.
+## Connects to Game signals to activate/deactivate helpers, wipe on prestige, and reposition per stage layout (1..16).
 
 const HelperWorkerScript := preload("res://scripts/helpers/helper_worker.gd")
 const ConveyorBeltScript := preload("res://scripts/helpers/conveyor_belt.gd")
 const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
 
 const WORKER_ROLES: Array[String] = [
+	"cook",
 	"shop_boy",
 	"server",
+	"cleaner",
+	"tea_boy",
 	"waiter",
+	"fryer_chef",
+	"cashier",
 	"manager_bakery",
 	"manager_cart",
 	"manager_kitchen",
@@ -73,6 +78,8 @@ func _connect_game_signals() -> void:
 		game.connect("stage_changed", _on_stage_changed)
 	if game.has_signal("upgrade_changed") and not game.is_connected("upgrade_changed", _on_upgrade_changed):
 		game.connect("upgrade_changed", _on_upgrade_changed)
+	if game.has_signal("prestige_completed") and not game.is_connected("prestige_completed", _on_prestige_completed):
+		game.connect("prestige_completed", _on_prestige_completed)
 
 
 func _on_helper_unlocked(_helper_id: String, _level: int) -> void:
@@ -92,8 +99,39 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 	refresh_helpers()
 
 
+func _on_prestige_completed(_generation: int = 0, _multiplier: float = 1.0) -> void:
+	reset_for_prestige()
+
+
+func reset_for_prestige() -> void:
+	for role_id in WORKER_ROLES:
+		var w: HelperWorkerScript = _workers.get(role_id, null)
+		if w != null:
+			w.clear_for_prestige()
+
+	var tree := get_tree()
+	if tree != null:
+		var loop_node := tree.get_first_node_in_group("loop")
+		if loop_node != null and loop_node.has_method("get_cooking"):
+			var cooking: Node = loop_node.call("get_cooking")
+			if cooking != null and cooking.has_method("set_cook_helper_present"):
+				cooking.call("set_cook_helper_present", false)
+
+	if _conveyor != null:
+		_conveyor.clear_all_items()
+
+	refresh_helpers()
+
+
+func _get_max_stage() -> int:
+	var game := get_node_or_null("/root/Game")
+	if game != null and game.has_method("get_max_stage_count"):
+		return maxi(1, int(game.call("get_max_stage_count")))
+	return 16
+
+
 func _apply_stage_layout(stage_num: int) -> void:
-	_current_stage = clampi(stage_num, 1, 10)
+	_current_stage = clampi(stage_num, 1, _get_max_stage())
 	var layout: Dictionary = StageLayoutsScript.get_layout(_current_stage)
 
 	for role_id in WORKER_ROLES:
@@ -108,7 +146,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 func refresh_helpers() -> void:
 	var game := get_node_or_null("/root/Game")
 	if game != null and game.has_method("get_stage_number"):
-		_current_stage = clampi(int(game.call("get_stage_number")), 1, 10)
+		_current_stage = clampi(int(game.call("get_stage_number")), 1, _get_max_stage())
 
 	for role_id in WORKER_ROLES:
 		var w: HelperWorkerScript = _workers.get(role_id, null)
@@ -137,6 +175,7 @@ func refresh_helpers() -> void:
 		_conveyor.set_active(conv_unlocked, conv_lvl)
 		if conv_unlocked:
 			_conveyor.update_level(conv_lvl)
+		_conveyor.refresh_machine_visibility()
 
 
 func _resolve_game_helper_id(role_id: String) -> String:

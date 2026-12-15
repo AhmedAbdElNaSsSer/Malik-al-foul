@@ -105,7 +105,7 @@ var _base_assembly_max_tray: int = 12
 var _base_taameya_interval: float = 0.24
 var _min_taameya_interval: float = 0.10
 
-var _income_slope_a: float = 0.25
+var _income_slope_a: float = 0.08
 var _milestones_cfg: Array = [
 	{"level": 10, "mult": 2.0},
 	{"level": 25, "mult": 2.0},
@@ -114,6 +114,7 @@ var _milestones_cfg: Array = [
 var _prestige_star_divisor: float = 5000000.0
 var _prestige_star_coeff: float = 3.0
 var _prestige_star_bonus: float = 0.10
+var _final_pad_station_gate_share: float = 0.6
 var _stage_cost_scale: Array = []
 var _stage_cost_growth_r: Array = []
 var _stage_price_mult: Array = []
@@ -377,6 +378,33 @@ func debug_jump_to_stage(stage_num: int, give_cash: Variant = 0) -> void:
 	stage_changed.emit(current_stage, _stage_name, true)
 
 
+func get_stage_station_upgrade_progress(stage_num: int) -> Dictionary:
+	var s: int = clampi(stage_num, 1, get_max_stage_count())
+	var stage_cap: int = int(get_stage_config(s).get("station_levels", 13))
+	var bought: int = 0
+	var total_available: int = 0
+	for st_id_var in _stations_cfg.keys():
+		var st_id: String = str(st_id_var)
+		var st_cfg: Dictionary = _stations_cfg[st_id_var]
+		var unlock_s: int = maxi(1, int(st_cfg.get("unlock_stage", st_cfg.get("unlock_level", 1))))
+		if unlock_s > s:
+			continue
+		var st_max_lvl: int = mini(int(st_cfg.get("max_level", 13)), stage_cap)
+		var levels_per_axis: int = maxi(0, st_max_lvl - 1)
+		var axes: Dictionary = st_cfg.get("axes", {})
+		for axis_var in axes.keys():
+			var axis: String = str(axis_var)
+			total_available += levels_per_axis
+			var cur_lvl: int = station_level(st_id, axis)
+			bought += clampi(cur_lvl - 1, 0, levels_per_axis)
+	var ratio: float = float(bought) / float(total_available) if total_available > 0 else 1.0
+	return {
+		"bought": bought,
+		"total": total_available,
+		"ratio": ratio,
+	}
+
+
 func are_requirements_met(reqs: Array) -> bool:
 	for req_var in reqs:
 		if not (req_var is Dictionary):
@@ -405,6 +433,12 @@ func are_requirements_met(reqs: Array) -> bool:
 			"stage":
 				var req_stage: int = int(req.get("stage", req_lvl))
 				if max_stage_unlocked < req_stage:
+					return false
+			"station_upgrades_share":
+				var gate_stage: int = maxi(1, int(req.get("stage", current_stage)))
+				var gate_share: float = float(req.get("share", _final_pad_station_gate_share))
+				var prog := get_stage_station_upgrade_progress(gate_stage)
+				if float(prog.get("ratio", 0.0)) + 1e-6 < gate_share:
 					return false
 	return true
 
@@ -447,6 +481,15 @@ func get_missing_requirements(reqs: Array) -> Array[String]:
 				var req_stage: int = int(req.get("stage", req_lvl))
 				if max_stage_unlocked < req_stage:
 					missing.append("المرحلة %s" % format_number(req_stage))
+			"station_upgrades_share":
+				var gate_stage: int = maxi(1, int(req.get("stage", current_stage)))
+				var gate_share: float = float(req.get("share", _final_pad_station_gate_share))
+				var prog := get_stage_station_upgrade_progress(gate_stage)
+				var ratio: float = float(prog.get("ratio", 0.0))
+				if ratio + 1e-6 < gate_share:
+					var pct_have: int = int(floor(ratio * 100.0 + 1e-6))
+					var pct_req: int = int(round(gate_share * 100.0))
+					missing.append("ترقيات المحطات %d%% / %d%%" % [pct_have, pct_req])
 	return missing
 
 
@@ -461,6 +504,16 @@ func is_sub_upgrade_completed(sub_id: String) -> bool:
 	return bool(_completed_sub_upgrades.get(sub_id, false))
 
 
+func _get_early_cost_mult(cfg: Dictionary, s: int) -> float:
+	if s <= 2 and cfg.has("stage_1_2_mult"):
+		return maxf(0.01, float(cfg["stage_1_2_mult"]))
+	if s == 1 and cfg.has("stage_1_mult"):
+		return maxf(0.01, float(cfg["stage_1_mult"]))
+	if s <= 2 and cfg.has("early_mult"):
+		return maxf(0.01, float(cfg["early_mult"]))
+	return 1.0
+
+
 func sub_upgrade_cost_bn(sub_id: String) -> BigNumberScript:
 	var cfg: Dictionary = _sub_upgrades_cfg.get(sub_id, {})
 	if cfg.is_empty():
@@ -468,7 +521,8 @@ func sub_upgrade_cost_bn(sub_id: String) -> BigNumberScript:
 	var base_cost: float = float(cfg.get("base_cost", 40))
 	var s: int = maxi(1, max_stage_unlocked)
 	var scale: float = get_stage_cost_scale(s) if bool(cfg.get("use_stage_cost_scale", true)) else 1.0
-	return BigNumberScript.from_float(base_cost * scale).round5()
+	var early_m: float = _get_early_cost_mult(cfg, s)
+	return BigNumberScript.from_float(base_cost * scale * early_m).round5()
 
 
 func sub_upgrade_cost(sub_id: String) -> int:
@@ -528,11 +582,12 @@ func upgrade_cost_bn(id: String) -> BigNumberScript:
 	var s: int = maxi(1, max_stage_unlocked)
 	var base_cost: float = float(cfg.get("base_cost", 40))
 	var scale: float = get_stage_cost_scale(s) if bool(cfg.get("use_stage_cost_scale", true)) else 1.0
+	var early_m: float = _get_early_cost_mult(cfg, s)
 	var cfg_growth: float = float(cfg.get("growth", 1.35))
 	var r: float = float(cfg["growth_override"]) if cfg.has("growth_override") else maxf(cfg_growth, get_stage_cost_growth_r(s))
 	var lvl: int = upgrade_level(id)
 	var n: int = maxi(1, lvl + 1) if _is_specialty_upgrade(id) else maxi(1, lvl)
-	var base_scaled := BigNumberScript.from_float(base_cost * scale)
+	var base_scaled := BigNumberScript.from_float(base_cost * scale * early_m)
 	var mult := BigNumberScript.from_float(r).pow_float(float(n - 1))
 	return base_scaled.mul(mult).round5()
 
@@ -616,10 +671,11 @@ func station_upgrade_cost_bn(station_id: String, axis: String) -> BigNumberScrip
 	var base_cost: float = float(axis_cfg.get("base_cost", 50))
 	var s: int = maxi(1, max_stage_unlocked)
 	var scale: float = get_stage_cost_scale(s)
+	var early_m: float = _get_early_cost_mult(axis_cfg, s) if (axis_cfg.has("early_mult") or axis_cfg.has("stage_1_2_mult") or axis_cfg.has("stage_1_mult")) else _get_early_cost_mult(st_cfg, s)
 	var cfg_growth: float = float(axis_cfg.get("growth", 1.35))
 	var r: float = maxf(cfg_growth, get_stage_cost_growth_r(s))
 	var n: int = maxi(1, station_level(station_id, axis))
-	var base_scaled := BigNumberScript.from_float(base_cost * scale)
+	var base_scaled := BigNumberScript.from_float(base_cost * scale * early_m)
 	var mult := BigNumberScript.from_float(r).pow_float(float(n - 1))
 	return base_scaled.mul(mult).round5()
 
@@ -712,6 +768,11 @@ func get_item_price_bn(item_kind: String) -> BigNumberScript:
 			var ulvl: int = upgrade_level(str(up_id))
 			if ulvl > 0:
 				specialty_bonus += float(ulvl) * float(ucfg.get("price_bonus", 0.0))
+	for sub_id in _completed_sub_upgrades.keys():
+		if bool(_completed_sub_upgrades[sub_id]):
+			var scfg: Dictionary = _sub_upgrades_cfg.get(sub_id, {})
+			if scfg.has("price_bonus"):
+				specialty_bonus += float(scfg.get("price_bonus", 0.0))
 	var specialty_mult: float = 1.0 + specialty_bonus
 
 	var decor_mult: float = get_decor_bonus_mult()
@@ -747,9 +808,10 @@ func helper_upgrade_cost_bn(helper_id: String) -> BigNumberScript:
 	var base_cost: float = float(cfg.get("base_cost", 100))
 	var s: int = maxi(1, max_stage_unlocked)
 	var scale: float = get_stage_cost_scale(s)
+	var early_m: float = _get_early_cost_mult(cfg, s)
 	var r: float = maxf(1.4, get_stage_cost_growth_r(s))
 	var n: int = maxi(1, helper_level(helper_id) + 1)
-	var base_scaled := BigNumberScript.from_float(base_cost * scale)
+	var base_scaled := BigNumberScript.from_float(base_cost * scale * early_m)
 	var mult := BigNumberScript.from_float(r).pow_float(float(n - 1))
 	return base_scaled.mul(mult).round5()
 
@@ -820,7 +882,7 @@ func _sync_helper_unlock_pads(helper_id: String) -> void:
 		if pcfg is Dictionary and str((pcfg as Dictionary).get("helper_id", "")) == helper_id:
 			if not bool(_completed_pads.get(pid, false)):
 				_completed_pads[pid] = true
-				_pad_paid[pid] = pad_cost(pid)
+				_pad_paid[pid] = pad_cost_bn(pid)
 				var st_unlock: String = str((pcfg as Dictionary).get("station_unlock", ""))
 				if not st_unlock.is_empty():
 					_unlocked_stations[st_unlock] = true
@@ -848,7 +910,8 @@ func decor_cash_cost_bn(stage_num: int, decor_id: String) -> BigNumberScript:
 	var s: int = maxi(1, maxi(stage_num, max_stage_unlocked))
 	var base_cost: float = float(cfg.get("cash_cost", 100)) * float(s)
 	var scale: float = get_stage_cost_scale(s)
-	return BigNumberScript.from_float(base_cost * scale).round5()
+	var early_m: float = _get_early_cost_mult(cfg, s)
+	return BigNumberScript.from_float(base_cost * scale * early_m).round5()
 
 
 func decor_cash_cost(stage_num: int, decor_id: String) -> int:
@@ -893,20 +956,21 @@ func get_decor_bonus_mult() -> float:
 	return 1.0 + bonus
 
 
-func pad_cost(id: String) -> int:
-	var cfg: Dictionary = _pads_cfg.get(id, {})
-	return int(cfg.get("cost", 40))
-
-
 func pad_cost_bn(id: String) -> BigNumberScript:
-	return BigNumberScript.from_int(pad_cost(id))
+	var cfg: Dictionary = _pads_cfg.get(id, {})
+	var bn := BigNumberScript.from_variant(cfg.get("cost", 40))
+	return bn if bn.is_positive() else BigNumberScript.from_int(40)
+
+
+func pad_cost(id: String) -> int:
+	return pad_cost_bn(id).to_int()
 
 
 func complete_pad(id: String) -> void:
 	if bool(_completed_pads.get(id, false)):
 		return
 	_completed_pads[id] = true
-	_pad_paid[id] = pad_cost(id)
+	_pad_paid[id] = pad_cost_bn(id)
 
 	var cfg: Dictionary = _pads_cfg.get(id, {})
 
@@ -1444,7 +1508,10 @@ func load_game() -> void:
 	if data.has("pad_paid") and data["pad_paid"] is Dictionary:
 		var saved_paid: Dictionary = data["pad_paid"]
 		for key in saved_paid.keys():
-			_pad_paid[str(key)] = maxi(0, BigNumberScript.from_variant(saved_paid[key]).to_int())
+			var paid_bn := BigNumberScript.from_variant(saved_paid[key])
+			if paid_bn.mantissa < 0.0:
+				paid_bn = BigNumberScript.zero()
+			_pad_paid[str(key)] = paid_bn
 
 	if data.has("daily_streak"):
 		_daily_streak = maxi(0, int(data["daily_streak"]))
@@ -1782,14 +1849,16 @@ func _load_economy() -> void:
 	_base_collect_radius = float(cfg.get("base_collect_radius", 2.0))
 	_base_tool_power = float(cfg.get("base_tool_power", 1.0))
 
-	if cfg.has("economy_tuning_placeholders") and cfg["economy_tuning_placeholders"] is Dictionary:
-		var t_cfg: Dictionary = cfg["economy_tuning_placeholders"]
-		_income_slope_a = float(t_cfg.get("income_slope_a", 0.25))
+	var t_cfg_var: Variant = cfg.get("economy_tuning_placeholders", cfg.get("economy_tuning", null))
+	if t_cfg_var is Dictionary:
+		var t_cfg: Dictionary = t_cfg_var
+		_income_slope_a = float(t_cfg.get("income_slope_a", 0.08))
 		if t_cfg.has("milestones") and t_cfg["milestones"] is Array:
 			_milestones_cfg = (t_cfg["milestones"] as Array).duplicate(true)
 		_prestige_star_divisor = float(t_cfg.get("prestige_star_divisor", 5000000.0))
 		_prestige_star_coeff = float(t_cfg.get("prestige_star_coeff", 3.0))
 		_prestige_star_bonus = float(t_cfg.get("prestige_star_bonus_per_star", 0.10))
+		_final_pad_station_gate_share = float(t_cfg.get("final_pad_station_gate_share", 0.6))
 		if t_cfg.has("stage_cost_scale") and t_cfg["stage_cost_scale"] is Array:
 			_stage_cost_scale = (t_cfg["stage_cost_scale"] as Array).duplicate()
 		if t_cfg.has("stage_cost_growth_r") and t_cfg["stage_cost_growth_r"] is Array:
@@ -1903,7 +1972,7 @@ func _set_default_economy() -> void:
 	assembly_max_tray = 12
 	_base_taameya_interval = 0.24
 	_min_taameya_interval = 0.10
-	_income_slope_a = 0.25
+	_income_slope_a = 0.08
 	_milestones_cfg = [
 		{"level": 10, "mult": 2.0},
 		{"level": 25, "mult": 2.0},
@@ -1912,6 +1981,7 @@ func _set_default_economy() -> void:
 	_prestige_star_divisor = 5000000.0
 	_prestige_star_coeff = 3.0
 	_prestige_star_bonus = 0.10
+	_final_pad_station_gate_share = 0.6
 	_stage_cost_scale = []
 	_stage_cost_growth_r = []
 	_stage_price_mult = []

@@ -30,14 +30,14 @@ This document describes the data-driven economy configuration in `data/economy.j
 
 ---
 
-## 2. `economy_tuning_placeholders` Block
+## 2. `economy_tuning_placeholders` Block (Tuned Round 2 Curve)
 
-To fit final balance curves for a 50h+ progression across 6 prestige generations and 16 stages, drop fitted values directly into `economy_tuning_placeholders`:
+`data/economy.json` stores the Round 2 fitted balance curves inside `economy_tuning_placeholders` (also read from `economy_tuning` if present) for a **50h+ / 6-generation / 16-stage** progression:
 
 ```json
 "economy_tuning_placeholders": {
-  "_note": "PLACEHOLDER tuning numbers — drop in final fitted numbers here for 50h+ / 6 generations / 16 stages.",
-  "income_slope_a": 0.25,
+  "_note": "Tuned Round 2 numbers (economy_numbers_r2.md + headless economy_sim.gd fit for >=50h across 6 gens / 16 stages, <5m first helper, <=20m max gap).",
+  "income_slope_a": 0.05,
   "milestones": [
     { "level": 10, "mult": 2.0 },
     { "level": 25, "mult": 2.0 },
@@ -45,14 +45,27 @@ To fit final balance curves for a 50h+ progression across 6 prestige generations
   ],
   "prestige_star_divisor": 5000000,
   "prestige_star_coeff": 3.0,
-  "prestige_star_bonus_per_star": 0.10,
-  "stage_cost_scale": [1.0, 1.0, 1.8, ...],
-  "stage_cost_growth_r": [1.35, 1.35, 1.4, ...],
-  "stage_price_mult": [1.0, 1.5, 2.2, ...]
+  "prestige_star_bonus_per_star": 0.1,
+  "final_pad_station_gate_share": 0.6,
+  "stage_cost_scale": [
+    0.5, 5.2, 38.0, 20.4, 174.0, 81.0, 1775.0, 5061.0, 1547.0, 29364.0,
+    249594.0, 2121549.0, 18033166.5, 153281915.2, 1302896279.6, 11074618376.8
+  ],
+  "stage_cost_growth_r": [
+    1.45, 1.45, 1.50, 1.55, 1.60, 1.65, 1.70, 1.70,
+    1.75, 1.75, 1.75, 1.75, 1.75, 1.75, 1.75, 1.75
+  ],
+  "stage_price_mult": [
+    1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.06,
+    1.18, 1.65, 3.5, 9.5, 21.0, 58.0, 135.0, 285.0
+  ]
 }
 ```
 
 - `stage_cost_scale`, `stage_cost_growth_r`, and `stage_price_mult` each hold 16 entries (1-indexed at runtime via `stage_num - 1`).
+- Stages 1..10 `stage_cost_scale` and Stages 1..16 `stage_cost_growth_r` match `design_ref/economy_numbers_r2.md`; Stages 11..16 `stage_cost_scale` grow geometrically (`x8.5` per stage starting from Stage 10 `29364.0`).
+- `final_pad_station_gate_share` (`0.6`) sets the required ratio of bought station upgrade levels for every stage's final transform pad.
+- Station `max_level` is `13` (`is_station_upgrade_maxed` enforces `mini(station_max_level, stage_cap)`, with per-stage `station_levels` `[6, 7, 8, 9, 10, 11, 11, 12, 12, 13, 13, 13, 13, 13, 13, 13]`).
 - `Game` reads these arrays at startup in `_load_economy()`, falling back to per-stage `cost_scale`, `cost_growth_r`, and `price_mult` if an array is shorter than `stages.size()`.
 
 ---
@@ -66,11 +79,12 @@ All monetary computations use `BigNumber` (`mantissa: float`, `exponent: int`) s
 All upgrade, station, helper, sub-upgrade, and decor costs scale by **`s = max(1, max_stage_unlocked)`** (never `current_stage`, preventing stage-switching cost exploits):
 
 ```text
-cost(n) = round5( base_cost * stage_cost_scale[s] * r^(n - 1) )
+cost(n) = round5( base_cost * stage_cost_scale[s] * early_mult * r^(n - 1) )
 ```
 
 Where:
 - `stage_cost_scale[s]` is `1.0` if the config sets `"use_stage_cost_scale": false` (e.g., `more_customers` keeps its exact `1:2:4:8` ladder `50 -> 100 -> 200 -> 400`).
+- `early_mult` is an optional per-item multiplier (`"stage_1_2_mult"`, `"early_mult"` for `s <= 2`, or `"stage_1_mult"` for `s == 1`; defaults to `1.0`).
 - `r` is `growth_override` if specified (e.g. `2.0` on `more_customers`), otherwise `max(cfg_growth, stage_cost_growth_r[s])` (or `max(1.4, stage_cost_growth_r[s])` for helpers).
 - `n` is the 1-based purchase index:
   - 1-based tracks (`upgrades` except specialty, `stations`): `n = current_level` (so first purchase at level 1 uses `r^0 = 1`).
@@ -100,7 +114,7 @@ Where:
 - `milestone_mult(lvl)` multiplies by every entry in `milestones` where `lvl >= milestone.level` (`x2` at 10, `x4` at 25, `x8` at 50).
 - `other_quality_mult` adds `0.04 * (counter:quality - 1)` plus (for `sandwich`) `0.06 * (bakery:quality - 1) + 0.06 * (taameya:quality - 1)`.
 - `manager_mult` adds `0.05 * manager_bakery + 0.06 * manager_cart + 0.06 * cashier`.
-- `specialty_mult`, `decor_mult`, `rush_mult`, and `prestige_mult` apply multiplicatively.
+- `specialty_mult`, `decor_mult`, `rush_mult`, and `prestige_mult` apply multiplicatively (`specialty_mult` includes both specialty `upgrades` and completed `sub_upgrades` that specify `"price_bonus"`).
 
 ### 3.3 Prestige Stars & Multiplier
 
@@ -130,9 +144,10 @@ Pads, main upgrades, and sub-upgrades all support a uniform `requires` array eva
 | `"helper"` | `id`, optional `level` (default `1`) | `helper_level(id) >= level` |
 | `"pad"` | `id` | `is_pad_completed(id)` |
 | `"stage"` | `stage` or `level` | `max_stage_unlocked >= stage` |
+| `"station_upgrades_share"` | `stage` (default `current_stage`), `share` (default `0.6`) | `bought_station_levels / total_stage_station_levels >= share` |
 
-- **Transform / Final Pads**: Every stage's 4th pad sets `"is_final_pad": true` and lists its stage's 3 earlier pads in `"requires"`.
-- **Sub-Upgrades**: Defined under `"sub_upgrades"` with `parent_upgrade`, `base_cost`, `unlock_level`, `bonus_desc`, and `requires[]`. Main upgrades such as `tool_power`, `foul_oil`, `shakshuka_menu`, `ghee_foul_menu`, and `royal_menu` enforce their sub-upgrades in both `buy_upgrade()` and `get_cheapest_upgrade_id()`.
+- **Transform / Final Pads**: Every stage's 4th pad sets `"is_final_pad": true` and lists both its stage's 3 earlier `"pad"` entries AND `{"type": "station_upgrades_share", "stage": N, "share": 0.6}` in `"requires"`. When below 60%, `get_missing_requirements()` outputs `"ترقيات المحطات X% / 60%"` with Latin digits.
+- **Sub-Upgrades**: Defined under `"sub_upgrades"` with `parent_upgrade`, `base_cost`, `unlock_level`, optional `price_bonus`, `bonus_desc`, and `requires[]`. Main upgrades such as `tool_power`, `foul_oil`, `shakshuka_menu`, `ghee_foul_menu`, and `royal_menu` enforce their prerequisite sub-upgrades in both `buy_upgrade()` and `get_cheapest_upgrade_id()`. Additional stage-unlocked minor sub-upgrades bridge affordability gaps between major pads and station upgrades across Stages 2..16.
 
 ---
 
@@ -201,3 +216,19 @@ When `load_game()` reads a file where `save_version < 2` (or missing):
 3. `total_stars_earned` is initialized from `prestige_currency` if absent.
 4. `completed_sub_upgrades` defaults to `{}` and `character` defaults to `("المعلم", "moallem", "warm", "classic")`.
 5. `save_game()` is called immediately to upgrade the on-disk save file to `save_version: 2`.
+
+---
+
+## 8. Headless Economy Simulation (`logs/economy_sim.gd`)
+
+Verified via `Godot_v4.8-stable_win64_console.exe --headless --path D:\game --script D:\game\logs\economy_sim.gd` across 6 prestige generations (`Gen 1 -> Stage 8`, `Gen 2 -> Stage 10`, `Gen 3 -> Stage 12`, `Gen 4 -> Stage 14`, `Gen 5 -> Stage 15`, `Gen 6 -> Stage 16`):
+
+- **Time to first helper (`cook`, Stage 1)**: `1.55 min` (`< 5.0 min` target)
+- **Longest affordability gap**: `18.24 min` (`<= 20.0 min` target)
+- **Total active play time (6 prestige generations / 16 stages)**: `53.03 hours` (`>= 50.0 hours` target)
+  - Gen 1 (Stage 8): `6.09 h` (17 stars)
+  - Gen 2 (Stage 10): `8.59 h` (94 stars)
+  - Gen 3 (Stage 12): `9.78 h` (370 stars)
+  - Gen 4 (Stage 14): `11.72 h` (1,330 stars)
+  - Gen 5 (Stage 15): `8.15 h` (2,991 stars)
+  - Gen 6 (Stage 16): `8.70 h` (6,111 stars)

@@ -4,6 +4,7 @@ extends Control
 ## Styled with tin-plaque palette, RTL Arabic labels, Latin Inter digits, and CoinIcon on rewards.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 const SmoothScrollScript := preload("res://scripts/ui/smooth_scroll_container.gd")
 
@@ -280,12 +281,12 @@ func _rebuild_goals() -> void:
 			continue
 		var g: Dictionary = g_var
 		var desc_ar: String = str(g.get("label", ""))
-		var progress: int = int(g.get("progress", 0))
-		var target: int = maxi(1, int(g.get("target", 1)))
-		var reward_cash: int = int(g.get("reward_cash", 50))
+		var progress_bn := BigNumberScript.from_variant(g.get("progress", 0))
+		var target_bn := BigNumberScript.max_bn(BigNumberScript.from_variant(g.get("target", 1)), BigNumberScript.from_int(1))
+		var reward_cash_bn := BigNumberScript.from_variant(g.get("reward_cash", 50))
 		var reward_tokens: int = int(g.get("reward_tokens", 1))
 		var claimed: bool = bool(g.get("claimed", false))
-		var ready: bool = (not claimed) and (progress >= target)
+		var ready: bool = (not claimed) and progress_bn.gte(target_bn)
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -350,7 +351,7 @@ func _rebuild_goals() -> void:
 		cash_row.add_child(coin)
 
 		var rew_cash_lbl := Label.new()
-		rew_cash_lbl.text = Game.format_number(reward_cash)
+		rew_cash_lbl.text = Game.format_number(reward_cash_bn)
 		UIStyle.style_label(rew_cash_lbl, _fonts.get("inter"), 24, UIStyle.INK, false)
 		cash_row.add_child(rew_cash_lbl)
 
@@ -387,18 +388,20 @@ func _rebuild_goals() -> void:
 		prog_row.add_theme_constant_override("separation", 12)
 		info_vbox.add_child(prog_row)
 
+		var clamped_prog_bn := BigNumberScript.min_bn(progress_bn, target_bn)
 		var prog_lbl := Label.new()
-		prog_lbl.text = "%s / %s" % [Game.format_number(mini(progress, target)), Game.format_number(target)]
+		prog_lbl.text = "%s / %s" % [Game.format_number(clamped_prog_bn), Game.format_number(target_bn)]
 		UIStyle.style_label(prog_lbl, _fonts.get("inter"), 22, UIStyle.DARK_GREEN, false)
 		prog_row.add_child(prog_lbl)
 
+		var ratio: float = clampf(clamped_prog_bn.div(target_bn).to_float(), 0.0, 1.0)
 		var bar := ProgressBar.new()
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bar.custom_minimum_size = Vector2(0.0, 22.0)
 		bar.min_value = 0.0
-		bar.max_value = float(target)
-		bar.value = float(clampi(progress, 0, target))
+		bar.max_value = 100.0
+		bar.value = ratio * 100.0
 		bar.show_percentage = false
 		bar.add_theme_stylebox_override("background", _sb_bar_bg)
 		bar.add_theme_stylebox_override("fill", _sb_bar_fill)

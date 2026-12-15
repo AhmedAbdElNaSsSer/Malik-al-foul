@@ -20,9 +20,16 @@ signal daily_goals_updated()
 signal offline_earnings_ready(amount: int, elapsed_sec: int)
 signal prestige_completed(generation: int, multiplier: float)
 signal character_customized(char_id: String, skin_id: String, outfit_id: String, display_name: String)
+signal settings_changed(sound_enabled: bool, music_enabled: bool)
+signal game_loaded()
+signal game_reset()
+signal gameplay_entered(from_continue: bool)
 
 const ECONOMY_PATH := "res://data/economy.json"
 const SAVE_PATH := "user://save.json"
+const SAVE_TMP_PATH := "user://save.tmp.json"
+const SAVE_BAK_PATH := "user://save.bak.json"
+const SETTINGS_PATH := "user://settings.json"
 const SAVE_VERSION := 2
 const SAVE_FLUSH_INTERVAL_SEC := 6.0
 
@@ -171,12 +178,24 @@ var _save_dirty: bool = false
 var _save_accum: float = 0.0
 var _save_write_count: int = 0
 
+var sound_enabled: bool = true
+var music_enabled: bool = true
+var _in_main_menu: bool = false
+var _skip_menu_override: bool = false
+var _corrupt_backup_saved: bool = false
+
 
 func _ready() -> void:
 	_load_economy()
+	load_settings()
 	_init_daily_goals_if_needed()
 	_recalculate_stats()
-	load_game()
+	if should_skip_main_menu():
+		_in_main_menu = false
+		load_game(false)
+	else:
+		_in_main_menu = true
+		inspect_save_file()
 
 
 func _process(delta: float) -> void:
@@ -209,7 +228,189 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
-		flush_save_if_dirty()
+		if not _in_main_menu:
+			flush_save_if_dirty()
+
+
+func set_skip_main_menu(skip: bool) -> void:
+	_skip_menu_override = skip
+
+
+func should_skip_main_menu() -> bool:
+	if _skip_menu_override:
+		return true
+	var env_val: String = OS.get_environment("MALIK_SKIP_MENU").strip_edges().to_lower()
+	if env_val == "1" or env_val == "true" or env_val == "yes":
+		return true
+	for arg in OS.get_cmdline_args():
+		if arg == "--skip-menu" or arg == "--skip-main-menu":
+			return true
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--skip-menu" or arg == "--skip-main-menu":
+			return true
+	return false
+
+
+func is_in_main_menu() -> bool:
+	return _in_main_menu
+
+
+func set_in_main_menu(in_menu: bool) -> void:
+	_in_main_menu = in_menu
+
+
+func is_sound_enabled() -> bool:
+	return sound_enabled
+
+
+func is_music_enabled() -> bool:
+	return music_enabled
+
+
+func set_sound_enabled(enabled: bool) -> void:
+	if sound_enabled == enabled:
+		return
+	sound_enabled = enabled
+	save_settings()
+	settings_changed.emit(sound_enabled, music_enabled)
+
+
+func set_music_enabled(enabled: bool) -> void:
+	if music_enabled == enabled:
+		return
+	music_enabled = enabled
+	save_settings()
+	settings_changed.emit(sound_enabled, music_enabled)
+
+
+func save_settings() -> void:
+	var data := {
+		"sound_enabled": sound_enabled,
+		"music_enabled": music_enabled,
+	}
+	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data))
+		file.flush()
+
+
+func load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var file := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var raw := file.get_as_text()
+	if raw.strip_edges().is_empty():
+		return
+	var json := JSON.new()
+	if json.parse(raw) != OK or not (json.data is Dictionary):
+		return
+	var data: Dictionary = json.data
+	if data.has("sound_enabled"):
+		sound_enabled = bool(data["sound_enabled"])
+	if data.has("music_enabled"):
+		music_enabled = bool(data["music_enabled"])
+
+
+func _backup_corrupt_save(raw_text: String) -> void:
+	var bak := FileAccess.open(SAVE_BAK_PATH, FileAccess.WRITE)
+	if bak != null:
+		bak.store_string(raw_text)
+		bak.flush()
+		_corrupt_backup_saved = true
+
+
+func inspect_save_file() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return {"valid": false, "corrupt": false, "reason": "missing"}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return {"valid": false, "corrupt": false, "reason": "unreadable"}
+	var raw: String = file.get_as_text()
+	file = null
+	if raw.strip_edges().is_empty():
+		return {"valid": false, "corrupt": false, "reason": "empty"}
+
+	var json := JSON.new()
+	var err: int = json.parse(raw)
+	if err != OK or not (json.data is Dictionary):
+		_backup_corrupt_save(raw)
+		return {"valid": false, "corrupt": true, "reason": "parse_error"}
+
+	var data: Dictionary = json.data
+	if data.is_empty():
+		_backup_corrupt_save(raw)
+		return {"valid": false, "corrupt": true, "reason": "empty_object"}
+
+	var has_known_key: bool = (
+		data.has("save_version")
+		or data.has("version")
+		or data.has("cash")
+		or data.has("current_stage")
+	)
+	if not has_known_key:
+		_backup_corrupt_save(raw)
+		return {"valid": false, "corrupt": true, "reason": "missing_schema"}
+
+	if data.has("save_version") or data.has("version"):
+		var ver_raw: Variant = data.get("save_version", data.get("version", 1))
+		if not (ver_raw is int or ver_raw is float):
+			_backup_corrupt_save(raw)
+			return {"valid": false, "corrupt": true, "reason": "bad_version"}
+		var ver: int = int(ver_raw)
+		if ver < 1 or ver > SAVE_VERSION:
+			_backup_corrupt_save(raw)
+			return {"valid": false, "corrupt": true, "reason": "unsupported_version"}
+
+	if data.has("progress_started") and not bool(data["progress_started"]):
+		return {"valid": false, "corrupt": false, "reason": "not_started"}
+
+	var max_stages: int = get_max_stage_count()
+	var stg: int = clampi(int(data.get("current_stage", 1)), 1, max_stages)
+	var stg_name: String = str(get_stage_config(stg).get("name", "عربية الفول"))
+	var c_bn: BigNumberScript = BigNumberScript.from_variant(data.get("cash", 0))
+	if c_bn.mantissa < 0.0:
+		c_bn = BigNumberScript.zero()
+	var p_name: String = "المعلم"
+	if data.has("character") and data["character"] is Dictionary:
+		var ch_name: String = str((data["character"] as Dictionary).get("name", "المعلم")).strip_edges()
+		if not ch_name.is_empty():
+			p_name = ch_name
+
+	return {
+		"valid": true,
+		"corrupt": false,
+		"stage": stg,
+		"stage_name": stg_name,
+		"cash_bn": c_bn,
+		"cash_text": format_number(c_bn),
+		"player_name": p_name,
+	}
+
+
+func has_valid_save() -> bool:
+	return bool(inspect_save_file().get("valid", false))
+
+
+func flush_pending_offline_earnings() -> void:
+	if _in_main_menu:
+		return
+	if _pending_offline_cash_bn.is_positive():
+		offline_earnings_ready.emit(_pending_offline_cash, _pending_offline_elapsed)
+
+
+func notify_gameplay_entered(from_continue: bool) -> void:
+	_in_main_menu = false
+	gameplay_entered.emit(from_continue)
+	if from_continue:
+		call_deferred("flush_pending_offline_earnings")
+
+
+func start_new_game(write_fresh_save: bool = true) -> void:
+	reset_save()
+	if write_fresh_save:
+		save_game()
 
 
 func mark_dirty() -> void:
@@ -1360,7 +1561,7 @@ func notify_order(remaining: int) -> void:
 	order_changed.emit(remaining)
 
 
-func save_game() -> void:
+func save_game() -> bool:
 	var serialized_pad_paid := {}
 	for k in _pad_paid.keys():
 		serialized_pad_paid[str(k)] = BigNumberScript.from_variant(_pad_paid[k]).to_save_string()
@@ -1371,6 +1572,7 @@ func save_game() -> void:
 
 	var data := {
 		"save_version": SAVE_VERSION,
+		"progress_started": true,
 		"cash": cash_bn.to_save_string(),
 		"lifetime_earnings": lifetime_earnings_bn.to_save_string(),
 		"total_stars_earned": total_stars_earned,
@@ -1401,35 +1603,97 @@ func save_game() -> void:
 		},
 		"last_save_unix_time": int(Time.get_unix_time_from_system()),
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(data))
-		_save_write_count += 1
+	var json_text: String = JSON.stringify(data)
+	var tmp_file := FileAccess.open(SAVE_TMP_PATH, FileAccess.WRITE)
+	if tmp_file == null:
+		return false
+	tmp_file.store_string(json_text)
+	tmp_file.flush()
+	tmp_file = null
+
+	if not FileAccess.file_exists(SAVE_TMP_PATH):
+		return false
+
+	# Keep previous valid save in save.bak.json unless we are preserving a corrupt save backup
+	if FileAccess.file_exists(SAVE_PATH) and not _corrupt_backup_saved:
+		var prev_file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+		if prev_file != null:
+			var prev_text := prev_file.get_as_text()
+			prev_file = null
+			if not prev_text.strip_edges().is_empty():
+				var bak_file := FileAccess.open(SAVE_BAK_PATH, FileAccess.WRITE)
+				if bak_file != null:
+					bak_file.store_string(prev_text)
+					bak_file.flush()
+
+	var abs_tmp: String = ProjectSettings.globalize_path(SAVE_TMP_PATH)
+	var abs_save: String = ProjectSettings.globalize_path(SAVE_PATH)
+	var rename_err: int = DirAccess.rename_absolute(abs_tmp, abs_save)
+	if rename_err != OK:
+		if FileAccess.file_exists(SAVE_PATH):
+			DirAccess.remove_absolute(abs_save)
+		rename_err = DirAccess.rename_absolute(abs_tmp, abs_save)
+	if rename_err != OK:
+		var direct := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+		if direct == null:
+			return false
+		direct.store_string(json_text)
+		direct.flush()
+		if FileAccess.file_exists(SAVE_TMP_PATH):
+			DirAccess.remove_absolute(abs_tmp)
+
+	_corrupt_backup_saved = false
+	_save_write_count += 1
 	_save_dirty = false
 	_save_accum = 0.0
+	return true
 
 
-func load_game() -> void:
+func load_game(defer_offline_popup: bool = false) -> bool:
 	if not FileAccess.file_exists(SAVE_PATH):
-		return
+		return false
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if file == null:
-		return
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if not (parsed is Dictionary):
-		return
-	var data: Dictionary = parsed
-	var ver: int = int(data.get("save_version", 1))
+		return false
+	var raw: String = file.get_as_text()
+	file = null
+	if raw.strip_edges().is_empty():
+		return false
+	var json := JSON.new()
+	if json.parse(raw) != OK or not (json.data is Dictionary):
+		_backup_corrupt_save(raw)
+		return false
+	var data: Dictionary = json.data
+	if data.is_empty():
+		_backup_corrupt_save(raw)
+		return false
+	var ver: int = int(data.get("save_version", data.get("version", 1)))
+	if ver < 1 or ver > SAVE_VERSION:
+		_backup_corrupt_save(raw)
+		return false
 	var max_stages: int = get_max_stage_count()
+
+	_pending_offline_cash = 0
+	_pending_offline_cash_bn = BigNumberScript.zero()
+	_pending_offline_elapsed = 0
+	_rush_active = false
+	_rush_remaining = 0.0
+	_rush_mult = 1.0
+	_rush_cooldown = RUSH_COOLDOWN_SEC
 
 	if data.has("cash"):
 		cash_bn = BigNumberScript.from_variant(data["cash"])
 		if cash_bn.mantissa < 0.0:
 			cash_bn = BigNumberScript.zero()
 		_sync_cash_int()
+	else:
+		cash_bn = BigNumberScript.zero()
+		_sync_cash_int()
 
 	if data.has("current_stage"):
 		current_stage = clampi(int(data["current_stage"]), 1, max_stages)
+	else:
+		current_stage = 1
 	if data.has("max_stage_unlocked"):
 		max_stage_unlocked = clampi(int(data["max_stage_unlocked"]), current_stage, max_stages)
 	else:
@@ -1480,12 +1744,9 @@ func load_game() -> void:
 	if data.has("unlocked_decor") and data["unlocked_decor"] is Dictionary:
 		_unlocked_decor = (data["unlocked_decor"] as Dictionary).duplicate()
 
-	if data.has("decor_tokens"):
-		decor_tokens = maxi(0, int(data["decor_tokens"]))
-	if data.has("prestige_count"):
-		prestige_count = maxi(0, int(data["prestige_count"]))
-	if data.has("prestige_currency"):
-		prestige_currency = maxi(0, int(data["prestige_currency"]))
+	decor_tokens = maxi(0, int(data.get("decor_tokens", 0)))
+	prestige_count = maxi(0, int(data.get("prestige_count", 0)))
+	prestige_currency = maxi(0, int(data.get("prestige_currency", 0)))
 	if data.has("prestige_perks") and data["prestige_perks"] is Dictionary:
 		var saved_pp: Dictionary = data["prestige_perks"]
 		for key in saved_pp.keys():
@@ -1513,14 +1774,13 @@ func load_game() -> void:
 				paid_bn = BigNumberScript.zero()
 			_pad_paid[str(key)] = paid_bn
 
-	if data.has("daily_streak"):
-		_daily_streak = maxi(0, int(data["daily_streak"]))
-	if data.has("last_daily_day"):
-		_last_daily_day = maxi(0, int(data["last_daily_day"]))
-	if data.has("last_goals_day"):
-		_last_goals_day = maxi(0, int(data["last_goals_day"]))
+	_daily_streak = maxi(0, int(data.get("daily_streak", 0)))
+	_last_daily_day = maxi(0, int(data.get("last_daily_day", 0)))
+	_last_goals_day = maxi(0, int(data.get("last_goals_day", 0)))
 	if data.has("daily_goals") and data["daily_goals"] is Array:
 		_daily_goals = (data["daily_goals"] as Array).duplicate(true)
+	else:
+		_daily_goals.clear()
 	_init_daily_goals_if_needed()
 
 	if data.has("branch_passive_cash") and data["branch_passive_cash"] is Dictionary:
@@ -1531,6 +1791,10 @@ func load_game() -> void:
 				bn_val = BigNumberScript.zero()
 			_branch_passive_cash[int(key)] = bn_val
 
+	player_name = "المعلم"
+	player_character = "moallem"
+	player_skin = "warm"
+	player_outfit = "classic"
 	if data.has("character") and data["character"] is Dictionary:
 		var ch: Dictionary = data["character"]
 		var saved_name: String = str(ch.get("name", "المعلم")).strip_edges()
@@ -1543,8 +1807,12 @@ func load_game() -> void:
 		player_outfit = saved_outfit if _is_valid_preset_id(OUTFIT_PRESETS, saved_outfit) else "classic"
 
 	_recalculate_stats()
+	rush_hour_changed.emit(false, 0.0, 1.0)
+	game_loaded.emit()
 	cash_changed.emit(cash)
+	stage_changed.emit(current_stage, _stage_name, false)
 	character_customized.emit(player_character, player_skin, player_outfit, player_name)
+	daily_goals_updated.emit()
 
 	if data.has("last_save_unix_time"):
 		var last_ts: int = int(data["last_save_unix_time"])
@@ -1556,13 +1824,15 @@ func load_game() -> void:
 				_pending_offline_cash_bn = amount_bn
 				_pending_offline_cash = amount_bn.to_int()
 				_pending_offline_elapsed = mini(elapsed, _get_offline_cap_seconds())
-				offline_earnings_ready.emit.call_deferred(_pending_offline_cash, _pending_offline_elapsed)
+				if not defer_offline_popup and not _in_main_menu:
+					offline_earnings_ready.emit.call_deferred(_pending_offline_cash, _pending_offline_elapsed)
 
 	if ver < SAVE_VERSION:
 		save_game()
 	else:
 		_save_dirty = false
 		_save_accum = 0.0
+	return true
 
 
 func reset_save() -> void:
@@ -1617,13 +1887,19 @@ func reset_save() -> void:
 		"tool_power": 1,
 	}
 
+	_last_stack_kind = ""
+	_last_stack_count = 0
+
 	_load_economy()
 	_init_daily_goals_if_needed()
 	_recalculate_stats()
+	rush_hour_changed.emit(false, 0.0, 1.0)
+	game_reset.emit()
 	cash_changed.emit(cash)
 	stack_changed.emit(_last_stack_kind, _last_stack_count, carry_capacity)
 	stage_changed.emit(current_stage, _stage_name, false)
 	character_customized.emit(player_character, player_skin, player_outfit, player_name)
+	daily_goals_updated.emit()
 
 
 static func format_number(value: Variant) -> String:

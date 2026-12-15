@@ -188,7 +188,7 @@ static func build_modal_shell(
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	backdrop.add_child(center)
 
 	var panel := PanelContainer.new()

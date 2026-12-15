@@ -173,6 +173,10 @@ func _ready() -> void:
 			_game.connect("character_customized", Callable(self, "_on_character_customized"))
 		if _game.has_signal("prestige_completed"):
 			_game.connect("prestige_completed", Callable(self, "_on_prestige_completed"))
+		if _game.has_signal("game_reset"):
+			_game.connect("game_reset", Callable(self, "_on_game_reset"))
+		if _game.has_signal("game_loaded"):
+			_game.connect("game_loaded", Callable(self, "_on_game_loaded"))
 
 		var c_val: Variant = _game.get("player_character")
 		if c_val is String and not (c_val as String).is_empty():
@@ -384,6 +388,19 @@ func _on_character_customized(char_id: String, skin_id: String, outfit_id: Strin
 
 func _on_prestige_completed(_generation: int = 0, _multiplier: float = 1.0) -> void:
 	clear_stack()
+
+
+func _on_game_reset() -> void:
+	clear_stack()
+	velocity = Vector3.ZERO
+	global_position = Vector3(-0.3, 0.0, -1.6)
+	_update_tool_visual()
+
+
+func _on_game_loaded() -> void:
+	clear_stack()
+	velocity = Vector3.ZERO
+	_update_tool_visual()
 
 
 func get_current_character_id() -> String:

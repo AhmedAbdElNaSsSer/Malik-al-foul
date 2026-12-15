@@ -80,6 +80,10 @@ func _connect_game_signals() -> void:
 		game.connect("upgrade_changed", _on_upgrade_changed)
 	if game.has_signal("prestige_completed") and not game.is_connected("prestige_completed", _on_prestige_completed):
 		game.connect("prestige_completed", _on_prestige_completed)
+	if game.has_signal("game_reset") and not game.is_connected("game_reset", _on_game_reset):
+		game.connect("game_reset", _on_game_reset)
+	if game.has_signal("game_loaded") and not game.is_connected("game_loaded", _on_game_loaded):
+		game.connect("game_loaded", _on_game_loaded)
 
 
 func _on_helper_unlocked(_helper_id: String, _level: int) -> void:
@@ -100,6 +104,14 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 
 
 func _on_prestige_completed(_generation: int = 0, _multiplier: float = 1.0) -> void:
+	reset_for_prestige()
+
+
+func _on_game_reset() -> void:
+	reset_for_prestige()
+
+
+func _on_game_loaded() -> void:
 	reset_for_prestige()
 
 

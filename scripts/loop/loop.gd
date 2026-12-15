@@ -70,6 +70,10 @@ func _ready() -> void:
 			game.connect("helper_unlocked", _on_helper_unlocked)
 		if game.has_signal("prestige_completed") and not game.is_connected("prestige_completed", _on_prestige_completed):
 			game.connect("prestige_completed", _on_prestige_completed)
+		if game.has_signal("game_reset") and not game.is_connected("game_reset", _on_game_reset):
+			game.connect("game_reset", _on_game_reset)
+		if game.has_signal("game_loaded") and not game.is_connected("game_loaded", _on_game_loaded):
+			game.connect("game_loaded", _on_game_loaded)
 		var stage_num := 1
 		if game.has_method("get_stage_number"):
 			stage_num = maxi(1, int(game.call("get_stage_number")))
@@ -237,6 +241,16 @@ func _on_helper_unlocked(_helper_id: String = "", _level: int = 0) -> void:
 
 func _on_prestige_completed(_generation: int = 0, _multiplier: float = 1.0) -> void:
 	clear_all_cooked_food_and_cash()
+
+
+func _on_game_reset() -> void:
+	clear_all_cooked_food_and_cash()
+	_refresh_station_unlocks()
+
+
+func _on_game_loaded() -> void:
+	clear_all_cooked_food_and_cash()
+	_refresh_station_unlocks()
 
 
 func clear_all_cooked_food_and_cash() -> void:

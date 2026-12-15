@@ -12,6 +12,10 @@ const DailyGoalsDrawerScript := preload("res://scripts/ui/daily_goals_drawer.gd"
 const BranchMapDrawerScript := preload("res://scripts/ui/branch_map_drawer.gd")
 const OfflineModalScript := preload("res://scripts/ui/offline_modal.gd")
 const CharacterDrawerScript := preload("res://scripts/ui/character_drawer.gd")
+const MenuIconScript := preload("res://scripts/ui/menu_icon.gd")
+const MainMenuOverlayScript := preload("res://scripts/ui/main_menu_overlay.gd")
+const PauseSheetScript := preload("res://scripts/ui/pause_sheet.gd")
+const CreditsOverlayScript := preload("res://scripts/ui/credits_overlay.gd")
 
 const FLOAT_POOL_SIZE := 6
 const UI_REFRESH_INTERVAL := 0.12
@@ -89,6 +93,7 @@ var _rush_last_sec: int = -1
 var _side_menu: VBoxContainer
 var _side_buttons: Dictionary = {}
 var _side_badges: Dictionary = {}
+var _menu_button: Button
 
 var _zoom_controls: VBoxContainer
 var _zoom_in_btn: Button
@@ -101,6 +106,10 @@ var _daily_goals_drawer: Control
 var _branch_map_drawer: Control
 var _offline_modal: Control
 var _character_drawer: Control
+var _menu_layer: CanvasLayer
+var _main_menu: Control
+var _pause_sheet: Control
+var _credits_overlay: Control
 var _player_name_plaque: PanelContainer
 var _player_name_label: Label
 var _branch_badge_accum: float = 0.0
@@ -114,7 +123,9 @@ func _ready() -> void:
 	_setup_floating_pool()
 	_setup_rush_banner()
 	_setup_zoom_controls()
+	_setup_menu_button()
 	_setup_side_menu_and_drawers()
+	_setup_menu_overlays()
 
 	_last_cash_bn = Game.cash_bn.clone()
 	_refresh_stage()
@@ -133,6 +144,10 @@ func _ready() -> void:
 	Game.daily_goals_updated.connect(_on_daily_goals_updated)
 	Game.prestige_completed.connect(_on_prestige_completed)
 	Game.character_customized.connect(_on_character_customized)
+	if Game.has_signal("game_reset"):
+		Game.game_reset.connect(_on_game_reset_or_loaded)
+	if Game.has_signal("game_loaded"):
+		Game.game_loaded.connect(_on_game_reset_or_loaded)
 	if Game.has_signal("sub_upgrade_completed"):
 		Game.connect("sub_upgrade_completed", _on_sub_upgrade_completed)
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
@@ -143,6 +158,16 @@ func _ready() -> void:
 		_on_rush_hour_changed(true, Game._rush_remaining, Game.get_rush_multiplier())
 
 	call_deferred("_connect_world_signals")
+
+	if Game.has_method("should_skip_main_menu") and bool(Game.call("should_skip_main_menu")):
+		Game.set_in_main_menu(false)
+		_root.visible = true
+		if _main_menu != null:
+			_main_menu.call("close_menu")
+		if get_tree() != null:
+			get_tree().paused = false
+	else:
+		open_main_menu()
 
 
 func _process(delta: float) -> void:
@@ -279,6 +304,84 @@ func get_offline_modal() -> Control:
 
 func get_character_drawer() -> Control:
 	return _character_drawer
+
+
+func get_menu_button() -> Button:
+	return _menu_button
+
+
+func get_main_menu() -> Control:
+	return _main_menu
+
+
+func get_pause_sheet() -> Control:
+	return _pause_sheet
+
+
+func get_credits_overlay() -> Control:
+	return _credits_overlay
+
+
+func open_main_menu() -> void:
+	close_all_modals()
+	_stop_upgrade_hold()
+	if _joystick != null and _joystick.has_method("set_input_blocked"):
+		_joystick.call("set_input_blocked", true)
+	if Game.has_method("set_in_main_menu"):
+		Game.call("set_in_main_menu", true)
+	if _root != null:
+		_root.visible = false
+	if _pause_sheet != null:
+		_pause_sheet.call("close_sheet")
+	if _credits_overlay != null:
+		_credits_overlay.call("close_credits")
+	if _main_menu != null:
+		_main_menu.call("open_menu")
+	if get_tree() != null:
+		get_tree().paused = true
+
+
+func open_pause_sheet() -> void:
+	if _main_menu != null and _main_menu.visible:
+		return
+	close_all_modals()
+	_stop_upgrade_hold()
+	if _joystick != null and _joystick.has_method("set_input_blocked"):
+		_joystick.call("set_input_blocked", true)
+	if get_tree() != null:
+		get_tree().paused = true
+	if _pause_sheet != null:
+		_pause_sheet.call("open_sheet")
+
+
+func resume_gameplay() -> void:
+	if _pause_sheet != null:
+		_pause_sheet.call("close_sheet")
+	if _credits_overlay != null:
+		_credits_overlay.call("close_credits")
+	if get_tree() != null:
+		get_tree().paused = false
+	if _joystick != null and _joystick.has_method("set_input_blocked"):
+		_joystick.call("set_input_blocked", false)
+
+
+func open_credits() -> void:
+	if _credits_overlay != null:
+		_credits_overlay.call("open_credits")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _credits_overlay != null and _credits_overlay.visible:
+			return
+		if _main_menu != null and _main_menu.visible:
+			return
+		if _pause_sheet != null and _pause_sheet.visible:
+			return
+		if is_any_modal_open():
+			close_all_modals()
+		else:
+			open_pause_sheet()
 
 
 func _connect_world_signals() -> void:
@@ -506,15 +609,43 @@ func _on_zoom_out_pressed() -> void:
 		rig.call("step_zoom_out")
 
 
+func _setup_menu_button() -> void:
+	_menu_button = Button.new()
+	_menu_button.name = "MenuButton"
+	_menu_button.anchor_left = 1.0
+	_menu_button.anchor_right = 1.0
+	_menu_button.offset_left = -148.0
+	_menu_button.offset_top = 182.0
+	_menu_button.offset_right = -44.0
+	_menu_button.offset_bottom = 278.0
+	_menu_button.focus_mode = Control.FOCUS_NONE
+	UIStyle.apply_button_styles(
+		_menu_button,
+		UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 20, 4, 2, 4),
+		UIStyle.make_plaque_style(UIStyle.CART_CREAM, UIStyle.INK, 20, 4, 0, 2)
+	)
+	_menu_button.pressed.connect(open_pause_sheet)
+	_root.add_child(_menu_button)
+
+	var icon := MenuIconScript.new()
+	icon.name = "MenuIcon"
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.bar_color = UIStyle.INK
+	_menu_button.add_child(icon)
+
+	if _joystick != null and _joystick.has_method("register_blocked_control"):
+		_joystick.call("register_blocked_control", _menu_button)
+
+
 func _setup_side_menu_and_drawers() -> void:
 	_side_menu = VBoxContainer.new()
 	_side_menu.name = "SideMenu"
 	_side_menu.anchor_left = 1.0
 	_side_menu.anchor_right = 1.0
 	_side_menu.offset_left = -196.0
-	_side_menu.offset_top = 184.0
+	_side_menu.offset_top = 294.0
 	_side_menu.offset_right = -44.0
-	_side_menu.offset_bottom = 560.0
+	_side_menu.offset_bottom = 660.0
 	_side_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_side_menu.add_theme_constant_override("separation", 12)
 	_root.add_child(_side_menu)
@@ -549,6 +680,97 @@ func _setup_side_menu_and_drawers() -> void:
 	add_side_menu_button("daily_goals", "مهام", _toggle_daily_goals_drawer, UIStyle.TEAL, UIStyle.CREAM)
 	add_side_menu_button("branches", "فروع", _toggle_branch_map_drawer, UIStyle.GOLD, UIStyle.INK, "BranchesBtn")
 	add_side_menu_button("character", "شخصيتي", _toggle_character_drawer, UIStyle.RED, UIStyle.CREAM, "CharacterBtn")
+
+
+func _setup_menu_overlays() -> void:
+	_menu_layer = CanvasLayer.new()
+	_menu_layer.name = "MenuOverlayLayer"
+	_menu_layer.layer = 20
+	_menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_menu_layer)
+
+	_main_menu = MainMenuOverlayScript.new()
+	_main_menu.name = "MainMenuOverlay"
+	_menu_layer.add_child(_main_menu)
+	_main_menu.connect("continue_requested", _on_main_menu_continue)
+	_main_menu.connect("new_game_requested", _on_main_menu_new_game)
+	_main_menu.connect("credits_requested", open_credits)
+
+	_pause_sheet = PauseSheetScript.new()
+	_pause_sheet.name = "PauseSheet"
+	_menu_layer.add_child(_pause_sheet)
+	_pause_sheet.connect("resume_requested", resume_gameplay)
+	_pause_sheet.connect("main_menu_requested", open_main_menu)
+	_pause_sheet.connect("credits_requested", open_credits)
+
+	_credits_overlay = CreditsOverlayScript.new()
+	_credits_overlay.name = "CreditsOverlay"
+	_menu_layer.add_child(_credits_overlay)
+
+	if _joystick != null and _joystick.has_method("register_modal"):
+		_joystick.call("register_modal", _main_menu)
+		_joystick.call("register_modal", _pause_sheet)
+		_joystick.call("register_modal", _credits_overlay)
+
+
+func _on_main_menu_continue() -> void:
+	Game.load_game(true)
+	if _main_menu != null:
+		_main_menu.call("close_menu")
+	if _pause_sheet != null:
+		_pause_sheet.call("close_sheet")
+	if _credits_overlay != null:
+		_credits_overlay.call("close_credits")
+	if _root != null:
+		_root.visible = true
+	if get_tree() != null:
+		get_tree().paused = false
+	if _joystick != null and _joystick.has_method("set_input_blocked"):
+		_joystick.call("set_input_blocked", false)
+	_sync_all_hud_views()
+	Game.notify_gameplay_entered(true)
+
+
+func _on_main_menu_new_game() -> void:
+	Game.start_new_game(true)
+	if _main_menu != null:
+		_main_menu.call("close_menu")
+	if _pause_sheet != null:
+		_pause_sheet.call("close_sheet")
+	if _credits_overlay != null:
+		_credits_overlay.call("close_credits")
+	if _root != null:
+		_root.visible = true
+	if get_tree() != null:
+		get_tree().paused = false
+	if _joystick != null and _joystick.has_method("set_input_blocked"):
+		_joystick.call("set_input_blocked", false)
+	_sync_all_hud_views()
+	Game.notify_gameplay_entered(false)
+
+
+func _sync_all_hud_views() -> void:
+	_last_cash_bn = Game.cash_bn.clone()
+	_unhandled_cash_delta_bn = BigNumberScript.zero()
+	for lbl in _float_pool:
+		if is_instance_valid(lbl):
+			lbl.visible = false
+	_refresh_stage()
+	_refresh_player_name()
+	_refresh_wallet()
+	_refresh_upgrade_button()
+	_refresh_daily_badge()
+	_refresh_branches_badge()
+	var player := get_tree().get_first_node_in_group("player") if get_tree() != null else null
+	if player != null and player.has_method("get_stack_count"):
+		_refresh_stack(int(player.get_stack_count("")), Game.carry_capacity)
+	else:
+		_refresh_stack(0, Game.carry_capacity)
+
+
+func _on_game_reset_or_loaded() -> void:
+	close_all_modals()
+	_sync_all_hud_views()
 
 
 func _toggle_upgrades_drawer() -> void:

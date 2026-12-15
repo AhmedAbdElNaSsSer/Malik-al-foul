@@ -213,9 +213,20 @@ func _build_ui() -> void:
 
 func _connect_game_signals() -> void:
 	Game.offline_earnings_ready.connect(_on_offline_earnings_ready)
+	if Game.has_signal("game_reset"):
+		Game.game_reset.connect(_on_game_reset)
+
+
+func _on_game_reset() -> void:
+	_current_amount_bn = BigNumberScript.zero()
+	_current_elapsed_sec = 0
+	if visible:
+		close_drawer()
 
 
 func _check_pending_offline() -> void:
+	if Game.has_method("is_in_main_menu") and bool(Game.call("is_in_main_menu")):
+		return
 	var pending_bn: BigNumberScript = Game.get_pending_offline_cash_bn()
 	if pending_bn.is_positive():
 		_current_amount_bn = pending_bn
@@ -228,6 +239,8 @@ func _check_pending_offline() -> void:
 
 
 func _on_offline_earnings_ready(amount: int, elapsed_sec: int) -> void:
+	if Game.has_method("is_in_main_menu") and bool(Game.call("is_in_main_menu")):
+		return
 	var pending_bn: BigNumberScript = Game.get_pending_offline_cash_bn()
 	var amount_bn: BigNumberScript = pending_bn if pending_bn.is_positive() else BigNumberScript.from_int(amount)
 	if not amount_bn.is_positive():

@@ -22,6 +22,10 @@ func _ready() -> void:
 
 	_collect_or_spawn_pool(4)
 	Game.stage_changed.connect(_on_stage_changed)
+	if Game.has_signal("game_loaded"):
+		Game.game_loaded.connect(_on_game_state_reloaded)
+	if Game.has_signal("game_reset"):
+		Game.game_reset.connect(_on_game_state_reloaded)
 	var start_stage: int = int(Game.call("get_stage_number")) if Game.has_method("get_stage_number") else Game.current_stage
 	_rebuild_pads(start_stage)
 
@@ -81,3 +85,8 @@ func _get_pad_positions(stage_num: int) -> Array:
 
 func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformation: bool) -> void:
 	_rebuild_pads(stage_number)
+
+
+func _on_game_state_reloaded() -> void:
+	var s: int = int(Game.call("get_stage_number")) if Game.has_method("get_stage_number") else Game.current_stage
+	_rebuild_pads(s)

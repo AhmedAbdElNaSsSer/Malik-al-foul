@@ -1,0 +1,54 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS | Scene references resolved
+PASS | Feature 1: Stage 1 new game has zero visible/active conveyors
+PASS | Feature 1: Conveyor upgrades refused while locked/req-missing/unaffordable (cash unchanged)
+PASS | Feature 1: Buying conveyor_bakery deducts exact cost once & reveals ONLY bakery belt (0 world rebuild)
+PASS | Feature 1: Conveyor upgrades persist across save/load & legacy saves default safely to unbought
+PASS | Feature 1: Conveyors behind all 6 machines linked to cart after purchase
+PASS | Feature 1: Items flow along conveyor belt and reach cart
+PASS | Feature 2: Visible patience bar counts down
+PASS | Feature 2: Low patience triggers LEAVING_ANGRY, signal & Arabic comment
+PASS | Feature 2: Angry comment fades out after ~1.6s
+PASS | Feature 3: Player in front of cart does NOT cook
+PASS | Feature 3: Player behind cart cooks automatically
+PASS | Feature 3: Cook helper stands behind cart and cooks automatically
+PASS | Feature 3: New helpers (cleaner, tea_boy, fryer_chef, cashier) unlock & spawn visible
+PASS | Feature 3: tea_boy restores waiting customer patience & mult > 1
+PASS | Feature 3: cleaner boosts eat speed/tips & collects table cash
+PASS | Feature 3: cashier boosts serve speed & item price
+PASS | Feature 3: fryer_chef feeds taameya buffer
+PASS | Feature 4 & 11: Stages 1,5,10,11,13,15,16 have meshes, waiting area & single DirectionalLight3D
+PASS | Feature 5 Perf: Directional shadow size == 1024
+PASS | Feature 5 Perf: Dirty save defers write until flush
+PASS | Feature 5 Perf: Zero world rebuild on decor unlock & station tier upgrade
+PASS | Feature 5 Perf: Batched pad payment (1..8 calls in 0.55s, not 33)
+PASS | Feature 5 Perf: Throttled HUD (20 cash_changed -> 1 refreshes <= 2)
+PASS | Feature 5 Perf: Throttled GuideArrow (5 evals in 1.0s, <= 8)
+PASS | Feature 5 Perf: Helper AI ticks at 10-20 Hz (15 ticks in 1.0s)
+PASS | Feature 5 Perf: Customer cap weak=8 (==8), desktop=10 (<=10)
+PASS | Feature 6: Leaving customer reaches exit, hides & is removed from active list
+PASS | Feature 6: Delivery rider drives out -> OFF_STREET -> visible=false
+PASS | Feature 7: HUD has NO upgrades button or UpgradesDrawer (ground-pad-only)
+PASS | Feature 7: Ground pad hold-to-upgrade repeats (>=3 levels) & stops when leaving pad
+PASS | Feature 7: Ground pad hold stops when cash runs out & when maxed
+PASS | Feature 7: Ground pad hold stops when locked
+PASS | Feature 8: Prestige wipes cash+food+conveyors & awards exact stars/multiplier
+PASS | Feature 9: tool_power blocked with Arabic missing text until sub-upgrades bought
+PASS | Feature 10: CharacterDrawer name + skin + character + outfit sync to Player 3D & persist
+PASS | CTO Fix: Station cap uses mini(st_max, stage_cap)=6 at Stage 1
+PASS | CTO Fix: Switching Stage 5->1 preserves highest-stage cost scaling
+PASS | CTO Fix: stage_1_transform pad requires 3 pads + 60% station upgrades + missions before payment
+PASS | CTO BigNumber: Arithmetic (add/sub/mul/div/pow/sqrt/round5/cmp) at 1e30..2.5e45
+PASS | CTO BigNumber: Formatting suffixes K, M, B, T, aa, ab & Latin digits only
+PASS | CTO BigNumber: Save/load round-trip at 4.25e36
+PASS | CTO Save v1 -> v2 migration
+PASS | Pad Layout Validation: all 16 stages (no overlaps, in bounds, clear walk/cook/waiting/tables)
+PASS | Missions: serve_customers tracks, completes once, grants reward exact once
+PASS | Missions: buy_upgrade & upgrade_level track and complete
+PASS | Missions: earn_cash (BigNumber), hire_helper & unlock_station track accurately
+PASS | Missions: persist across save/load and reset cleanly on prestige
+PASS | Missions: DailyGoalsDrawer Missions tab renders stage missions (6 cards)
+PASS | Top HUD Progress Bar: exists at top and does NOT overlap StageTag/Wallet/Menu/Stack/Name
+PASS | Top HUD Progress Bar: 0% -> monotonic rise -> 100% only at gate ready + GuideArrow to transform
+FEATURE_AUDIT_SUMMARY passed=51 failed=0 total=51

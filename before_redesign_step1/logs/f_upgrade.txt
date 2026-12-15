@@ -1,0 +1,143 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS | Scene references resolved
+PASS | HUD has NO upgrades button or UpgradesDrawer (ground-pad-only)
+PASS | Ground Pad Player [capacity] deduction & stat
+PASS | Ground Pad Player [bakery_speed] deduction & interval
+PASS | Ground Pad Player [production_speed] deduction & assembly/taameya times
+PASS | Ground Pad Player [speed] deduction & player_speed
+PASS | Ground Pad Player [collect_radius] deduction & collect_radius
+PASS | Ground Pad Player [more_customers] 1:2:4:8 ladder (50/100/200/400) & spawn/concurrent effect
+PASS | Ground Pad Player [tool_power] sub-upgrades gate + lock text + deduction & transfer speed
+PASS | Ground Pad Station [counter:capacity] Stage 1 deduction & concurrent capacity
+PASS | Ground Pad Station [bakery:speed] deduction & observable effect
+PASS | Ground Pad Station [bakery:capacity] deduction & observable effect
+PASS | Ground Pad Station [bakery:quality] deduction & observable effect
+PASS | Ground Pad Station [taameya:speed] deduction & observable effect
+PASS | Ground Pad Station [taameya:capacity] deduction & observable effect
+PASS | Ground Pad Station [taameya:quality] deduction & observable effect
+PASS | Ground Pad Station [assembly:speed] deduction & observable effect
+PASS | Ground Pad Station [assembly:capacity] deduction & observable effect
+PASS | Ground Pad Station [assembly:quality] deduction & observable effect
+PASS | Ground Pad Station [counter:speed] deduction & observable effect
+PASS | Ground Pad Station [counter:capacity] deduction & observable effect
+PASS | Ground Pad Station [counter:quality] deduction & observable effect
+PASS | Ground Pad Station [tables:speed] deduction & observable effect
+PASS | Ground Pad Station [tables:capacity] deduction & observable effect
+PASS | Ground Pad Station [tables:quality] deduction & observable effect
+PASS | Ground Pad Station [potato:speed] deduction & observable effect
+PASS | Ground Pad Station [potato:capacity] deduction & observable effect
+PASS | Ground Pad Station [potato:quality] deduction & observable effect
+PASS | Ground Pad Station [egg:speed] deduction & observable effect
+PASS | Ground Pad Station [egg:capacity] deduction & observable effect
+PASS | Ground Pad Station [egg:quality] deduction & observable effect
+PASS | Ground Pad Station [pickles:speed] deduction & observable effect
+PASS | Ground Pad Station [pickles:capacity] deduction & observable effect
+PASS | Ground Pad Station [pickles:quality] deduction & observable effect
+PASS | Ground Pad Station [platter:speed] deduction & observable effect
+PASS | Ground Pad Station [platter:capacity] deduction & observable effect
+PASS | Ground Pad Station [platter:quality] deduction & observable effect
+PASS | Ground Pad Station [delivery:speed] deduction & observable effect
+PASS | Ground Pad Station [delivery:capacity] deduction & observable effect
+PASS | Ground Pad Station [delivery:quality] deduction & observable effect
+PASS | Ground Pad Conveyor [conveyor_bakery] unlock_level=3, exact deduction once & belt visible
+PASS | Ground Pad Conveyor [conveyor_taameya] unlock_level=3, exact deduction once & belt visible
+PASS | Ground Pad Conveyor [conveyor_potato] unlock_level=4, exact deduction once & belt visible
+PASS | Ground Pad Conveyor [conveyor_egg] unlock_level=4, exact deduction once & belt visible
+PASS | Ground Pad Conveyor [conveyor_pickles] unlock_level=5, exact deduction once & belt visible
+PASS | Ground Pad Conveyor [conveyor_platter] unlock_level=6, exact deduction once & belt visible
+PASS | Ground Pad Helper [cook] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [shop_boy] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [server] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [cleaner] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [conveyor] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [tea_boy] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [waiter] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [fryer_chef] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [cashier] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [delivery_rider] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [manager_bakery] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [manager_cart] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [manager_kitchen] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_7] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_8] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_9] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_10] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_11] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_12] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_13] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_14] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_15] deduction, spawn & gameplay effect
+PASS | Ground Pad Helper [branch_manager_16] deduction, spawn & gameplay effect
+PASS | Ground Pad Specialty [foul_oil] deduction & price increase
+PASS | Ground Pad Specialty [shakshuka_menu] deduction & price increase
+PASS | Ground Pad Specialty [ghee_foul_menu] deduction & price increase
+PASS | Ground Pad Specialty [stuffed_taameya_menu] deduction & price increase
+PASS | Ground Pad Specialty [pastrami_menu] deduction & price increase
+PASS | Ground Pad Specialty [vip_lounge] deduction & price increase
+PASS | Ground Pad Specialty [royal_menu] deduction & price increase
+PASS | Ground Pad Specialty [nile_terrace] deduction & price increase
+PASS | Ground Pad Specialty [flagship_crown] deduction & price increase
+PASS | Ground Pad Decor [lights] cash+token deduction, bonus mult & Decor_lights.visible
+PASS | Ground Pad Decor [plants] cash+token deduction, bonus mult & Decor_plants.visible
+PASS | Ground Pad Decor [banners] cash+token deduction, bonus mult & Decor_banners.visible
+PASS | Ground Pad Decor [lanterns] cash+token deduction, bonus mult & Decor_lanterns.visible
+PASS | Stage 1 final pad [stage_1_transform] initially gated
+PASS | Stage 1 UnlockPad [upgrade_bakery_speed] physical fill, deduction & reward
+PASS | Stage 1 Pad [upgrade_capacity] deduction & reward
+PASS | Stage 1 Pad [upgrade_production_speed] deduction & reward
+PASS | Stage 1 final pad [stage_1_transform] gate (60% + missions), physical pay & transform to Stage 2
+PASS | Stage 2 final pad [stage_2_transform] initially gated
+PASS | Stage 2 UnlockPad [unlock_shop_boy] physical fill, deduction & reward
+PASS | Stage 2 Pad [unlock_foul_oil] deduction & reward
+PASS | Stage 2 Pad [unlock_server] deduction & reward
+PASS | Stage 2 final pad [stage_2_transform] gate (60% + missions), physical pay & transform to Stage 3
+PASS | Stage 3 final pad [stage_3_transform] initially gated
+PASS | Stage 3 UnlockPad [unlock_conveyor] physical fill, deduction & reward
+PASS | Stage 3 Pad [upgrade_bakery_s3] deduction & reward
+PASS | Stage 3 Pad [upgrade_counter_s3] deduction & reward
+PASS | Stage 3 final pad [stage_3_transform] gate (60% + missions), physical pay & transform to Stage 4
+PASS | Stage 4 final pad [stage_4_transform] initially gated
+PASS | Stage 4 UnlockPad [unlock_potato] physical fill, deduction & reward
+PASS | Stage 4 Pad [unlock_waiter] deduction & reward
+PASS | Stage 4 Pad [unlock_egg] deduction & reward
+PASS | Stage 4 final pad [stage_4_transform] gate (60% + missions), physical pay & transform to Stage 5
+PASS | Stage 5 final pad [stage_5_transform] initially gated
+PASS | Stage 5 UnlockPad [unlock_pickles] physical fill, deduction & reward
+PASS | Stage 5 Pad [unlock_manager_bakery] deduction & reward
+PASS | Stage 5 Pad [unlock_manager_cart] deduction & reward
+PASS | Stage 5 final pad [stage_5_transform] gate (60% + missions), physical pay & transform to Stage 6
+PASS | Stage 6 final pad [stage_6_transform] initially gated
+PASS | Stage 6 UnlockPad [unlock_platter] physical fill, deduction & reward
+PASS | Stage 6 Pad [unlock_delivery] deduction & reward
+PASS | Stage 6 Pad [unlock_manager_kitchen] deduction & reward
+PASS | Stage 6 final pad [stage_6_transform] gate (60% + missions), physical pay & transform to Stage 7
+PASS | Stage 7 final pad [stage_7_transform] initially gated
+PASS | Stage 7 UnlockPad [unlock_branch_mgr_7] physical fill, deduction & reward
+PASS | Stage 7 Pad [unlock_shakshuka] deduction & reward
+PASS | Stage 7 Pad [upgrade_branch_7] deduction & reward
+PASS | Stage 7 final pad [stage_7_transform] gate (60% + missions), physical pay & transform to Stage 8
+PASS | Stage 8 final pad [stage_8_transform] initially gated
+PASS | Stage 8 UnlockPad [unlock_branch_mgr_8] physical fill, deduction & reward
+PASS | Stage 8 Pad [unlock_ghee_foul] deduction & reward
+PASS | Stage 8 Pad [unlock_stuffed_taameya] deduction & reward
+PASS | Stage 8 final pad [stage_8_transform] gate (60% + missions), physical pay & transform to Stage 9
+PASS | Stage 9 final pad [stage_9_transform] initially gated
+PASS | Stage 9 UnlockPad [unlock_branch_mgr_9] physical fill, deduction & reward
+PASS | Stage 9 Pad [unlock_pastrami_foul] deduction & reward
+PASS | Stage 9 Pad [unlock_vip_lounge] deduction & reward
+PASS | Stage 9 final pad [stage_9_transform] gate (60% + missions), physical pay & transform to Stage 10
+PASS | Stage 10 final pad [stage_10_flagship] initially gated
+PASS | Stage 10 UnlockPad [unlock_branch_mgr_10] physical fill, deduction & reward
+PASS | Stage 10 Pad [unlock_royal_menu] deduction & reward
+PASS | Stage 10 Pad [unlock_nile_terrace] deduction & reward
+PASS | Stage 10 final pad [stage_10_flagship] gate (60% + missions), physical pay & transform to Stage 11
+PASS | Ground Pad [upgrade:speed] locked at Lv1: LockIcon + 'يفتح في لفل 2' & refuses purchase
+PASS | Ground Pad [upgrade:tool_power] locked at Lv1: LockIcon + 'يفتح في لفل 3' & refuses purchase
+PASS | Ground Pad [conveyor:conveyor_bakery] locked at Lv1: LockIcon + 'يفتح في لفل 3' & refuses purchase
+PASS | Ground Pad [helper:shop_boy] locked at Lv1: LockIcon + 'يفتح في لفل 2' & refuses purchase
+PASS | Ground Pad [decor:plants] locked at Lv1: LockIcon + 'يفتح في لفل 2' & refuses purchase
+PASS | Standing on locked ground pads spends 0 cash
+PASS | Ground Pad Hold-to-Upgrade buys >=3 levels while standing & stops on leave
+PASS | Save & reload persistence (ground-pad levels, stats, helpers, sub-upgrades, decor, zero stale leak)
+UPGRADE_AUDIT_SUMMARY passed=140 failed=0 total=140

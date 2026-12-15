@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/pads/unlock_pad.tscn" id="1_pad"]
+[ext_resource type="Script" path="res://scripts/pads/pad_manager.gd" id="2_mgr"]
+
+[node name="Pads" type="Node3D"]
+script = ExtResource("2_mgr")
+
+[node name="UpgradeBakerySpeedPad" parent="." instance=ExtResource("1_pad")]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, -3.3, 0, 1.2)
+pad_id = "upgrade_bakery_speed"
+
+[node name="UpgradeCapacityPad" parent="." instance=ExtResource("1_pad")]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, -0.4, 0, 2.2)
+pad_id = "upgrade_capacity"
+
+[node name="UpgradeProductionSpeedPad" parent="." instance=ExtResource("1_pad")]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 2.5, 0, 1.2)
+pad_id = "upgrade_production_speed"
+
+[node name="StageTransformPad" parent="." instance=ExtResource("1_pad")]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, -0.4, 0, 4.2)
+pad_id = "stage_1_transform"

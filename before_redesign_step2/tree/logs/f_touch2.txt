@@ -1,0 +1,30 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.3.224 - Forward Mobile - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3050 Laptop GPU
+
+PASS [1/26] Continuous ~2.5s drag without drop: total=9.89m min_seg=1.86m active=true idx=0
+PASS [2/26] 2nd finger tap elsewhere keeps walking: active=true idx=0 dist=0.89m
+PASS [3/26] 2nd finger tap ZoomOutBtn during drag: zoom=1.00->1.15 active=true dist=0.25m
+PASS [4/26] 2nd finger tap ZoomInBtn during drag: zoom=1.15->1.00 active=true dist=0.56m
+PASS [5/26] touch.canceled on index 1,2 keeps walking: active=true idx=0 dist=0.50m
+PASS [6/26] WM_WINDOW_FOCUS_OUT keeps walking: active=true idx=0 dist=0.20m
+PASS [7/26] Pinch IN zooms closer & clamps at 0.65x: target=0.650 current=0.650
+PASS [8/26] Zero player drift during pinch IN: drift=0.00001m
+PASS [9/26] Pinch OUT zooms farther & clamps at 1.60x: target=1.600 current=1.600
+PASS [10/26] Zero player drift during pinch OUT: drift=0.00000m
+PASS [11/26] 1-finger lift after pinch resumes walking cleanly: lift_vec=(0.0, 0.0) vec=(-1.0, 0.0) active=true idx=0 dist=0.56m
+PASS [12/26] Fresh single-finger touch resumes walking: active=true vec=1.00 dist=1.48m
+PASS [13/26] Branch Map opens via BranchesBtn: visible=true
+PASS [14/26] Drag on SwitchBtn_2 scrolls without switching: scroll=340 monotonic=true stage=10
+PASS [15/26] Kinetic inertia coasts after release: release=340 -> coast=693
+PASS [16/26] Branch Map scroll stable across poll + cash tick: settled=722 range=[722..722]
+PASS [17/26] Clean tap on SwitchBtn_2 switches stage: current_stage=2 scroll_v=0 sw2_pos=(170.0, 643.0) in_rect=true sup=false
+PASS [18/26] No HUD upgrades UI; Missions drawer drag scrolls cleanly: no_up_hud=true vis=true cards=5 scroll=0->0
+PASS [19/26] Long >=4s drag across HUD buttons & screen edges: elapsed=4.16s dropped=false moved_frames=247 idx=0
+PASS [20/26] Hidden ui_modal safe; PauseSheet stops & resume walks: hidden_ok=true paused_stop=true resumed=true dist=0.96m
+PASS [21/26] 2nd finger tap/rest/move never triggers pinch or drops walk: dropped=false pinched=false dist=0.93m idx=0
+PASS [22/26] 2 non-joystick finger pinch zooms & walking works after: zoom=1.00->0.65 dist=0.99m
+PASS [23/26] ACTION_CANCEL grace resumes on drag & stops on timeout: grace=true resumed=true hold=true expired_stop=true
+PASS [24/26] Real mouse events during touch drag never interrupt: dropped=false mouse_active=false idx=0 dist=0.94m
+PASS [25/26] Rapid full-circle & reverse direction changes >=3s: elapsed=3.09s dropped=false dist=10.33m
+FAIL [26/26] Ground pad hold-to-upgrade + 2nd finger HUD tap + debug ring: dropped=true cap_lvl=1->6 dbg_ring=40
+TOUCHTEST_SUMMARY passed=25 failed=1 total=26

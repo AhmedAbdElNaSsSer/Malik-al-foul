@@ -1,0 +1,20 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.3.224 - Forward Mobile - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3050 Laptop GPU
+
+PASS [1] Main menu shown at launch with game title & gameplay paused (menu_vis=true paused=true hud_vis=false title=ملك الفول)
+PASS [2] No save: Continue ('كمل') hidden and New Game ('لعبة جديدة') shown (cont_vis=false new_vis=true)
+PASS [3] Empty save file treated as no save ('كمل' hidden) (cont_vis=false)
+PASS [4] Corrupt save backed up to save.bak.json & treated as no save (cont_vis=false bak_exists=true match=true)
+PASS [5] Credits opens from Main Menu, shows content, and closes via Back (open=true content=true closed=true menu_vis=true)
+PASS [6] New Game with no save starts directly into Stage 1 gameplay & writes fresh save (menu_vis=false paused=false hud_vis=true stage=1 has_save=true)
+PASS [7] HUD has ☰ MenuButton replacing any settings gear (menu_btn=true gear=false)
+PASS [8] Tapping ☰ opens Pause Sheet and freezes gameplay timers & entities (open=true paused=true rush=24.6610->24.6610 latin=true)
+PASS [9] Pause Sheet toggles Sound/Music & opens/closes Credits while staying paused (toggled_off=true cred_open=true back_to_pause=true)
+PASS [10] Resume ('كمّل اللعب') closes Pause Sheet and unpauses gameplay (sheet_vis=false paused=false rush=24.6610->24.5194)
+PASS [11] Return to Main Menu ('القائمة الرئيسية') autosaves and shows 'كمل' (menu_vis=true paused=true cont_vis=true writes=1->2 latin=true)
+PASS [12] Continue ('كمل') restores saved state & shows offline popup AFTER menu (never over menu) (hidden_on_menu=true restored=true offline_after=true stage=4 name=المعلم تامر)
+PASS [13] New Game with existing save shows confirm dialog with 'متأكد؟ هتبدأ من الأول' (vis=true text=متأكد؟ هتبدأ من الأول latin=true)
+PASS [14] Confirm dialog Cancel keeps existing save intact (dialog_vis=false save_stage=4)
+PASS [15] Tapping outside confirm dialog cancels & keeps existing save (dialog_vis=false save_stage=4)
+PASS [16] Confirm New Game fully resets save + runtime state to Stage 1 & writes fresh save (stage=1 cash=0 cap=1 cook=0 name=المعلم stack=0 bread=0 fresh_valid=true settings_kept=true)
+MENU_TEST_SUMMARY passed=16 failed=0 total=16

@@ -1,0 +1,97 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/pads/unlock_pad.gd" id="1_pad"]
+[ext_resource type="Shader" path="res://scripts/pads/unlock_pad.gdshader" id="2_shader"]
+[ext_resource type="Script" path="res://scripts/ui/coin_icon.gd" id="3_coin"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pad"]
+size = Vector3(2.0, 1.4, 2.0)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_pad"]
+size = Vector2(1.6, 1.6)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pad"]
+render_priority = 0
+shader = ExtResource("2_shader")
+shader_parameter/progress = 0.0
+shader_parameter/pad_state = 0
+shader_parameter/bg_color = Color(0.937255, 0.886275, 0.768627, 1)
+shader_parameter/fill_color = Color(0.878431, 0.698039, 0.227451, 1)
+shader_parameter/unlocked_color = Color(0.85098, 0.780392, 0.603922, 1)
+shader_parameter/border_color = Color(0.180392, 0.478431, 0.454902, 1)
+shader_parameter/stripe_color = Color(0.721569, 0.25098, 0.184314, 1)
+
+[node name="UnlockPad" type="Area3D"]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 0, 0, 0)
+collision_layer = 0
+collision_mask = 4294967295
+monitorable = false
+script = ExtResource("1_pad")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("BoxShape3D_pad")
+
+[node name="TileMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, 0)
+material_override = SubResource("ShaderMaterial_pad")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_pad")
+
+[node name="ChipLayer" type="CanvasLayer" parent="."]
+layer = 0
+
+[node name="ChipRoot" type="Control" parent="ChipLayer"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="CostChip" type="PanelContainer" parent="ChipLayer/ChipRoot"]
+custom_minimum_size = Vector2(210, 84)
+layout_mode = 0
+offset_left = -105.0
+offset_top = -42.0
+offset_right = 105.0
+offset_bottom = 42.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="ChipLayer/ChipRoot/CostChip"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 10
+
+[node name="HBox" type="HBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="CoinIcon" type="Control" parent="ChipLayer/ChipRoot/CostChip/Margin/HBox"]
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("3_coin")
+
+[node name="CostLabel" type="Label" parent="ChipLayer/ChipRoot/CostChip/Margin/HBox"]
+layout_mode = 2
+mouse_filter = 2
+text = "50"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PadLabel" type="Label" parent="ChipLayer/ChipRoot"]
+layout_mode = 0
+offset_left = -140.0
+offset_top = 48.0
+offset_right = 140.0
+offset_bottom = 94.0
+mouse_filter = 2
+text = "سعة أكبر"
+horizontal_alignment = 1
+vertical_alignment = 1

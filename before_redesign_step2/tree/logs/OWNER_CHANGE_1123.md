@@ -1,0 +1,1 @@
+﻿Owner change 11:23: housekeeping (item 3: CREDITS.txt, city names, sub_upgrade_completed signal, old docs fixes) moves to the CTO. SKIP item 3 entirely. Finish item 2 (merge wip-ground-pads-missions to main, delete branch), export the debug APK without installing, then stop.

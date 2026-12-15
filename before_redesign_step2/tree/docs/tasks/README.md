@@ -1,0 +1,12 @@
+# Task Documents
+
+Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number). A task document records what was done, why, the files touched, how to test (headless), problems hit and how and why they were fixed, and results.
+
+| # | Task | Document | Commits |
+| --- | --- | --- | --- |
+| 001 | Round 3: ground upgrade pads, missions and top progress bar | [001-round3-ground-pads-missions.md](001-round3-ground-pads-missions.md) | `25619a7`, `43c473f`, `0b6597f` |
+| 002 | Housekeeping: tests location, credits, stage names, signals and docs | [002-housekeeping.md](002-housekeeping.md) | `a830517`, `29cd8a3`, `f9527dc`, `1e74e41`, `cb8df17`, `41f7490` |
+| 003 | touchtest check 26 and headless-only test rule | [003-touchtest-check-26.md](003-touchtest-check-26.md) | `d63e23c` |
+| 004 | Redesign Step 1 carry-overs (guide arrow pad clearance, touchtest verification) | [004-redesign-step1-carryovers.md](004-redesign-step1-carryovers.md) | `bb418cf` |
+| 005 | Redesign Step 1: shared-atlas 3D import pipeline | [005-redesign-step1-import-pipeline.md](005-redesign-step1-import-pipeline.md) | `585e0b5`, `920cc07`, `2e7026e` |
+| 006 | Task documents, skills and small documentation fixes | [006-task-docs-and-skills.md](006-task-docs-and-skills.md) | `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, `03b35ab`, `b1bb59a`, `1e8f71a` |

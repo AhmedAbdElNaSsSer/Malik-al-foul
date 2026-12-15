@@ -1,0 +1,12 @@
+# Worker A2 (`economy_pads`) Status Report
+
+## Files Modified / Created
+- [economy.json](file:///D:/game/data/economy.json): Extended with full 10-stage economy curve (`stages[0..9]`), 1:2:4:8 pad ladders for all 10 stages (40 pads total + flat `pads` lookup), 7 items (`bread`, `taameya`, `sandwich`, `potato`, `egg`, `pickles`, `platter`), 6 player/tool tracks + 9 specialty menu upgrades, 10 stations with 3 upgrade axes (`speed`, `capacity`, `quality`), 12 helpers/managers, 4 `decor_sets`, and 3 `prestige_perks`. Preserved Stage 1 starting stats and item values. No forbidden currency text; Latin digits only.
+- [game.gd](file:///D:/game/scripts/autoload/game.gd): Implemented full `CONTRACT_full.md` `Game` autoload signals, properties, stage progression (`advance_stage`, `switch_stage`, `debug_jump_to_stage`), station 3-axis upgrades & visual tiers, dynamic `get_item_price`, helper & station unlocks, decor sets, daily goals + forgiving streak, rush hour countdown (`_process`), offline earnings + `debug_simulate_offline`, Stage 7–10 branch passive income, prestige + perks, `get_cheapest_upgrade_id`, and backward-compatible `save.json` persistence. Preserved Stage 1 behavior (`bakery_interval` `2.2` -> `1.47` at `bakery_speed` 1 -> 2, `sandwich_price == 15`).
+- [unlock_pad.gd](file:///D:/game/scripts/pads/unlock_pad.gd): Added `reconfigure(new_pad_id)`, soft-gate requirement checking/display, `interact_radius = 1.55`, and visibility guards.
+- [pad_manager.gd](file:///D:/game/scripts/pads/pad_manager.gd): Created `PadManager` pooling/managing the 4 `UnlockPad` nodes per stage, reading positions from `StageLayouts.get_layout(stage_num)["pad_positions"]` with safe fallback positions, and rebuilding pads on `Game.stage_changed`.
+- [pads.tscn](file:///D:/game/scenes/pads/pads.tscn): Attached `pad_manager.gd` to root `Pads` node and added `StageTransformPad` (`stage_1_transform`).
+
+## Verification
+- `& "D:\tools\godot\Godot_v4.8-stable_win64_console.exe" --headless --path D:\game --quit`: exited 0, zero parse/load errors.
+- Automated Godot headless `--script` verification suite (`ALL A2 TESTS PASSED`): verified Stage 1 invariants (`cash=0`, `sandwich_price=15`, `bakery_interval` `2.2 -> 1.47`), all 10 stages & 1:2:4:8 pad cost ratios, `PadManager` stage-change rebuild, station 3-axis upgrades & visual tiers, helper unlocks/upgrades, daily goals & decor, rush hour, offline earnings, Stage 7–10 branch passive income, prestige reset/multiplier, and save/load roundtrip.

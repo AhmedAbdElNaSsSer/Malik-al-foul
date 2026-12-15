@@ -1,0 +1,48 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+============================================================
+MALIK EL FOUL - ECONOMY SIMULATION REPORT
+============================================================
+Gen 1: reached Stage 9 | time=6.11 h | stars_earned_total=17 | prestige_mult=x1.00
+Gen 2: reached Stage 11 | time=8.59 h | stars_earned_total=94 | prestige_mult=x4.73
+Gen 3: reached Stage 13 | time=9.77 h | stars_earned_total=370 | prestige_mult=x18.20
+Gen 4: reached Stage 15 | time=11.72 h | stars_earned_total=1330 | prestige_mult=x66.50
+Gen 5: reached Stage 16 | time=8.14 h | stars_earned_total=2991 | prestige_mult=x234.50
+Gen 6: reached Stage 16 | time=8.69 h | stars_earned_total=6111 | prestige_mult=x525.18
+------------------------------------------------------------
+Per-stage total active minutes across all 6 generations:
+  Stage  1:    3.48 min (last gen: 0.00 min)
+  Stage  2:    7.80 min (last gen: 0.02 min)
+  Stage  3:   19.44 min (last gen: 0.03 min)
+  Stage  4:   48.08 min (last gen: 0.07 min)
+  Stage  5:   59.91 min (last gen: 0.09 min)
+  Stage  6:  142.49 min (last gen: 0.21 min)
+  Stage  7:   99.64 min (last gen: 0.15 min)
+  Stage  8:   91.55 min (last gen: 0.14 min)
+  Stage  9:  438.82 min (last gen: 2.90 min)
+  Stage 10:  156.43 min (last gen: 1.04 min)
+  Stage 11:  274.58 min (last gen: 6.87 min)
+  Stage 12:  352.85 min (last gen: 8.82 min)
+  Stage 13:  309.36 min (last gen: 27.78 min)
+  Stage 14:  455.91 min (last gen: 40.94 min)
+  Stage 15:  418.40 min (last gen: 129.15 min)
+  Stage 16:  303.33 min (last gen: 303.33 min)
+------------------------------------------------------------
+Top 8 longest affordability gaps:
+  18.24 min | Gen 2 Stage 10 | pad:stage_10_flagship (cost 304M)
+  17.29 min | Gen 2 Stage 10 | sub:sub_s10_8 (cost 288M)
+  15.58 min | Gen 3 Stage 12 | pad:stage_12_transform (cost 2.88B)
+  15.01 min | Gen 2 Stage 10 | sub:sub_s10_7 (cost 250M)
+  14.36 min | Gen 3 Stage 12 | sub:sub_s12_36 (cost 2.65B)
+  14.30 min | Gen 4 Stage 14 | pad:stage_14_transform (cost 27.2B)
+  14.12 min | Gen 4 Stage 14 | sub:sub_s14_44 (cost 26.8B)
+  13.79 min | Gen 1 Stage  7 | pad:stage_7_transform (cost 9.6M)
+------------------------------------------------------------
+Longest gap detail: 18.24 min at Gen 2 Stage 10 waiting for pad:stage_10_flagship (cost 304M)
+SIM_FIRST_HELPER_MIN=1.13
+SIM_LONGEST_GAP_MIN=18.24
+SIM_TOTAL_HOURS=53.03
+SIM_TOTAL_SCOPE=6 prestige generations across 16 stages (Gen targets: 8,10,12,14,15,16)
+SIM_SANITY_OK=true
+SIM_ALL_PASSED=true
+============================================================

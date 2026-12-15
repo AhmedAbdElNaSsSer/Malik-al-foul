@@ -1,0 +1,8 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.3.224 - Forward Mobile - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3050 Laptop GPU
+
+SHOT r3_hud_progress.png err=0 size=540x960
+SHOT r3_missions.png err=0 size=540x960
+SHOT r3_ground_pad.png err=0 size=540x960
+SHOT r3_ground_pad_locked.png err=0 size=540x960
+R3_SCREENSHOTS_ALL_4_CAPTURED

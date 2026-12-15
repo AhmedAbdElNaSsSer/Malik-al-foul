@@ -1,0 +1,66 @@
+«ملك الفول» - Credits / الحقوق
+
+3D asset sources
+---------------
+The 3D asset library collected for this project comes from the sources below.
+All listed packs and models are released under CC0 1.0 (public domain).
+Crediting CC0 authors is optional; they are credited here with thanks.
+
+KayKit (Kay Lousberg) - https://kaylousberg.com - License: CC0 1.0
+- Restaurant Bits 1.0 FREE - https://kaylousberg.itch.io/restaurant-bits
+- City Builder Bits 1.0 FREE - https://kaylousberg.itch.io/city-builder-bits
+- Furniture Bits 1.0 FREE - https://kaylousberg.itch.io/furniture-bits
+- Adventurers Character Pack 2.0 FREE - https://kaylousberg.itch.io/kaykit-adventurers
+- Character Animations 1.1 FREE - https://kaylousberg.itch.io/kaykit-character-animations
+
+Kenney - https://kenney.nl - License: CC0 1.0
+- Food Kit 2.0 - https://kenney.nl/assets/food-kit
+- Furniture Kit - https://kenney.nl/assets/furniture-kit
+- City Kit (Commercial) - https://kenney.nl/assets/city-kit-commercial
+- City Kit (Roads) - https://kenney.nl/assets/city-kit-roads
+- City Kit (Suburban) - https://kenney.nl/assets/city-kit-suburban
+- Mini Shop - https://kenney.nl/assets/mini-shop
+- Retro Urban Kit - https://kenney.nl/assets/retro-urban-kit
+- Modular Buildings - https://kenney.nl/assets/modular-buildings
+- Building Kit - https://kenney.nl/assets/building-kit
+- Fantasy Town Kit - https://kenney.nl/assets/fantasy-town-kit
+- Car Kit - https://kenney.nl/assets/car-kit
+- Mini Characters - https://kenney.nl/assets/mini-characters
+
+Quaternius - https://quaternius.com - License: CC0 1.0
+- Ultimate Food Pack - https://quaternius.com/packs/ultimatefood.html
+- Furniture Pack - https://quaternius.com/packs/ultimatefurniture.html
+- Ultimate House Interior Pack - https://quaternius.com/packs/ultimatehomeinterior.html
+- Sushi Restaurant Kit - https://quaternius.com/packs/sushirestaurantkit.html
+- Downtown City MegaKit (Standard) - https://quaternius.com/packs/downtowncitymegakit.html
+- Modular Street Pack - https://quaternius.com/packs/modularstreets.html
+- Buildings Pack (2017) - https://quaternius.com/packs/simplebuildings.html
+- Buildings Pack (2019) - https://quaternius.com/packs/buildings.html
+- Ultimate Textured Building Pack - https://quaternius.com/packs/ultimatetexturedbuildings.html
+- Realistic Car Pack - https://quaternius.com/packs/cars.html
+- Stylized Nature MegaKit (Standard) - https://quaternius.com/packs/stylizednaturemegakit.html
+- Ultimate Animated Character Pack - https://quaternius.com/packs/ultimatedanimatedcharacter.html
+- Ultimate Modular Men - https://quaternius.com/packs/ultimatemodularcharacters.html
+- Universal Base Characters (Standard) - https://quaternius.com/packs/universalbasecharacters.html
+- Universal Animation Library (Standard) - https://quaternius.com/packs/universalanimationlibrary.html
+
+Poly Pizza - https://poly.pizza - 26 street-prop models, each License: CC0 1.0
+- Palm trees, street lights and lanterns, fountain, umbrella, cars, taxis,
+  SUV, pickup truck, cart, market stalls and stand, snack bar, benches,
+  tables, trash cans.
+- Model authors: Quaternius, Kay Lousberg, Isa Lousberg, MiniPoly,
+  CreativeTrio, accidentallyc.
+
+Fonts
+-----
+- Lalezar (titles)
+- Cairo (Arabic body text)
+- Inter (digits)
+
+Meshy-generated items (planned)
+-------------------------------
+Meshy-generated 3D items are planned for a later version and are not included yet.
+Models generated on a Meshy free plan are licensed under CC BY 4.0 and require
+attribution. When such items are added, list each one here in this form:
+
+  "<Item name>" generated with Meshy (https://www.meshy.ai), licensed under CC BY 4.0.

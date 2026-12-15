@@ -1,0 +1,37 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/loop/loop.gd" id="1_loop"]
+[ext_resource type="Script" path="res://scripts/loop/bakery_station.gd" id="2_bakery"]
+[ext_resource type="Script" path="res://scripts/loop/taameya_station.gd" id="3_taameya"]
+[ext_resource type="PackedScene" path="res://scenes/loop/cooking_station.tscn" id="4_station"]
+[ext_resource type="Script" path="res://scripts/loop/customer_manager.gd" id="5_customers"]
+[ext_resource type="Script" path="res://scripts/loop/cash_manager.gd" id="6_cash"]
+[ext_resource type="Script" path="res://scripts/loop/trash_bin.gd" id="7_trash"]
+[ext_resource type="Script" path="res://scripts/loop/guide_arrow.gd" id="8_guide"]
+
+[node name="Loop" type="Node3D" groups=["loop"]]
+script = ExtResource("1_loop")
+
+[node name="BakeryStation" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 0.12, -5.5)
+script = ExtResource("2_bakery")
+
+[node name="TaameyaStation" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.85, 0.12, -5.2)
+script = ExtResource("3_taameya")
+
+[node name="CookingStation" parent="." instance=ExtResource("4_station")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.12, -5.6)
+
+[node name="CustomerManager" type="Node3D" parent="."]
+script = ExtResource("5_customers")
+
+[node name="CashManager" type="Node3D" parent="."]
+script = ExtResource("6_cash")
+
+[node name="TrashBin" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 0, -1.0)
+script = ExtResource("7_trash")
+
+[node name="GuideArrow" type="Node3D" parent="."]
+script = ExtResource("8_guide")

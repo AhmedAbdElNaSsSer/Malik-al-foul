@@ -1,0 +1,74 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.3.224 - Forward Mobile - Using Device #0: NVIDIA - NVIDIA GeForce RTX 3050 Laptop GPU
+
+PASS [1/26] Continuous ~2.5s drag without drop: total=9.89m min_seg=1.86m active=true idx=0
+PASS [2/26] 2nd finger tap elsewhere keeps walking: active=true idx=0 dist=0.89m
+PASS [3/26] 2nd finger tap ZoomOutBtn during drag: zoom=1.00->1.15 active=true dist=0.25m
+PASS [4/26] 2nd finger tap ZoomInBtn during drag: zoom=1.15->1.00 active=true dist=0.56m
+PASS [5/26] touch.canceled on index 1,2 keeps walking: active=true idx=0 dist=0.50m
+PASS [6/26] WM_WINDOW_FOCUS_OUT keeps walking: active=true idx=0 dist=0.20m
+PASS [7/26] Pinch IN zooms closer & clamps at 0.65x: target=0.650 current=0.650
+PASS [8/26] Zero player drift during pinch IN: drift=0.00000m
+PASS [9/26] Pinch OUT zooms farther & clamps at 1.60x: target=1.600 current=1.600
+PASS [10/26] Zero player drift during pinch OUT: drift=0.00000m
+PASS [11/26] 1-finger lift after pinch resumes walking cleanly: lift_vec=(0.0, 0.0) vec=(-1.0, 0.0) active=true idx=0 dist=0.51m
+PASS [12/26] Fresh single-finger touch resumes walking: active=true vec=1.00 dist=1.48m
+PASS [13/26] Branch Map opens via BranchesBtn: visible=true
+PASS [14/26] Drag on SwitchBtn_2 scrolls without switching: scroll=374 monotonic=true stage=10
+PASS [15/26] Kinetic inertia coasts after release: release=374 -> coast=728
+PASS [16/26] Branch Map scroll stable across poll + cash tick: settled=754 range=[754..754]
+PASS [17/26] Clean tap on SwitchBtn_2 switches stage: current_stage=2 scroll_v=0 sw2_pos=(170.0, 643.0) in_rect=true sup=false
+PASS [18/26] No HUD upgrades UI; Missions drawer drag scrolls cleanly: no_up_hud=true vis=true cards=5 scroll=0->0
+PASS [19/26] Long >=4s drag across HUD buttons & screen edges: elapsed=4.15s dropped=false moved_frames=247 idx=0
+PASS [20/26] Hidden ui_modal safe; PauseSheet stops & resume walks: hidden_ok=true paused_stop=true resumed=true dist=0.96m
+PASS [21/26] 2nd finger tap/rest/move never triggers pinch or drops walk: dropped=false pinched=false dist=0.93m idx=0
+PASS [22/26] 2 non-joystick finger pinch zooms & walking works after: zoom=1.00->0.65 dist=0.99m
+PASS [23/26] ACTION_CANCEL grace resumes on drag & stops on timeout: grace=true resumed=true hold=true expired_stop=true
+PASS [24/26] Real mouse events during touch drag never interrupt: dropped=false mouse_active=false idx=0 dist=0.94m
+PASS [25/26] Rapid full-circle & reverse direction changes >=3s: elapsed=3.10s dropped=false dist=10.30m
+DBG26A active=false trk=-1 vis=true proc=true mousefilter=2
+DBG26B active=false trk=-1
+DBG26 start active=false trk=-1 origin=(1131.074, 1295.298) blocked=false pinch=false pad=UpgradePad_5:<Area3D#123446758359> zin=(76.0, 296.0)
+=== DragJoystick Debug Ring (40 events) ===
+10324 | T_UP | idx=0 | p=0 c=0 | normal_release
+10324 | END_DRAG | idx=0 | p=0 c=0 | normal_release
+10357 | T_DOWN | idx=0 | p=1 c=0 | floor
+10773 | T_UP | idx=0 | p=0 c=0 | normal_release
+10774 | END_DRAG | idx=0 | p=0 c=0 | normal_release
+11151 | T_DOWN | idx=0 | p=1 c=0 | blocked_hud
+11160 | T_UP | idx=0 | p=0 c=0 | blocked_hud
+14765 | T_DOWN | idx=0 | p=1 c=0 | blocked_hud
+14781 | T_UP | idx=0 | p=0 c=0 | blocked_hud
+15290 | T_DOWN | idx=0 | p=1 c=0 | floor
+19533 | RESET_ALL | idx=0 | p=0 c=0 | set_input_blocked
+19630 | T_UP | idx=0 | p=0 c=0 | other_finger
+19659 | T_DOWN | idx=0 | p=1 c=0 | floor
+20134 | T_DOWN | idx=1 | p=1 c=0 | floor
+20138 | T_UP | idx=1 | p=0 c=0 | other_finger
+20138 | T_DOWN | idx=1 | p=1 c=0 | floor
+20434 | T_UP | idx=1 | p=0 c=0 | other_finger
+20643 | T_UP | idx=0 | p=0 c=0 | normal_release
+20643 | END_DRAG | idx=0 | p=0 c=0 | normal_release
+20648 | T_DOWN | idx=2 | p=1 c=0 | floor
+20649 | T_DOWN | idx=3 | p=1 c=0 | floor
+20649 | END_DRAG | idx=2 | p=0 c=0 | pinch_from_deadzone
+20649 | PINCH_START | idx=2 | p=0 c=0 | pair_2_3
+20851 | PINCH_END | idx=2 | p=0 c=0 | finger_lifted
+20851 | T_UP | idx=3 | p=0 c=0 | normal_release
+20851 | END_DRAG | idx=3 | p=0 c=0 | normal_release
+20901 | T_DOWN | idx=0 | p=1 c=0 | floor
+21306 | GRACE_START | idx=0 | p=0 c=1 | os_action_cancel
+21382 | GRACE_RESUME | idx=0 | p=1 c=0 | drag_same_index
+21433 | GRACE_START | idx=0 | p=0 c=1 | os_action_cancel
+22938 | GRACE_EXPIRE | idx=0 | p=0 c=1 | cancel_grace_expired
+22938 | END_DRAG | idx=0 | p=0 c=0 | cancel_grace_expired
+23241 | T_DOWN | idx=0 | p=1 c=0 | floor
+26807 | T_UP | idx=0 | p=0 c=0 | normal_release
+26807 | END_DRAG | idx=0 | p=0 c=0 | normal_release
+26893 | T_DOWN | idx=0 | p=1 c=0 | floor
+26893 | T_DOWN | idx=1 | p=1 c=0 | blocked_hud
+27630 | T_UP | idx=1 | p=0 c=0 | blocked_hud
+27680 | T_UP | idx=0 | p=0 c=0 | normal_release
+27680 | END_DRAG | idx=0 | p=0 c=0 | normal_release
+FAIL [26/26] Ground pad hold-to-upgrade + 2nd finger HUD tap + debug ring: dropped=true cap_lvl=1->7 dbg_ring=40
+TOUCHTEST_SUMMARY passed=25 failed=1 total=26

@@ -1,0 +1,22 @@
+WARNING: DragJoystick: tracked drag (idx=0) reset: set_input_blocked
+   at: push_warning (core/variant/variant_utility.cpp:1034)
+   GDScript backtrace (most recent call first):
+       [0] _reset_all_touch_state (res://scripts/ui/drag_joystick.gd:629)
+       [1] set_input_blocked (res://scripts/ui/drag_joystick.gd:210)
+       [2] open_pause_sheet (res://scripts/ui/hud.gd:353)
+       [3] _run_suite (res://logs/touchtest_dbg2.gd:544)
+WARNING: DragJoystick: tracked touch 0 received canceled=true; entering 1500 ms grace window
+   at: push_warning (core/variant/variant_utility.cpp:1034)
+   GDScript backtrace (most recent call first):
+       [0] _handle_screen_touch (res://scripts/ui/drag_joystick.gd:408)
+       [1] _input (res://scripts/ui/drag_joystick.gd:274)
+WARNING: DragJoystick: tracked touch 0 received canceled=true; entering 1500 ms grace window
+   at: push_warning (core/variant/variant_utility.cpp:1034)
+   GDScript backtrace (most recent call first):
+       [0] _handle_screen_touch (res://scripts/ui/drag_joystick.gd:408)
+       [1] _input (res://scripts/ui/drag_joystick.gd:274)
+WARNING: DragJoystick: tracked drag (idx=0) ended abnormally: cancel_grace_expired
+   at: push_warning (core/variant/variant_utility.cpp:1034)
+   GDScript backtrace (most recent call first):
+       [0] _end_drag (res://scripts/ui/drag_joystick.gd:606)
+       [1] _process (res://scripts/ui/drag_joystick.gd:182)

@@ -7,6 +7,9 @@ extends Node3D
 ## sharing mat_matte, mat_metal, and mat_glass + toggleable Decor/Tier overlay meshes + Label3D signs.
 
 const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
+const PropMultiMesh := preload("res://scripts/world/prop_multimesh.gd")
+
+const IMPORT_PREVIEW_ENABLED: bool = true
 
 # Palette (design/specs.md & design/src/lib.js)
 const C_ASPHALT := Color("#9A8B78")
@@ -296,6 +299,41 @@ func _build_stage_1(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	# String lights across the alley
 	_add_string_lights(matte, Vector3(-6.6, 5.2, -7.4), Vector3(6.5, 5.0, -7.6), 0.9, 12)
 	_add_string_lights(matte, Vector3(-6.6, 5.6, -3.0), Vector3(-1.0, 5.6, -7.4), 0.7, 8)
+
+	if IMPORT_PREVIEW_ENABLED:
+		_build_import_preview(root)
+
+
+func _build_import_preview(root: Node3D) -> void:
+	var preview := Node3D.new()
+	preview.name = "ImportPipelinePreview"
+	root.add_child(preview)
+
+	var bench_scene: PackedScene = load("res://assets/models/prp_street_bench.glb")
+	if bench_scene != null:
+		var bench := bench_scene.instantiate() as Node3D
+		if bench != null:
+			bench.position = Vector3(5.6, 0.12, -6.4)
+			preview.add_child(bench)
+
+	var lantern_scene: PackedScene = load("res://assets/models/prp_street_lantern.glb")
+	if lantern_scene != null:
+		var lantern := lantern_scene.instantiate() as Node3D
+		if lantern != null:
+			lantern.position = Vector3(4.5, 0.12, -6.6)
+			preview.add_child(lantern)
+
+	var crate_scene: PackedScene = load("res://assets/models/prp_food_crate_tomatoes.gltf")
+	if crate_scene != null:
+		var transforms: Array[Transform3D] = [
+			Transform3D(Basis.IDENTITY, Vector3(4.8, 0.12, -5.5)),
+			Transform3D(Basis(Vector3.UP, 0.35), Vector3(5.6, 0.12, -5.5)),
+			Transform3D(Basis(Vector3.UP, -0.2), Vector3(6.3, 0.12, -5.7)),
+		]
+		var mmi := PropMultiMesh.build_from_scene(crate_scene, transforms, null, false)
+		if mmi != null:
+			mmi.name = "PreviewCrateMultiMesh"
+			preview.add_child(mmi)
 
 
 # ==============================================================================

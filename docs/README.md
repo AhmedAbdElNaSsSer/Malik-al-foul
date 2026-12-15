@@ -21,6 +21,7 @@ Coding agents: read [AGENT_CONTEXT.md](AGENT_CONTEXT.md) first.
 | UI: HUD, menu button, pause sheet, main menu, credits, character | [ui.md](ui.md) |
 | Input and joystick | [input-and-joystick.md](input-and-joystick.md) |
 | Performance rules | [performance.md](performance.md) |
+| 3D asset import pipeline (palette atlas, shared materials, MultiMesh) | [import-pipeline.md](import-pipeline.md) |
 | Testing suites | [testing.md](testing.md) |
 | Build, export and install of the debug APK | [build-and-export.md](build-and-export.md) |
 | Android deploy and live sync from the editor | [android-live-sync.md](android-live-sync.md) |

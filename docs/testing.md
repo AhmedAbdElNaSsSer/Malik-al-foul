@@ -17,8 +17,9 @@ Run them from the repository root with the Godot 4.8 console executable (called 
 | `menu_test.gd` | headless | Main menu, continue/new game, reset confirm, pause sheet, settings, credits, offline timing, corrupt save backup | `godot --headless --path . --script tests/menu_test.gd` | `MENU_TEST_SUMMARY ...` |
 | `economy_sim.gd` | headless | Simulates active play across 6 prestige generations and 16 stages using live `Game` and `data/economy.json` | `godot --headless --path . --script tests/economy_sim.gd` | `MALIK EL FOUL - ECONOMY SIMULATION REPORT`, one line per generation |
 | `profile_upgraded.gd` | headless (dummy renderer) | Frame time profile on stage 10 with everything upgraded | `godot --headless --path . --script tests/profile_upgraded.gd` | `PROFILE_RESULT avg_ms=.. p95_ms=.. worst_ms=.. draw_calls=..` |
+| `import_pipeline_test.gd` | headless | Shared palette atlas, shared materials, post-import swap, runtime swap, MultiMesh batching | `godot --headless --path . --script tests/import_pipeline_test.gd` | `IMPORT_PIPELINE_SUMMARY passed=.. failed=.. total=..` |
 
-Screenshot capture scripts in `tests/`: `capture_r2_screenshots.gd`, `capture_menu_screenshots.gd`, `capture_conveyor_screenshots.gd`, `review_shots.gd` (write PNGs to `logs/`).
+Screenshot capture scripts in `tests/`: `capture_r2_screenshots.gd`, `capture_menu_screenshots.gd`, `capture_conveyor_screenshots.gd`, `capture_step1_props.gd`, `review_shots.gd` (write PNGs to `logs/`).
 
 ## Exit codes and results
 

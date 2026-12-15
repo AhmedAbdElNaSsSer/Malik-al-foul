@@ -1,0 +1,46 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/import_pipeline_test.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/prp_food_crate_tomatoes.gltf" id="2_crate"]
+[ext_resource type="PackedScene" path="res://assets/models/prp_street_lantern.glb" id="3_lantern"]
+[ext_resource type="PackedScene" path="res://assets/models/prp_street_bench.glb" id="4_bench"]
+[ext_resource type="Material" path="res://assets/materials/mat_matte.tres" id="5_mat"]
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 1
+background_color = Color(1, 0.85098, 0.65098, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.96, 0.90, 0.80, 1)
+ambient_light_energy = 0.7
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(12, 12)
+
+[node name="ImportPipelineTest" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 6, 4)
+light_color = Color(1, 0.788235, 0.541176, 1)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.965926, -0.111619, 0.23457, 0, 0.903018, 0.429603, -0.258819, -0.416565, 0.875249, 2.0, 4.2, 8.6)
+fov = 42.0
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_ground")
+surface_material_override/0 = ExtResource("5_mat")
+
+[node name="CrateTomatoes" parent="." instance=ExtResource("2_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0, 0, 0)
+
+[node name="StreetLantern" parent="." instance=ExtResource("3_lantern")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0, 0)
+
+[node name="StreetBench" parent="." instance=ExtResource("4_bench")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, 0)

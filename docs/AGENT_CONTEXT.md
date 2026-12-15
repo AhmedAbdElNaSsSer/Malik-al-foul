@@ -39,6 +39,7 @@ Workspace skills live in `.agents/skills/<name>/SKILL.md`:
 | Add a UI screen or drawer | `add-ui-screen` |
 | Add a mission | `add-mission` |
 | Run tests | `run-tests` |
+| Import a 3D asset through the shared-atlas pipeline | `import-asset` |
 | Export and install the APK | `export-and-install-apk` |
 | Export, install and editor deploy on Android | `android-export-install` |
 

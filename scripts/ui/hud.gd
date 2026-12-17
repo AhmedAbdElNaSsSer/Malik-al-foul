@@ -1,12 +1,13 @@
 extends CanvasLayer
 
 ## Main HUD controller: top stage-progress bar, stage tag, wallet, stack badge,
-## rush hour banner, side menu buttons (no upgrades drawer/button — upgrades are ground-pad only),
+## rush hour banner, side menu buttons (upgrades, missions, branches, character),
 ## modular drawers, floating cash, and joystick.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
+const UpgradesDrawerScript := preload("res://scripts/ui/upgrades_drawer.gd")
 const DailyGoalsDrawerScript := preload("res://scripts/ui/daily_goals_drawer.gd")
 const BranchMapDrawerScript := preload("res://scripts/ui/branch_map_drawer.gd")
 const OfflineModalScript := preload("res://scripts/ui/offline_modal.gd")
@@ -85,6 +86,7 @@ var _zoom_out_btn: Button
 
 var _modals_layer: Control
 var _modal_drawers: Array[Control] = []
+var _upgrades_drawer: Control
 var _daily_goals_drawer: Control
 var _branch_map_drawer: Control
 var _offline_modal: Control
@@ -293,6 +295,10 @@ func is_any_modal_open() -> bool:
 		if is_instance_valid(m) and m.visible:
 			return true
 	return false
+
+
+func get_upgrades_drawer() -> Control:
+	return _upgrades_drawer
 
 
 func get_daily_goals_drawer() -> Control:
@@ -714,6 +720,10 @@ func _setup_side_menu_and_drawers() -> void:
 	_modals_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_modals_layer)
 
+	_upgrades_drawer = UpgradesDrawerScript.new()
+	_upgrades_drawer.name = "UpgradesDrawer"
+	register_modal_drawer(_upgrades_drawer)
+
 	_daily_goals_drawer = DailyGoalsDrawerScript.new()
 	_daily_goals_drawer.name = "DailyGoalsDrawer"
 	register_modal_drawer(_daily_goals_drawer)
@@ -730,6 +740,7 @@ func _setup_side_menu_and_drawers() -> void:
 	_character_drawer.name = "CharacterDrawer"
 	register_modal_drawer(_character_drawer)
 
+	add_side_menu_button("upgrades", "ترقيات", _toggle_upgrades_drawer, UIStyle.DARK_GREEN, UIStyle.SIGN_YELLOW, "UpgradesBtn")
 	add_side_menu_button("daily_goals", "مهام", _toggle_daily_goals_drawer, UIStyle.TEAL, UIStyle.CREAM)
 	add_side_menu_button("branches", "فروع", _toggle_branch_map_drawer, UIStyle.GOLD, UIStyle.INK, "BranchesBtn")
 	add_side_menu_button("character", "شخصيتي", _toggle_character_drawer, UIStyle.RED, UIStyle.CREAM, "CharacterBtn")
@@ -824,6 +835,35 @@ func _sync_all_hud_views() -> void:
 func _on_game_reset_or_loaded() -> void:
 	close_all_modals()
 	_sync_all_hud_views()
+
+
+func open_upgrades_drawer(tab_id: String = "") -> void:
+	if _upgrades_drawer == null:
+		return
+	close_all_modals(_upgrades_drawer)
+	_upgrades_drawer.call("open_drawer", tab_id)
+
+
+func open_upgrades_for_entry(target_type: String, target_id: String, axis: String = "") -> bool:
+	var catalog: Array = Game.get_upgrade_pads_catalog() if Game.has_method("get_upgrade_pads_catalog") else []
+	for e_var in catalog:
+		if not (e_var is Dictionary):
+			continue
+		var e: Dictionary = e_var
+		if str(e.get("target_type", "")) == target_type and str(e.get("target_id", "")) == target_id and str(e.get("axis", "")) == axis:
+			var cid: String = str(e.get("cluster", ""))
+			open_upgrades_drawer(cid)
+			return true
+	open_upgrades_drawer("")
+	return false
+
+
+func _toggle_upgrades_drawer() -> void:
+	if _upgrades_drawer.visible:
+		_upgrades_drawer.call("close_drawer")
+	else:
+		close_all_modals(_upgrades_drawer)
+		_upgrades_drawer.call("open_drawer")
 
 
 func _toggle_daily_goals_drawer() -> void:

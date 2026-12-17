@@ -5,6 +5,11 @@
   "base_player_speed": 4.2,
   "base_collect_radius": 2.0,
   "base_tool_power": 1.0,
+  "ground_pad_clusters": [
+    "bakery",
+    "taameya",
+    "cart"
+  ],
   "economy_tuning_placeholders": {
     "_note": "Fitted balance for >=50h across 6 generations / 16 stages, <5m to the first helper, <=20m longest gap.",
     "income_slope_a": 0.05,

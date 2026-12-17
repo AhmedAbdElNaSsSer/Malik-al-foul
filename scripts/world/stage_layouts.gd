@@ -115,23 +115,12 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 
 static func get_upgrade_pad_slots(stage_num: int) -> Dictionary:
-	var s: int = clampi(stage_num, 1, 16)
-	var service_pos: Vector3 = Vector3(4.5, 0.0, 1.8) if s <= 5 else Vector3(3.8, 0.0, 2.7)
-	var slots: Dictionary = {
+	var _s: int = clampi(stage_num, 1, 16)
+	return {
 		"bakery": Vector3(-2.75, 0.0, -2.30),
 		"cart": Vector3(-1.55, 0.0, -0.20),
 		"taameya": Vector3(2.85, 0.0, -2.15),
-		"service": service_pos,
-		"player": Vector3(-2.60, 0.0, 3.40),
-		"sub_menu": Vector3(-2.60, 0.0, 5.30),
-		"helpers": Vector3(1.80, 0.0, 3.40),
-		"decor": Vector3(1.80, 0.0, 5.30),
 	}
-	if s >= 4:
-		slots["extras_west"] = Vector3(-4.85, 0.0, 5.75)
-	if s >= 5:
-		slots["extras_east"] = Vector3(-0.40, 0.0, 6.15)
-	return slots
 
 
 static func validate_pad_layout(stage_num: int) -> Dictionary:

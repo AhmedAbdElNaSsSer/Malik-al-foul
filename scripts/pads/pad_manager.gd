@@ -1,8 +1,8 @@
 extends Node3D
 
 ## Manages the 4 Stage UnlockPads AND the pooled Ground Upgrade Pads for the active stage.
-## Every upgrade/station/helper/conveyor/sub-upgrade/specialty/decor purchase is reachable
-## on ground pads arranged cleanly in collision-free layout slots per stage (Stages 1..16).
+## Only core clusters from Game.get_ground_pad_clusters() (bakery, taameya, cart) are placed on
+## ground pads; all other upgrade clusters are bought in the Upgrades drawer.
 
 const UNLOCK_PAD_SCENE := preload("res://scenes/pads/unlock_pad.tscn")
 const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
@@ -14,17 +14,10 @@ const FALLBACK_POSITIONS: Array[Vector3] = [
 	Vector3(-0.4, 0.0, 4.2),
 ]
 
-const CLUSTER_ORDER: Array[String] = [
+const DEFAULT_GROUND_CLUSTERS: Array[String] = [
 	"bakery",
-	"cart",
 	"taameya",
-	"service",
-	"player",
-	"sub_menu",
-	"helpers",
-	"decor",
-	"extras_west",
-	"extras_east",
+	"cart",
 ]
 
 var _pad_pool: Array[Area3D] = []
@@ -37,7 +30,8 @@ func _ready() -> void:
 		add_to_group("pad_manager")
 
 	_collect_or_spawn_pool(4)
-	_ensure_upgrade_pad_pool(CLUSTER_ORDER.size())
+	var ground_clusters: Array[String] = _get_ground_clusters()
+	_ensure_upgrade_pad_pool(ground_clusters.size())
 	Game.stage_changed.connect(_on_stage_changed)
 	if Game.has_signal("game_loaded"):
 		Game.game_loaded.connect(_on_game_state_reloaded)
@@ -46,6 +40,20 @@ func _ready() -> void:
 	Game.prestige_completed.connect(_on_prestige_completed)
 	var start_stage: int = int(Game.call("get_stage_number")) if Game.has_method("get_stage_number") else Game.current_stage
 	_rebuild_pads(start_stage)
+
+
+func _get_ground_clusters() -> Array[String]:
+	if Game.has_method("get_ground_pad_clusters"):
+		var raw: Variant = Game.call("get_ground_pad_clusters")
+		if raw is Array and not (raw as Array).is_empty():
+			var out: Array[String] = []
+			for c_var in (raw as Array):
+				var cs: String = str(c_var)
+				if not cs.is_empty():
+					out.append(cs)
+			if not out.is_empty():
+				return out
+	return DEFAULT_GROUND_CLUSTERS.duplicate()
 
 
 func get_pads() -> Array[Area3D]:
@@ -140,19 +148,20 @@ func _rebuild_pads(stage_num: int) -> void:
 		pad.monitoring = true
 		pad.call("reconfigure", pid)
 
-	# 2. Pooled Ground Upgrade Pads (data-driven clusters in free layout slots)
+	# 2. Pooled Ground Upgrade Pads (data-driven core clusters in free layout slots)
+	var ground_clusters: Array[String] = _get_ground_clusters()
 	var slots: Dictionary = StageLayoutsScript.get_upgrade_pad_slots(s)
-	_ensure_upgrade_pad_pool(CLUSTER_ORDER.size())
+	_ensure_upgrade_pad_pool(ground_clusters.size())
 	_upgrade_pads_by_cluster.clear()
 
 	for idx in range(_upgrade_pad_pool.size()):
 		var upad: Area3D = _upgrade_pad_pool[idx]
-		if idx >= CLUSTER_ORDER.size():
+		if idx >= ground_clusters.size():
 			upad.visible = false
 			upad.monitoring = false
 			continue
 
-		var cid: String = CLUSTER_ORDER[idx]
+		var cid: String = ground_clusters[idx]
 		if not slots.has(cid):
 			upad.visible = false
 			upad.monitoring = false

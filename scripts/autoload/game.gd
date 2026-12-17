@@ -144,6 +144,7 @@ var _pads_cfg: Dictionary = {}
 var _missions_cfg: Array = []
 var _missions_by_id: Dictionary = {}
 var _upgrade_pads_cfg: Array = []
+var _ground_pad_clusters: Array[String] = ["bakery", "taameya", "cart"]
 
 var _completed_missions: Dictionary = {}
 var _claimed_missions: Dictionary = {}
@@ -2465,6 +2466,16 @@ func _load_economy() -> void:
 	if cfg.has("upgrade_pads") and cfg["upgrade_pads"] is Array:
 		_upgrade_pads_cfg = (cfg["upgrade_pads"] as Array).duplicate(true)
 
+	_ground_pad_clusters = ["bakery", "taameya", "cart"]
+	if cfg.has("ground_pad_clusters") and cfg["ground_pad_clusters"] is Array:
+		var parsed_clusters: Array[String] = []
+		for c_var in (cfg["ground_pad_clusters"] as Array):
+			var cs: String = str(c_var).strip_edges()
+			if not cs.is_empty() and not parsed_clusters.has(cs):
+				parsed_clusters.append(cs)
+		if not parsed_clusters.is_empty():
+			_ground_pad_clusters = parsed_clusters
+
 	# Ensure all stage pad definitions are also registered in _pads_cfg
 	for stage_entry in _stages_cfg:
 		if not (stage_entry is Dictionary):
@@ -2984,3 +2995,7 @@ func get_upgrade_pads_for_cluster(cluster_id: String) -> Array:
 		if entry is Dictionary and str((entry as Dictionary).get("cluster", "")) == cluster_id:
 			out.append(entry)
 	return out
+
+
+func get_ground_pad_clusters() -> Array[String]:
+	return _ground_pad_clusters.duplicate()

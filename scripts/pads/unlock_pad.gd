@@ -8,6 +8,7 @@ extends Area3D
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const BigNumberScript := preload("res://scripts/core/big_number.gd")
+const UpgradeEntryScript := preload("res://scripts/core/upgrade_entry.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 const LockIcon := preload("res://scripts/ui/lock_icon.gd")
 
@@ -25,12 +26,6 @@ enum State {
 	LOCKED = 0,
 	FILLING = 1,
 	UNLOCKED = 2,
-}
-
-const AXIS_LABELS_AR := {
-	"speed": "سرعة",
-	"capacity": "سعة",
-	"quality": "جودة",
 }
 
 @export var pad_id: String = "upgrade_capacity"
@@ -674,188 +669,39 @@ func _refresh_upgrade_target() -> void:
 
 
 func _is_entry_maxed(e: Dictionary) -> bool:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	var axis: String = str(e.get("axis", ""))
-	match tt:
-		"upgrade":
-			return Game.is_upgrade_maxed(tid)
-		"sub_upgrade":
-			return Game.is_sub_upgrade_completed(tid)
-		"station":
-			return Game.is_station_upgrade_maxed(tid, axis)
-		"conveyor":
-			return Game.is_conveyor_unlocked(tid)
-		"helper":
-			return Game.is_helper_maxed(tid)
-		"decor":
-			return Game.is_decor_unlocked(Game.current_stage, tid)
-	return true
+	return UpgradeEntryScript.is_maxed(e)
 
 
 func _get_entry_unlock_level(e: Dictionary) -> int:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	match tt:
-		"upgrade":
-			return Game.get_upgrade_unlock_level(tid)
-		"sub_upgrade":
-			var scfg: Dictionary = Game._sub_upgrades_cfg.get(tid, {})
-			return maxi(1, int(scfg.get("unlock_level", e.get("unlock_level", 1))))
-		"station":
-			return Game.get_station_unlock_level(tid)
-		"conveyor":
-			return Game.get_conveyor_unlock_level(tid)
-		"helper":
-			return Game.get_helper_unlock_level(tid)
-		"decor":
-			return Game.get_decor_unlock_level(tid)
-	return maxi(1, int(e.get("unlock_level", 1)))
+	return UpgradeEntryScript.get_unlock_level(e)
 
 
 func _is_entry_level_ok(e: Dictionary) -> bool:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	match tt:
-		"upgrade":
-			return Game.is_upgrade_unlocked_for_level(tid)
-		"sub_upgrade":
-			return Game.get_player_level() >= _get_entry_unlock_level(e)
-		"station":
-			return Game.is_station_unlocked_for_level(tid)
-		"conveyor":
-			return Game.is_conveyor_unlocked_for_level(tid)
-		"helper":
-			return Game.is_helper_unlocked_for_level(tid)
-		"decor":
-			return Game.is_decor_unlocked_for_level(tid)
-	return true
+	return UpgradeEntryScript.is_level_ok(e)
 
 
 func _is_entry_reqs_ok(e: Dictionary) -> bool:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	match tt:
-		"upgrade":
-			return Game.is_upgrade_requirements_met(tid)
-		"sub_upgrade":
-			return Game.is_sub_upgrade_unlocked(tid)
-		"station":
-			return Game.is_station_unlocked(tid)
-		"conveyor":
-			return Game.is_conveyor_requirements_met(tid)
-		"helper":
-			return true
-		"decor":
-			return true
-	return true
+	return UpgradeEntryScript.is_reqs_ok(e)
 
 
 func _get_entry_missing_reqs_text(e: Dictionary) -> String:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	match tt:
-		"upgrade":
-			return Game.get_upgrade_missing_text(tid)
-		"sub_upgrade":
-			var scfg: Dictionary = Game._sub_upgrades_cfg.get(tid, {})
-			var reqs: Variant = scfg.get("requires", [])
-			if reqs is Array:
-				return Game.get_missing_requirements_text(reqs as Array)
-			return ""
-		"station":
-			if not Game.is_station_unlocked(tid):
-				var st_lbl: String = str(Game._stations_cfg.get(tid, {}).get("label", tid))
-				return "يتطلب: فتح %s" % st_lbl
-			return ""
-		"conveyor":
-			return Game.get_conveyor_missing_text(tid)
-	return ""
+	return UpgradeEntryScript.get_missing_reqs_text(e)
 
 
 func _get_entry_cost_bn(e: Dictionary) -> BigNumberScript:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	var axis: String = str(e.get("axis", ""))
-	match tt:
-		"upgrade":
-			return Game.upgrade_cost_bn(tid)
-		"sub_upgrade":
-			return Game.sub_upgrade_cost_bn(tid)
-		"station":
-			return Game.station_upgrade_cost_bn(tid, axis)
-		"conveyor":
-			return Game.conveyor_upgrade_cost_bn(tid)
-		"helper":
-			return Game.helper_upgrade_cost_bn(tid)
-		"decor":
-			return Game.decor_cash_cost_bn(Game.current_stage, tid)
-	return BigNumberScript.zero()
+	return UpgradeEntryScript.get_cost_bn(e)
 
 
 func _is_entry_affordable(e: Dictionary) -> bool:
-	var cost_bn := _get_entry_cost_bn(e)
-	if not Game.cash_bn.gte(cost_bn):
-		return false
-	if str(e.get("target_type", "")) == "decor":
-		var tid: String = str(e.get("target_id", ""))
-		var tok_cost: int = int(Game._decor_cfg.get(tid, {}).get("token_cost", 1))
-		if Game.decor_tokens < tok_cost:
-			return false
-	return true
+	return UpgradeEntryScript.is_affordable(e)
 
 
 func _execute_entry_purchase(e: Dictionary) -> bool:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	var axis: String = str(e.get("axis", ""))
-	match tt:
-		"upgrade":
-			return Game.buy_upgrade(tid)
-		"sub_upgrade":
-			return Game.buy_sub_upgrade(tid)
-		"station":
-			return Game.buy_station_upgrade(tid, axis)
-		"conveyor":
-			return Game.buy_conveyor_upgrade(tid)
-		"helper":
-			return Game.buy_helper_upgrade(tid)
-		"decor":
-			return Game.buy_decor(Game.current_stage, tid)
-	return false
+	return UpgradeEntryScript.execute_purchase(e)
 
 
 func _get_entry_display_info(e: Dictionary) -> Dictionary:
-	var tt: String = str(e.get("target_type", ""))
-	var tid: String = str(e.get("target_id", ""))
-	var axis: String = str(e.get("axis", ""))
-	var title_ar: String = tid
-	var lv_line: String = ""
-	match tt:
-		"upgrade":
-			title_ar = str(Game._upgrades_cfg.get(tid, {}).get("label", tid))
-			var cl: int = Game.upgrade_level(tid)
-			lv_line = "Lv %s -> %s" % [Game.format_number(cl), Game.format_number(cl + 1)]
-		"sub_upgrade":
-			title_ar = str(Game._sub_upgrades_cfg.get(tid, {}).get("label", tid))
-			lv_line = "0 -> 1"
-		"station":
-			var st_lbl: String = str(Game._stations_cfg.get(tid, {}).get("label", tid))
-			var ax_lbl: String = str(AXIS_LABELS_AR.get(axis, axis))
-			title_ar = "%s (%s)" % [st_lbl, ax_lbl]
-			var sl: int = Game.station_level(tid, axis)
-			lv_line = "Lv %s -> %s" % [Game.format_number(sl), Game.format_number(sl + 1)]
-		"conveyor":
-			title_ar = str(Game._conveyor_upgrades_cfg.get(tid, {}).get("label", tid))
-			lv_line = "0 -> 1"
-		"helper":
-			title_ar = str(Game._helpers_cfg.get(tid, {}).get("label", tid))
-			var hl: int = Game.helper_level(tid)
-			lv_line = "Lv %s -> %s" % [Game.format_number(hl), Game.format_number(hl + 1)]
-		"decor":
-			title_ar = str(Game._decor_cfg.get(tid, {}).get("label", tid))
-			lv_line = "0 -> 1"
-	return {"title": title_ar, "level_line": lv_line}
+	return UpgradeEntryScript.get_display_info(e)
 
 
 # ---------------------------------------------------------------------------

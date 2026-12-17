@@ -35,3 +35,22 @@ adb shell monkey -p com.malikelfoul.game 1
 ## Size
 
 Check the APK size after each export; only ship assets that are actually used.
+
+## Boot splash
+
+`assets/branding/boot_splash.png` (1080x1920 portrait PNG) is generated from `res://icon.svg` (rasterized at 5x = 640x640 and centered on a `#1F4F4C` teal background).
+
+Regenerate and reimport headless after any change to `icon.svg`:
+
+```text
+godot --headless --path . --script res://tools/render_boot_splash.gd
+godot --headless --path . --import
+```
+
+Settings in `project.godot` under `[application]`:
+
+- `boot_splash/image="res://assets/branding/boot_splash.png"`
+- `boot_splash/show_image=true`
+- `boot_splash/bg_color=Color(0.1216, 0.3098, 0.298, 1)` (`#1F4F4C`)
+- `boot_splash/stretch_mode=1` (Keep, no distortion; Godot 4.8)
+- `boot_splash/use_filter=true`

@@ -59,10 +59,10 @@ func set_compact_stage1(compact: bool) -> void:
 	if _compact_stand != null:
 		_compact_stand.visible = compact
 	if _sizzle_batch != null:
-		_sizzle_batch.position.y = 0.80 if compact else 1.00
-		_sizzle_batch.scale = Vector3.ONE * (0.78 if compact else 1.0)
+		_sizzle_batch.position.y = 0.78 if compact else 1.00
+		_sizzle_batch.scale = Vector3.ONE * (0.65 if compact else 1.0)
 	if _floor_ring != null:
-		_floor_ring.scale = Vector3(0.62, 1.0, 0.62) if compact else Vector3.ONE
+		_floor_ring.scale = Vector3(0.48, 1.0, 0.48) if compact else Vector3.ONE
 
 
 func _build_visuals() -> void:
@@ -95,13 +95,17 @@ func _build_visuals() -> void:
 
 func _build_compact_stand_mesh() -> ArrayMesh:
 	var st := LoopMeshes.begin_surface()
-	# Compact round wooden/woven stand + shallow frying pan matching stage1.png right-of-cart stand
+	# Small round brass frying pan stand tucked right beside the Stage 1 cart
+	var walnut := Color("#5A3624")
+	var brass := Color("#B89452")
+	var brass_dark := Color("#8C6E3A")
 	for i: int in range(3):
 		var a: float = float(i) * TAU / 3.0 + 0.3
-		LoopMeshes.add_box(st, Vector3(0.045, 0.66, 0.045), LoopMeshes.COL_WOOD_DARK, Vector3(cos(a) * 0.20, 0.33, sin(a) * 0.20))
-	LoopMeshes.add_cyl(st, 0.27, 0.22, 0.14, 10, LoopMeshes.COL_BREAD_EDGE, Vector3(0.0, 0.70, 0.0))
-	LoopMeshes.add_cyl(st, 0.23, 0.20, 0.06, 10, LoopMeshes.COL_STEEL_DARK, Vector3(0.0, 0.78, 0.0))
-	LoopMeshes.add_cyl(st, 0.19, 0.19, 0.02, 10, Color("#5A3A18"), Vector3(0.0, 0.80, 0.0))
+		LoopMeshes.add_box(st, Vector3(0.032, 0.68, 0.032), walnut, Vector3(cos(a) * 0.14, 0.34, sin(a) * 0.14))
+	LoopMeshes.add_cyl(st, 0.16, 0.16, 0.025, 10, brass_dark, Vector3(0.0, 0.32, 0.0))
+	LoopMeshes.add_cyl(st, 0.24, 0.20, 0.07, 12, brass, Vector3(0.0, 0.71, 0.0))
+	LoopMeshes.add_cyl(st, 0.20, 0.18, 0.04, 12, LoopMeshes.COL_STEEL_DARK, Vector3(0.0, 0.76, 0.0))
+	LoopMeshes.add_cyl(st, 0.16, 0.16, 0.018, 10, Color("#5A3A18"), Vector3(0.0, 0.775, 0.0))
 	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 
@@ -131,7 +135,7 @@ func _physics_process(delta: float) -> void:
 func _update_sizzle_fx(delta: float) -> void:
 	if _sizzle_batch == null:
 		return
-	var base_y: float = 0.80 if _compact_mode else 1.00
+	var base_y: float = 0.78 if _compact_mode else 1.00
 	if _active:
 		_sizzle_phase += delta * 14.0
 		_sizzle_batch.position.y = base_y + 0.02 + absf(sin(_sizzle_phase)) * 0.06

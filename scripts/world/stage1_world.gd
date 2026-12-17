@@ -219,18 +219,43 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 
 func _apply_tier_ambient(tier: int) -> void:
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if we == null or we.environment == null:
-		return
-	var base_col := Color(0.95, 0.86, 0.75, 1.0)
-	if tier >= 5:
-		we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
-		we.environment.ambient_light_energy = 1.20
-	elif tier == 4:
-		we.environment.ambient_light_color = base_col.lerp(Color("#FFB46A"), 0.25)
-		we.environment.ambient_light_energy = 1.10
-	else:
-		we.environment.ambient_light_color = base_col
-		we.environment.ambient_light_energy = 0.85
+	if we != null and we.environment != null:
+		var base_col := Color(0.95, 0.86, 0.75, 1.0)
+		if tier == 1:
+			we.environment.ambient_light_color = Color(0.94, 0.84, 0.72, 1.0)
+			we.environment.ambient_light_sky_contribution = 0.55
+			we.environment.ambient_light_energy = 0.48
+			we.environment.tonemap_exposure = 0.82
+		elif tier >= 5:
+			we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
+			we.environment.ambient_light_sky_contribution = 0.85
+			we.environment.ambient_light_energy = 1.20
+			we.environment.tonemap_exposure = 1.0
+		elif tier == 4:
+			we.environment.ambient_light_color = base_col.lerp(Color("#FFB46A"), 0.25)
+			we.environment.ambient_light_sky_contribution = 0.85
+			we.environment.ambient_light_energy = 1.10
+			we.environment.tonemap_exposure = 1.0
+		else:
+			we.environment.ambient_light_color = base_col
+			we.environment.ambient_light_sky_contribution = 0.85
+			we.environment.ambient_light_energy = 0.85
+			we.environment.tonemap_exposure = 1.0
+
+	var sun := get_node_or_null("SunLight") as DirectionalLight3D
+	if sun != null:
+		if tier == 1:
+			sun.light_color = Color(1.0, 0.93, 0.80, 1.0)
+			sun.light_energy = 1.12
+			sun.shadow_normal_bias = 0.35
+			sun.shadow_blur = 1.0
+			sun.directional_shadow_max_distance = 28.0
+		else:
+			sun.light_color = Color(1.0, 0.945098, 0.839216, 1.0)
+			sun.light_energy = BASE_SUN_ENERGY
+			sun.shadow_normal_bias = 1.0
+			sun.shadow_blur = 1.5
+			sun.directional_shadow_max_distance = 45.0
 
 
 # ==============================================================================
@@ -997,7 +1022,7 @@ func _build_stage_10(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder,
 # ==============================================================================
 
 func _build_unlocked_decor(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, layout: Dictionary, s: int) -> void:
-	if Engine.is_editor_hint() or not is_inside_tree():
+	if s <= 1 or Engine.is_editor_hint() or not is_inside_tree():
 		return
 	var game: Node = get_node_or_null("/root/Game")
 	if game == null or not game.has_method("is_decor_unlocked"):
@@ -1080,8 +1105,8 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
 	_add_collider(wc, "CartCollider", Vector3(1.90, 2.0, 1.00), Vector3(cart_pos.x, 1.0, cart_pos.z))
-	_add_collider(wc, "BakeryCollider", Vector3(0.62, 1.2, 0.56), Vector3(bakery_pos.x, 0.6, bakery_pos.z))
-	_add_collider(wc, "PanStandCollider", Vector3(0.58, 1.2, 0.58), Vector3(taameya_pos.x, 0.6, taameya_pos.z))
+	_add_collider(wc, "BakeryCollider", Vector3(0.48, 0.8, 0.44), Vector3(bakery_pos.x, 0.4, bakery_pos.z))
+	_add_collider(wc, "PanStandCollider", Vector3(0.48, 0.9, 0.48), Vector3(taameya_pos.x, 0.45, taameya_pos.z))
 
 	# Dynamic table colliders for Stage 1 cafe tables
 	var tables: Array = layout["tables"]

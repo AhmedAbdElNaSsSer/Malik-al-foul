@@ -405,17 +405,15 @@ static func build_trash_lid_mesh() -> ArrayMesh:
 	return finish_surface(st, get_matte_material())
 
 
-## Builds a bold, high-contrast floating downward-pointing guide arrow mesh (~1.5x scale).
+## Builds a sleek, compact floating downward-pointing guide arrow mesh.
 static func build_guide_arrow_mesh() -> ArrayMesh:
 	var st := begin_surface()
-	# Wide pointed downward arrowhead (inverted cone via cylinder)
-	add_cyl(st, 0.56, 0.02, 0.72, 6, COL_GUIDE_BRIGHT, Vector3(0, 0.36, 0))
-	# Crisp dark-emerald collar for strong silhouette contrast against walls/bubbles/awning
-	add_cyl(st, 0.58, 0.58, 0.09, 6, COL_GUIDE_TRIM, Vector3(0, 0.72, 0))
-	# Bold bright chartreuse-lime shaft
-	add_box(st, Vector3(0.36, 0.64, 0.36), COL_GUIDE_SHAFT, Vector3(0, 1.08, 0))
-	# Top dark-emerald cap accent
-	add_box(st, Vector3(0.42, 0.12, 0.42), COL_GUIDE_TRIM, Vector3(0, 1.44, 0))
+	# Sleek pointed downward arrowhead
+	add_cyl(st, 0.24, 0.02, 0.42, 6, COL_GUIDE_BRIGHT, Vector3(0, 0.21, 0))
+	# Crisp dark-emerald collar
+	add_cyl(st, 0.25, 0.25, 0.05, 6, COL_GUIDE_TRIM, Vector3(0, 0.43, 0))
+	# Slim bright shaft
+	add_cyl(st, 0.08, 0.08, 0.42, 6, COL_GUIDE_SHAFT, Vector3(0, 0.66, 0))
 	return finish_surface(st, get_guide_material())
 
 

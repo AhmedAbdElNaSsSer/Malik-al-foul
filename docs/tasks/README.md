@@ -19,3 +19,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 013 | Density pass: filling the empty floor (world redesign step 1) | [013-density-pass-redesign.md](013-density-pass-redesign.md) | see doc |
 | 014 | 5-tier shop environment redesign (approved layout, EnvTiers, camera/loop integration) | [014-5-tier-env-redesign.md](014-5-tier-env-redesign.md) | `10d4457` |
 | 015 | Stage 1 («عربية الفول») exact visual & camera match to stage1.png | [015-stage1-visual-camera-match.md](015-stage1-visual-camera-match.md) | see doc |
+| 016 | Stage 1 («عربية الفول») focused visual polish pass | [016-stage1-polish.md](016-stage1-polish.md) | (this commit) |

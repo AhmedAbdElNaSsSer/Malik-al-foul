@@ -74,16 +74,16 @@ func set_compact_stage1(compact: bool) -> void:
 		var col := i / 6
 		var row := i % 6
 		if compact:
-			var lx := -0.11 if col == 0 else 0.11
-			loaf.position = Vector3(lx, 0.72 + float(row) * 0.072, 0.0)
-			loaf.scale = Vector3.ONE * 0.78
+			var lx := -0.08 if col == 0 else 0.08
+			loaf.position = Vector3(lx, 0.45 + float(row) * 0.055, 0.0)
+			loaf.scale = Vector3.ONE * 0.65
 		else:
 			var lx := 0.38
 			var lz := 0.02 if col == 0 else 0.30
 			loaf.position = Vector3(lx, 0.94 + float(row) * BREAD_LAYER_H, lz)
 			loaf.scale = Vector3.ONE
 	if _floor_ring != null:
-		_floor_ring.scale = Vector3(0.62, 1.0, 0.62) if compact else Vector3.ONE
+		_floor_ring.scale = Vector3(0.48, 1.0, 0.48) if compact else Vector3.ONE
 
 
 func _build_visuals() -> void:
@@ -134,15 +134,17 @@ func _build_visuals() -> void:
 
 func _build_compact_bread_stand_mesh() -> ArrayMesh:
 	var st := LoopMeshes.begin_surface()
-	# Compact rustic wooden bread crate table beside the Stage 1 cart
-	for lx: float in [-0.22, 0.22]:
-		for lz: float in [-0.18, 0.18]:
-			LoopMeshes.add_box(st, Vector3(0.05, 0.66, 0.05), LoopMeshes.COL_WOOD_DARK, Vector3(lx, 0.33, lz))
-	LoopMeshes.add_box(st, Vector3(0.56, 0.05, 0.48), LoopMeshes.COL_WOOD, Vector3(0.0, 0.66, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.58, 0.08, 0.04), LoopMeshes.COL_WOOD_DARK, Vector3(0.0, 0.71, 0.22))
-	LoopMeshes.add_box(st, Vector3(0.58, 0.08, 0.04), LoopMeshes.COL_WOOD_DARK, Vector3(0.0, 0.71, -0.22))
-	LoopMeshes.add_box(st, Vector3(0.04, 0.08, 0.46), LoopMeshes.COL_WOOD_DARK, Vector3(-0.27, 0.71, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.04, 0.08, 0.46), LoopMeshes.COL_WOOD_DARK, Vector3(0.27, 0.71, 0.0))
+	# Subtle low wooden stool + shallow bread basket tucked right beside the Stage 1 ful cart
+	var walnut := Color("#5A3624")
+	for lx: float in [-0.15, 0.15]:
+		for lz: float in [-0.13, 0.13]:
+			LoopMeshes.add_box(st, Vector3(0.036, 0.40, 0.036), walnut, Vector3(lx, 0.20, lz))
+	LoopMeshes.add_box(st, Vector3(0.38, 0.036, 0.34), LoopMeshes.COL_WOOD, Vector3(0.0, 0.40, 0.0))
+	LoopMeshes.add_box(st, Vector3(0.36, 0.03, 0.30), LoopMeshes.COL_BREAD_EDGE, Vector3(0.0, 0.43, 0.0))
+	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, 0.15))
+	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, -0.15))
+	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(-0.18, 0.455, 0.0))
+	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(0.18, 0.455, 0.0))
 	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 

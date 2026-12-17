@@ -135,10 +135,10 @@ static func build_tier_1(
 		dash_x += 2.30
 
 	# 2. Checkered tile mat (x: -3.6..3.6, z: -3.0..3.4) + 0.22m ornate border frame
-	var mat_tex: ImageTexture = _get_tile_tex("s1_mat_checker", Color("#E2D5BA"), Color("#D9CAAD"), Color("#C6B698"), 8)
+	var mat_tex: ImageTexture = _get_tile_tex("s1_mat_checker", Color("#E2D5BA"), Color("#CEBE9C"), Color("#B8A684"), 8)
 	_add_floor_quad(root, "Stage1TileMat", Vector3(0.0, 0.005, 0.20), Vector2(7.2, 6.4), mat_tex, Vector2(3.5, 3.1))
 
-	var border_tex: ImageTexture = _get_border_tile_tex("s1_mat_border", C_TILE_TEAL, C_TILE_RED, C_TILE_OCHRE, C_TILE_CREAM)
+	var border_tex: ImageTexture = _get_border_tile_tex("s1_mat_border", Color("#406E64"), Color("#7D3B2E"), Color("#A67D46"), Color("#D8C8A8"))
 	_add_floor_quad(root, "Stage1MatBorderN", Vector3(0.0, 0.006, -3.11), Vector2(7.64, 0.22), border_tex, Vector2(15.0, 1.0))
 	_add_floor_quad(root, "Stage1MatBorderS", Vector3(0.0, 0.006, 3.51), Vector2(7.64, 0.22), border_tex, Vector2(15.0, 1.0))
 	var west_border := MeshInstance3D.new()
@@ -335,7 +335,8 @@ static func _build_stage1_hero_cart(
 	tier: int
 ) -> void:
 	var xf := Transform3D(Basis.IDENTITY, origin)
-	var oxblood := Color("#7E3A30")
+	var oxblood := Color("#7E2E26")
+	var walnut := Color("#5A3624")
 	var cream := Color("#E3D5B6")
 	var w_body: float = 1.84
 	var h_body: float = 0.98
@@ -343,11 +344,11 @@ static func _build_stage1_hero_cart(
 
 	# Wooden/oxblood cart body raised slightly on underside chassis (wheels support it)
 	matte.add_box_grounded(Vector3(w_body, h_body - 0.14, d_body), oxblood, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.14, 0.0)))
-	# Dark wood frame posts, bottom rail, and counter tabletop (y = 1.05)
+	# Dark walnut frame posts, bottom rail, and counter tabletop (y = 1.05)
 	for sx: float in [-w_body * 0.5 + 0.04, 0.0, w_body * 0.5 - 0.04]:
-		matte.add_box_grounded(Vector3(0.08, h_body - 0.10, d_body + 0.03), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(sx, 0.12, 0.0)))
-	matte.add_box_grounded(Vector3(w_body + 0.04, 0.08, d_body + 0.04), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.12, 0.0)))
-	matte.add_box_grounded(Vector3(w_body + 0.12, 0.07, d_body + 0.12), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.98, 0.0)))
+		matte.add_box_grounded(Vector3(0.08, h_body - 0.10, d_body + 0.03), walnut, xf * Transform3D(Basis.IDENTITY, Vector3(sx, 0.12, 0.0)))
+	matte.add_box_grounded(Vector3(w_body + 0.04, 0.08, d_body + 0.04), walnut, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.12, 0.0)))
+	matte.add_box_grounded(Vector3(w_body + 0.12, 0.07, d_body + 0.12), walnut, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.98, 0.0)))
 
 	# Brass rail along the front and sides of the countertop
 	metal.add_box_centered(Vector3(w_body + 0.12, 0.032, 0.032), C_BRASS, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.12, d_body * 0.5 + 0.06)))

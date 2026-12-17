@@ -55,6 +55,10 @@ var _current_zoom: float = 1.0
 var _layout_bounds_min: Vector2 = Vector2(-6.5, -7.2)
 var _layout_bounds_max: Vector2 = Vector2(6.5, 6.2)
 
+## Look-ahead bias on the ground plane (x = right, z = towards the camera).
+## Shifts the player slightly up-screen so the foreground (front wall, facades) stays in frame.
+@export var target_bias_xz: Vector2 = Vector2(1.0, 2.75)
+
 
 func _ready() -> void:
 	if not is_in_group("camera_rig"):
@@ -240,6 +244,8 @@ func _desired_rig_position(world_pos: Vector3) -> Vector3:
 			max_z = lerpf(max_z, _layout_bounds_max.y, relax)
 		x = clampf(x, min_x, max_x)
 		z = clampf(z, min_z, max_z)
+	x += target_bias_xz.x
+	z += target_bias_xz.y
 	return Vector3(x, target_y, z)
 
 

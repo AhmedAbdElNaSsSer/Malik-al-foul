@@ -1,0 +1,134 @@
+extends SceneTree
+## Captures one PNG per stage into logs/captures/ (not tracked in git).
+## Run (needs a renderer, so not --headless):
+##   godot --path . --script tools/capture_world.gd
+## Optional env: CAPTURE_STAGES=1,4,7  CAPTURE_PREFIX=before  CAPTURE_FRAMES=40
+
+var _main: Node = null
+var _frame: int = 0
+var _stages: Array[int] = []
+var _idx: int = 0
+var _wait: int = 0
+var _prefix: String = "shot"
+var _settle_frames: int = 40
+var _phase: int = 0
+
+
+func _initialize() -> void:
+	var env_stages: String = OS.get_environment("CAPTURE_STAGES")
+	if env_stages.is_empty():
+		for i in range(1, 11):
+			_stages.append(i)
+	else:
+		for part in env_stages.split(","):
+			_stages.append(clampi(int(part), 1, 10))
+	var p: String = OS.get_environment("CAPTURE_PREFIX")
+	if not p.is_empty():
+		_prefix = p
+	var ff: String = OS.get_environment("CAPTURE_FRAMES")
+	if not ff.is_empty():
+		_settle_frames = maxi(10, int(ff))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://logs/captures"))
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(_main)
+	_wait = 50
+
+
+func _shot(label: String) -> void:
+	await process_frame
+	await process_frame
+	var img: Image = root.get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path("res://logs/captures/%s_%s.png" % [_prefix, label])
+	img.save_png(path)
+	print("SAVED ", path)
+
+
+func _process(_d: float) -> bool:
+	_frame += 1
+	if _wait > 0:
+		_wait -= 1
+		return false
+	if _idx >= _stages.size():
+		return true
+	var game: Node = root.get_node_or_null("/root/Game")
+	var s: int = _stages[_idx]
+	if _phase == 0:
+		if game != null and game.has_method("debug_jump_to_stage") and int(game.call("get_stage_number")) != s:
+			game.call("debug_jump_to_stage", s, 0)
+		var pl_env: String = OS.get_environment("CAPTURE_PLAYER")
+		if not pl_env.is_empty():
+			var parts2: PackedStringArray = pl_env.split(",")
+			var pl: Node3D = _main.get_node_or_null("Player") as Node3D
+			if pl != null and parts2.size() >= 2:
+				pl.global_position = Vector3(float(parts2[0]), 0.0, float(parts2[1]))
+		var zoom_env: String = OS.get_environment("CAPTURE_ZOOM")
+		if not zoom_env.is_empty():
+			var rig: Node = _main.get_node_or_null("CameraRig")
+			if rig != null and rig.has_method("set_zoom_factor"):
+				rig.call("set_zoom_factor", float(zoom_env), true)
+		_phase = 1
+		_wait = _settle_frames
+		return false
+	if _phase == 1:
+		_phase = 2
+		_report_tris(s)
+		_report_projection()
+		_shot("stage_%02d" % s)
+		return false
+	# phase 2: shot awaited; advance after a short delay
+	_idx += 1
+	_phase = 0
+	_wait = 12
+	return false
+
+
+func _report_tris(s: int) -> void:
+	var world: Node = _main.get_node_or_null("World")
+	if world == null:
+		return
+	var art: Node = world.get_node_or_null("GeneratedArt")
+	if art == null:
+		print("TRIS stage=%d (no art)" % s)
+		return
+	var total: int = 0
+	var parts: Array[String] = []
+	for mesh_name in ["WorldMatteMesh", "WorldMetalMesh", "WorldGlassMesh"]:
+		var mi: MeshInstance3D = art.get_node_or_null(mesh_name) as MeshInstance3D
+		if mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var tris: int = mi.mesh.surface_get_array_len(0) / 3
+			total += tris
+			parts.append("%s=%d" % [mesh_name.replace("World", "").replace("Mesh", ""), tris])
+	print("TRIS stage=%d total=%d %s" % [s, total, " ".join(parts)])
+	for mesh_name in ["WorldMatteMesh", "WorldMetalMesh", "WorldGlassMesh"]:
+		var mi2: MeshInstance3D = art.get_node_or_null(mesh_name) as MeshInstance3D
+		if mi2 != null:
+			print("AABB %s %s" % [mesh_name, str(mi2.get_aabb())])
+
+
+func _report_projection() -> void:
+	var cam: Camera3D = null
+	for c in _main.find_children("*", "Camera3D", true, false):
+		if (c as Camera3D).current:
+			cam = c as Camera3D
+			break
+	if cam == null:
+		print("CAM none")
+		return
+	print("CAM pos=", cam.global_position, " size=", root.size)
+	var pts: Array = [
+		["player", Vector3(0, 0, 0)],
+		["wall_front_c", Vector3(0.0, 0.6, 7.45)],
+		["wall_front_r", Vector3(6.0, 0.6, 7.45)],
+		["checker_r", Vector3(4.65, 0.0, 3.75)],
+		["sidewalk_mid", Vector3(2.0, 0.0, 8.6)],
+		["facade_base", Vector3(2.0, 0.0, 10.05)],
+		["facade_top", Vector3(2.0, 5.0, 10.05)],
+		["ground_0_0", Vector3(0, 0, 0)],
+		["ground_0_6", Vector3(0, 0, 6)],
+		["ground_0_8", Vector3(0, 0, 8)],
+		["ground_0_10", Vector3(0, 0, 10)],
+		["ground_0_12", Vector3(0, 0, 12)],
+	]
+	for e in pts:
+		var sp: Vector2 = cam.unproject_position(e[1])
+		print("PROJ %s world=%s -> (%.0f, %.0f)" % [e[0], str(e[1]), sp.x, sp.y])

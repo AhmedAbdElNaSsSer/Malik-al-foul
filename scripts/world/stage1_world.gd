@@ -7,6 +7,7 @@ extends Node3D
 ## sharing mat_matte, mat_metal, and mat_glass + fast procedural textures + Label3D signs.
 
 const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
+const StageDressingScript := preload("res://scripts/world/stage_dressing.gd")
 
 # Palette (design/specs.md & design/src/lib.js)
 const C_ASPHALT := Color("#9A8B78")
@@ -214,6 +215,9 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 			_build_stage_10(root, matte, metal, glass, layout)
 
 	_build_unlocked_decor(root, matte, metal, layout, s)
+
+	# Density pass: floor art inside the walkable area + props outside the bounds
+	StageDressingScript.dress(self, root, matte, metal, glass, layout, s)
 
 	# Commit batched static meshes (strictly 3 ArrayMeshes)
 	_spawn_mesh(root, "WorldMatteMesh", matte.commit(), _mat_matte, true)
@@ -1075,6 +1079,12 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 		var t_dict: Dictionary = tables[i]
 		var tc: Vector3 = t_dict["center"]
 		_add_collider(wc, "TableCollider_%d" % i, Vector3(1.6, 1.2, 1.6), Vector3(tc.x, 0.6, tc.z))
+
+	# In-field planter clusters from the density pass (stage_dressing.gd)
+	var clusters: Array = StageDressingScript.in_field_cluster_centers(layout)
+	for ci: int in range(clusters.size()):
+		var cc: Vector3 = clusters[ci]
+		_add_collider(wc, "ClusterCollider_%d" % ci, Vector3(2.15, 1.05, 1.30), Vector3(cc.x + 0.25, 0.52, cc.z - 0.36))
 
 
 func _add_collider(parent: StaticBody3D, col_name: String, box_size: Vector3, pos: Vector3) -> void:
@@ -2241,6 +2251,12 @@ func _get_tile_tex(key: String, col_a: Color, col_b: Color, col_c: Color, n: int
 func _get_wall_tex(key: String, base: Color, patch: Color, seed_val: int) -> ImageTexture:
 	if not _tex_cache.has(key):
 		_tex_cache[key] = _make_wall_texture(base, patch, seed_val)
+	return _tex_cache[key]
+
+
+func _get_pave_tex(key: String, base: Color, line: Color) -> ImageTexture:
+	if not _tex_cache.has(key):
+		_tex_cache[key] = _make_paving_texture(base, line, 8)
 	return _tex_cache[key]
 
 

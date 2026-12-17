@@ -4,20 +4,14 @@ extends Control
 ## Styled with tin-plaque palette, RTL Arabic labels, Latin Inter digits, and CoinIcon on rewards.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
-const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 const SmoothScrollScript := preload("res://scripts/ui/smooth_scroll_container.gd")
 
 const RUSH_MANUAL_COOLDOWN_SEC := 60.0
-const TAB_MISSIONS := "missions"
-const TAB_DAILY := "daily"
 
 signal closed()
 
 var _fonts: Dictionary = {}
-var _active_tab: String = TAB_MISSIONS
-var _tab_buttons: Dictionary = {}
-var _tab_labels: Dictionary = {}
 var _streak_num_lbl: Label
 var _tokens_num_lbl: Label
 var _scroll: SmoothScrollScript
@@ -30,9 +24,6 @@ var _manual_rush_cooldown: float = 0.0
 var _last_rush_display_sec: int = -1
 var _rush_was_active: bool = false
 
-var _sb_tab_active: StyleBoxFlat
-var _sb_tab_idle: StyleBoxFlat
-var _sb_tab_pressed: StyleBoxFlat
 var _sb_card: StyleBoxFlat
 var _sb_info_pill: StyleBoxFlat
 var _sb_bar_bg: StyleBoxFlat
@@ -69,18 +60,15 @@ func _process(delta: float) -> void:
 			_refresh_rush_button()
 
 
-func open_drawer(tab_id: String = "") -> void:
-	if not tab_id.is_empty():
-		_active_tab = tab_id
+func open_drawer() -> void:
 	if not visible:
 		visible = true
 	else:
-		_update_tab_styles()
 		_refresh_all()
 
 
-func open(tab_id: String = "") -> void:
-	open_drawer(tab_id)
+func open() -> void:
+	open_drawer()
 
 
 func close_drawer() -> void:
@@ -108,18 +96,10 @@ static func has_claimable_goal() -> bool:
 			var d: Dictionary = g
 			if not bool(d.get("claimed", false)) and int(d.get("progress", 0)) >= int(d.get("target", 1)):
 				return true
-	if Game.has_method("get_missions_for_stage"):
-		var ms: Array = Game.call("get_missions_for_stage", -1, true)
-		for m in ms:
-			if m is Dictionary and bool((m as Dictionary).get("completed", false)) and not bool((m as Dictionary).get("claimed", false)):
-				return true
 	return false
 
 
 func _init_styleboxes() -> void:
-	_sb_tab_active = UIStyle.make_plaque_style(UIStyle.GOLD, UIStyle.INK, 16, 3, 0, 3)
-	_sb_tab_idle = UIStyle.make_plaque_style(UIStyle.CART_CREAM, UIStyle.INK, 16, 3, 0, 2)
-	_sb_tab_pressed = UIStyle.make_plaque_style(UIStyle.COIN_RIM, UIStyle.INK, 16, 3, 0, 1)
 	_sb_card = UIStyle.make_plaque_style(UIStyle.CART_CREAM, UIStyle.INK, 20, 3, 2, 4)
 	_sb_info_pill = UIStyle.make_plaque_style(UIStyle.DARK_GREEN, UIStyle.INK, 16, 3, 0, 2)
 	_sb_bar_bg = UIStyle.make_plaque_style(Color("#D7CCB4"), UIStyle.INK, 10, 2, 0, 0)
@@ -135,52 +115,11 @@ func _init_styleboxes() -> void:
 
 
 func _build_ui() -> void:
-	var shell := UIStyle.build_modal_shell(self, "المهام", _fonts, close_drawer)
+	var shell := UIStyle.build_modal_shell(self, "المهام اليومية", _fonts, close_drawer)
 	var dim: ColorRect = shell["dim"]
 	dim.gui_input.connect(_on_dim_gui_input)
 
 	var content_box: VBoxContainer = shell["content_box"]
-
-	# 2-tab bar: Stage Missions & Daily Goals
-	var tab_row := HBoxContainer.new()
-	tab_row.name = "MissionsTabsRow"
-	tab_row.add_theme_constant_override("separation", 12)
-	content_box.add_child(tab_row)
-
-	var tabs := [
-		[TAB_MISSIONS, "مهام المرحلة"],
-		[TAB_DAILY, "المهام اليومية"],
-	]
-	for t in tabs:
-		var t_id: String = t[0]
-		var t_label: String = t[1]
-		var btn := Button.new()
-		btn.name = "TabBtn_%s" % t_id
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0.0, 62.0)
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.pressed.connect(func() -> void:
-			_active_tab = t_id
-			_update_tab_styles()
-			_rebuild_goals()
-			if _scroll != null:
-				_scroll.reset_scroll()
-		)
-		tab_row.add_child(btn)
-
-		var lbl := Label.new()
-		lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.text = t_label
-		UIStyle.style_label(lbl, _fonts.get("cairo"), 26, UIStyle.INK, true)
-		btn.add_child(lbl)
-
-		_tab_buttons[t_id] = btn
-		_tab_labels[t_id] = lbl
-
-	_update_tab_styles()
 
 	# Top info strip: Decor tokens & Daily streak
 	var info_row := HBoxContainer.new()
@@ -282,29 +221,6 @@ func _connect_game_signals() -> void:
 	Game.cash_changed.connect(_on_cash_changed)
 	Game.rush_hour_changed.connect(_on_rush_hour_changed)
 	Game.stage_changed.connect(_on_stage_changed)
-	if Game.has_signal("mission_progress"):
-		Game.mission_progress.connect(_on_mission_signal)
-	if Game.has_signal("mission_completed"):
-		Game.mission_completed.connect(_on_mission_completed_signal)
-
-
-func _on_mission_signal(_mid: String, _cur: Variant, _tgt: Variant) -> void:
-	if visible and _active_tab == TAB_MISSIONS:
-		_rebuild_goals()
-
-
-func _on_mission_completed_signal(_mid: String) -> void:
-	if visible:
-		_refresh_all()
-
-
-func _update_tab_styles() -> void:
-	for t_id in _tab_buttons.keys():
-		var btn: Button = _tab_buttons[t_id]
-		var lbl: Label = _tab_labels[t_id]
-		var active: bool = (t_id == _active_tab)
-		UIStyle.apply_button_styles(btn, _sb_tab_active if active else _sb_tab_idle, _sb_tab_pressed)
-		lbl.add_theme_color_override("font_color", UIStyle.INK)
 
 
 func _on_dim_gui_input(event: InputEvent) -> void:
@@ -346,7 +262,6 @@ func _on_rush_pressed() -> void:
 
 
 func _refresh_all() -> void:
-	_update_tab_styles()
 	_streak_num_lbl.text = Game.format_number(Game.get_daily_streak())
 	_tokens_num_lbl.text = Game.format_number(Game.decor_tokens)
 	_rebuild_goals()
@@ -358,11 +273,6 @@ func _rebuild_goals() -> void:
 		_goals_box.remove_child(child)
 		child.queue_free()
 
-	if _active_tab == TAB_MISSIONS:
-		_build_missions_list()
-		_apply_scroll_mouse_filters(_goals_box)
-		return
-
 	var goals: Array = Game.get_daily_goals()
 	for i in range(goals.size()):
 		var g_var: Variant = goals[i]
@@ -370,12 +280,12 @@ func _rebuild_goals() -> void:
 			continue
 		var g: Dictionary = g_var
 		var desc_ar: String = str(g.get("label", ""))
-		var progress_bn := BigNumberScript.from_variant(g.get("progress", 0))
-		var target_bn := BigNumberScript.max_bn(BigNumberScript.from_variant(g.get("target", 1)), BigNumberScript.from_int(1))
-		var reward_cash_bn := BigNumberScript.from_variant(g.get("reward_cash", 50))
+		var progress: int = int(g.get("progress", 0))
+		var target: int = maxi(1, int(g.get("target", 1)))
+		var reward_cash: int = int(g.get("reward_cash", 50))
 		var reward_tokens: int = int(g.get("reward_tokens", 1))
 		var claimed: bool = bool(g.get("claimed", false))
-		var ready: bool = (not claimed) and progress_bn.gte(target_bn)
+		var ready: bool = (not claimed) and (progress >= target)
 
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -440,7 +350,7 @@ func _rebuild_goals() -> void:
 		cash_row.add_child(coin)
 
 		var rew_cash_lbl := Label.new()
-		rew_cash_lbl.text = Game.format_number(reward_cash_bn)
+		rew_cash_lbl.text = Game.format_number(reward_cash)
 		UIStyle.style_label(rew_cash_lbl, _fonts.get("inter"), 24, UIStyle.INK, false)
 		cash_row.add_child(rew_cash_lbl)
 
@@ -477,156 +387,24 @@ func _rebuild_goals() -> void:
 		prog_row.add_theme_constant_override("separation", 12)
 		info_vbox.add_child(prog_row)
 
-		var clamped_prog_bn := BigNumberScript.min_bn(progress_bn, target_bn)
 		var prog_lbl := Label.new()
-		prog_lbl.text = "%s / %s" % [Game.format_number(clamped_prog_bn), Game.format_number(target_bn)]
+		prog_lbl.text = "%s / %s" % [Game.format_number(mini(progress, target)), Game.format_number(target)]
 		UIStyle.style_label(prog_lbl, _fonts.get("inter"), 22, UIStyle.DARK_GREEN, false)
 		prog_row.add_child(prog_lbl)
 
-		var ratio: float = clampf(clamped_prog_bn.div(target_bn).to_float(), 0.0, 1.0)
 		var bar := ProgressBar.new()
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bar.custom_minimum_size = Vector2(0.0, 22.0)
 		bar.min_value = 0.0
-		bar.max_value = 100.0
-		bar.value = ratio * 100.0
+		bar.max_value = float(target)
+		bar.value = float(clampi(progress, 0, target))
 		bar.show_percentage = false
 		bar.add_theme_stylebox_override("background", _sb_bar_bg)
 		bar.add_theme_stylebox_override("fill", _sb_bar_fill)
 		prog_row.add_child(bar)
 
 	_apply_scroll_mouse_filters(_goals_box)
-
-
-func _build_missions_list() -> void:
-	if not Game.has_method("get_missions_for_stage"):
-		return
-	var missions: Array = Game.call("get_missions_for_stage", -1, true)
-	for m_var in missions:
-		if not (m_var is Dictionary):
-			continue
-		var m: Dictionary = m_var
-		var mid: String = str(m.get("id", ""))
-		var desc_ar: String = str(m.get("text", mid))
-		var cur_txt: String = str(m.get("current_text", "0"))
-		var tgt_txt: String = str(m.get("target_text", "1"))
-		var ratio: float = clampf(float(m.get("ratio", 0.0)), 0.0, 1.0)
-		var completed: bool = bool(m.get("completed", false))
-		var claimed: bool = bool(m.get("claimed", false))
-		var unlocked: bool = bool(m.get("unlocked", true))
-		var rew_cash_bn: BigNumberScript = m.get("reward_cash_bn", BigNumberScript.zero())
-		var is_stage_mission: bool = int(m.get("stage", 0)) > 0
-
-		var card := PanelContainer.new()
-		card.name = "MissionCard_%s" % mid
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", _sb_card)
-		_goals_box.add_child(card)
-
-		var margin := MarginContainer.new()
-		margin.add_theme_constant_override("margin_left", 18)
-		margin.add_theme_constant_override("margin_top", 14)
-		margin.add_theme_constant_override("margin_right", 18)
-		margin.add_theme_constant_override("margin_bottom", 14)
-		card.add_child(margin)
-
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 14)
-		margin.add_child(hbox)
-
-		# Status / Claim button on left
-		var status_btn := Button.new()
-		status_btn.custom_minimum_size = Vector2(168.0, 72.0)
-		status_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		status_btn.focus_mode = Control.FOCUS_NONE
-		var can_claim: bool = completed and not claimed
-		status_btn.disabled = not can_claim
-		if can_claim:
-			var claim_id: String = mid
-			status_btn.pressed.connect(func() -> void:
-				if _scroll != null and _scroll.should_ignore_button_press():
-					return
-				if Game.claim_mission(claim_id):
-					_rebuild_goals()
-			)
-			UIStyle.apply_button_styles(status_btn, _sb_btn_gold, _sb_btn_gold_pressed, _sb_btn_grey)
-		elif completed:
-			UIStyle.apply_button_styles(status_btn, _sb_btn_claimed, _sb_btn_claimed, _sb_btn_claimed)
-		else:
-			UIStyle.apply_button_styles(status_btn, _sb_btn_grey, _sb_btn_grey, _sb_btn_grey)
-		hbox.add_child(status_btn)
-
-		var st_lbl := Label.new()
-		st_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		st_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if can_claim:
-			st_lbl.text = "استلام"
-			UIStyle.style_label(st_lbl, _fonts.get("cairo"), 24, UIStyle.INK, true)
-		elif completed:
-			st_lbl.text = "تم ✓"
-			UIStyle.style_label(st_lbl, _fonts.get("cairo"), 26, UIStyle.CREAM, true)
-		elif not unlocked:
-			st_lbl.text = "مقفل"
-			UIStyle.style_label(st_lbl, _fonts.get("cairo"), 24, UIStyle.GREY_INK, true)
-		else:
-			st_lbl.text = "جاري"
-			UIStyle.style_label(st_lbl, _fonts.get("cairo"), 24, UIStyle.GREY_INK, true)
-		status_btn.add_child(st_lbl)
-
-		# Reward chip
-		if rew_cash_bn != null and rew_cash_bn.is_positive():
-			var reward_row := HBoxContainer.new()
-			reward_row.alignment = BoxContainer.ALIGNMENT_CENTER
-			reward_row.add_theme_constant_override("separation", 6)
-			hbox.add_child(reward_row)
-
-			var coin := CoinIcon.new()
-			coin.custom_minimum_size = Vector2(26.0, 26.0)
-			coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			reward_row.add_child(coin)
-
-			var rew_lbl := Label.new()
-			rew_lbl.text = Game.format_number(rew_cash_bn)
-			UIStyle.style_label(rew_lbl, _fonts.get("inter"), 22, UIStyle.INK, false)
-			reward_row.add_child(rew_lbl)
-
-		# Description + progress bar on right
-		var info_vbox := VBoxContainer.new()
-		info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		info_vbox.add_theme_constant_override("separation", 6)
-		hbox.add_child(info_vbox)
-
-		var tag_prefix: String = "" if is_stage_mission else "★ "
-		var desc_lbl := Label.new()
-		desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		desc_lbl.text = tag_prefix + desc_ar
-		UIStyle.style_label(desc_lbl, _fonts.get("cairo"), 26, UIStyle.INK if unlocked else UIStyle.GREY_INK, true)
-		info_vbox.add_child(desc_lbl)
-
-		var prog_row := HBoxContainer.new()
-		prog_row.add_theme_constant_override("separation", 12)
-		info_vbox.add_child(prog_row)
-
-		var prog_lbl := Label.new()
-		prog_lbl.text = "%s / %s" % [cur_txt, tgt_txt]
-		UIStyle.style_label(prog_lbl, _fonts.get("inter"), 22, UIStyle.DARK_GREEN, false)
-		prog_row.add_child(prog_lbl)
-
-		var bar := ProgressBar.new()
-		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.custom_minimum_size = Vector2(0.0, 20.0)
-		bar.min_value = 0.0
-		bar.max_value = 100.0
-		bar.value = (100.0 if completed else ratio * 100.0)
-		bar.show_percentage = false
-		bar.add_theme_stylebox_override("background", _sb_bar_bg)
-		bar.add_theme_stylebox_override("fill", _sb_bar_fill)
-		prog_row.add_child(bar)
 
 
 func _apply_scroll_mouse_filters(node: Node) -> void:

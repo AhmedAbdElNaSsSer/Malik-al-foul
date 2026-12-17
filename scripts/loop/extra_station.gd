@@ -234,14 +234,6 @@ func take_item_for_helper(max_n: int) -> int:
 	return taken
 
 
-func clear_all_food() -> void:
-	_item_count = 0
-	_prod_timer = 0.0
-	_pickup_timer = 0.0
-	_bounce = 0.0
-	_refresh_item_visuals()
-
-
 func boost_from_manager() -> bool:
 	if not _unlocked:
 		return false

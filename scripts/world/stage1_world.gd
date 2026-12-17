@@ -1,31 +1,12 @@
 @tool
 extends Node3D
 
-## Multi-stage world builder for "ملك الفول" (Stages 1..16).
+## Multi-stage world builder for "ملك الفول" (Stages 1..10).
 ## Stage 1 preserves the approved alley layout and visuals from design/02-gameplay-stage1.png.
 ## Batches static low-poly geometry into 3 ArrayMeshes (WorldMatteMesh, WorldMetalMesh, WorldGlassMesh)
-## sharing mat_matte, mat_metal, and mat_glass + toggleable Decor/Tier overlay meshes + Label3D signs.
+## sharing mat_matte, mat_metal, and mat_glass + fast procedural textures + Label3D signs.
 
 const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
-const PropMultiMesh := preload("res://scripts/world/prop_multimesh.gd")
-
-const STAGE1_PROP_PATHS := {
-	"crate_tomatoes": "res://assets/models/prp_food_crate_tomatoes.gltf",
-	"crate_buns": "res://assets/models/prp_food_crate_buns.gltf",
-	"crate_onions": "res://assets/models/prp_food_crate_onions.gltf",
-	"pot_stew": "res://assets/models/prp_food_pot_stew.gltf",
-	"stool": "res://assets/models/prp_furniture_stool.gltf",
-	"table_round": "res://assets/models/prp_furniture_table_round.gltf",
-	"bench": "res://assets/models/prp_street_bench.glb",
-	"lantern": "res://assets/models/prp_street_lantern.glb",
-	"lamp_post": "res://assets/models/prp_street_lamp_post.glb",
-	"planter": "res://assets/models/prp_street_planter.glb",
-	"trashcan": "res://assets/models/prp_street_trashcan.glb",
-	"stall_red": "res://assets/models/prp_street_stall_red.glb",
-	"stall_green": "res://assets/models/prp_street_stall_green.glb",
-	"street_cart": "res://assets/models/prp_street_cart.glb",
-	"taxi": "res://assets/models/prp_vehicle_taxi.glb",
-}
 
 # Palette (design/specs.md & design/src/lib.js)
 const C_ASPHALT := Color("#9A8B78")
@@ -49,17 +30,6 @@ const C_NILE_SHIMMER := Color("#4F8EB2")
 const C_NILE_FOAM := Color("#7CB2C7")
 const C_TERRACOTTA := Color("#C46A4A")
 const C_VIP_VELVET := Color("#8E1E2B")
-const C_MINYA_SAND := Color("#D9B88C")
-const C_MINYA_SAND_LIGHT := Color("#E8CCA2")
-const C_ALEX_WHITE := Color("#F2EFE8")
-const C_ALEX_COBALT := Color("#265896")
-const C_ALEX_SEA := Color("#1F5B8C")
-const C_ALEX_SEA_LIGHT := Color("#4A89B8")
-const C_ZAMALEK_EMERALD := Color("#235C52")
-const C_ZAMALEK_LIMESTONE := Color("#E6DBC4")
-const C_BOUGAINVILLEA := Color("#C93D6B")
-const C_BURLAP := Color("#B8986B")
-const C_BURLAP_DARK := Color("#96784E")
 
 const C_TILE_WHITE := Color("#E9E2D0")
 const C_TILE_CREAM := Color("#E3D6BA")
@@ -124,22 +94,16 @@ const MAT_GLASS_PATH := "res://assets/materials/mat_glass.tres"
 const FONT_TITLE_PATH := "res://assets/fonts/Lalezar-Regular.ttf"
 const FONT_LABEL_PATH := "res://assets/fonts/Cairo-VariableFont_slnt,wght.ttf"
 
-const BASE_SUN_ENERGY: float = 1.48
+const BASE_SUN_ENERGY: float = 1.45
 
 var _mat_matte: StandardMaterial3D
 var _mat_metal: StandardMaterial3D
 var _mat_glass: StandardMaterial3D
-var _glow_mat: StandardMaterial3D
 var _tex_cache: Dictionary = {}
 
 var _current_stage: int = 1
 var _last_assembly_tier: int = 0
 var _last_taameya_tier: int = 0
-var _build_stage_count: int = 0
-var _base_sun_energy: float = BASE_SUN_ENERGY
-var _decor_nodes: Dictionary = {}
-var _cart_tier_nodes: Dictionary = {}
-var _pan_tier_nodes: Dictionary = {}
 var _ceiling_fans: Array[MeshInstance3D] = []
 var _fan_rotor_mesh: ArrayMesh = null
 var _transform_tween: Tween = null
@@ -162,7 +126,7 @@ func _ready() -> void:
 		var game: Node = get_node_or_null("/root/Game")
 		if game != null:
 			if game.has_method("get_stage_number"):
-				initial_stage = clampi(int(game.call("get_stage_number")), 1, 16)
+				initial_stage = clampi(int(game.call("get_stage_number")), 1, 10)
 			if game.has_signal("stage_changed"):
 				game.connect("stage_changed", Callable(self, "_on_stage_changed"))
 			if game.has_signal("decor_unlocked"):
@@ -172,17 +136,13 @@ func _ready() -> void:
 	build_stage(initial_stage, false)
 
 
-func get_build_stage_count() -> int:
-	return _build_stage_count
-
-
 func _on_stage_changed(stage_number: int, _stage_name: String, is_transformation: bool) -> void:
 	build_stage(stage_number, is_transformation)
 
 
 func _on_decor_unlocked(stage_num: int, _decor_id: String) -> void:
 	if stage_num == _current_stage:
-		_refresh_decor_visibility()
+		build_stage(_current_stage, false)
 
 
 func _on_station_upgraded(station_id: String, _axis: String, _level: int) -> void:
@@ -192,9 +152,7 @@ func _on_station_upgraded(station_id: String, _axis: String, _level: int) -> voi
 	var new_taameya_tier: int = _get_visual_tier("taameya")
 	if new_assembly_tier == _last_assembly_tier and new_taameya_tier == _last_taameya_tier:
 		return
-	_last_assembly_tier = new_assembly_tier
-	_last_taameya_tier = new_taameya_tier
-	_refresh_station_tier_visibility()
+	build_stage(_current_stage, false)
 
 
 func _get_visual_tier(station_id: String) -> int:
@@ -208,14 +166,10 @@ func _get_visual_tier(station_id: String) -> int:
 
 
 func build_stage(stage_num: int, animate_transform: bool = false) -> void:
-	_build_stage_count += 1
-	var s: int = clampi(stage_num, 1, 16)
+	var s: int = clampi(stage_num, 1, 10)
 	_current_stage = s
 	var layout: Dictionary = StageLayoutsScript.get_layout(s)
 	_ceiling_fans.clear()
-	_decor_nodes.clear()
-	_cart_tier_nodes.clear()
-	_pan_tier_nodes.clear()
 
 	_last_assembly_tier = _get_visual_tier("assembly")
 	_last_taameya_tier = _get_visual_tier("taameya")
@@ -225,9 +179,9 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 		remove_child(existing)
 		existing.queue_free()
 
-	_mat_matte = _load_or_make_mat(MAT_MATTE_PATH, 0.86, 0.0, false)
-	_mat_metal = _load_or_make_mat(MAT_METAL_PATH, 0.36, 0.45, false)
-	_mat_glass = _load_or_make_mat(MAT_GLASS_PATH, 0.18, 0.18, true)
+	_mat_matte = _load_or_make_mat(MAT_MATTE_PATH, 0.90, 0.0, false)
+	_mat_metal = _load_or_make_mat(MAT_METAL_PATH, 0.50, 0.30, false)
+	_mat_glass = _load_or_make_mat(MAT_GLASS_PATH, 0.35, 0.10, true)
 
 	var root := Node3D.new()
 	root.name = "GeneratedArt"
@@ -256,26 +210,16 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 			_build_stage_8(root, matte, metal, glass, layout)
 		9:
 			_build_stage_9(root, matte, metal, glass, layout)
-		10:
-			_build_stage_10(root, matte, metal, glass, layout)
 		_:
-			_build_stage_11_to_16(root, matte, metal, glass, layout, s)
+			_build_stage_10(root, matte, metal, glass, layout)
 
-	_build_waiting_area(root, matte, metal, layout, s)
-	_add_dense_street_dressing(root, matte, metal, glass, layout, s)
+	_build_unlocked_decor(root, matte, metal, layout, s)
 
 	# Commit batched static meshes (strictly 3 ArrayMeshes)
 	_spawn_mesh(root, "WorldMatteMesh", matte.commit(), _mat_matte, true)
 	_spawn_mesh(root, "WorldMetalMesh", metal.commit(), _mat_metal, true)
 	_spawn_mesh(root, "WorldGlassMesh", glass.commit(), _mat_glass, false)
 
-	# Toggleable Decor & Station Tier overlays (zero rebuild on unlock/upgrade)
-	_build_decor_overlays(root, layout, s)
-	_build_station_tier_overlays(root, layout, s)
-	_refresh_decor_visibility()
-	_refresh_station_tier_visibility()
-
-	_apply_stage_lighting(s)
 	_rebuild_world_collision(layout, s)
 
 	if animate_transform and not Engine.is_editor_hint():
@@ -283,20 +227,15 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 
 
 # ==============================================================================
-# STAGE 1: عربية الفول (v2 warm alley + sourced CC0 props + MultiMesh batching)
+# STAGE 1: عربية الفول (Preserves approved design/02-gameplay-stage1.png)
 # ==============================================================================
 
 func _build_stage_1(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, glass: LowPolyBuilder, layout: Dictionary) -> void:
 	_build_ground(root, C_ASPHALT, C_PAVE_LINE, 8)
-	_add_stage1_ground_details(matte, metal)
 
-	# Sidewalk along the back + painted curb edge
+	# Sidewalk along the back
 	matte.add_box_grounded(Vector3(30.0, 0.12, 3.2), C_SIDEWALK, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -6.2)))
-	matte.add_box_grounded(Vector3(30.0, 0.125, 0.16), C_CURB, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -4.62)))
-	for ci: int in range(18):
-		var cx: float = -12.0 + float(ci) * 1.4
-		var ccol: Color = C_CART_TEAL_DARK if (ci % 2 == 0) else C_CART_CREAM
-		matte.add_box_grounded(Vector3(0.65, 0.128, 0.17), ccol, Transform3D(Basis.IDENTITY, Vector3(cx, 0.0, -4.62)))
+	matte.add_box_grounded(Vector3(30.0, 0.125, 0.14), C_CURB, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -4.62)))
 
 	# Alley buildings
 	_build_building(root, matte, Vector3(-4.2, 0.0, -9.6), Vector3(6.5, 7.5, 4.0),
@@ -308,309 +247,19 @@ func _build_stage_1(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	_build_building(root, matte, Vector3(-8.6, 0.0, -1.5), Vector3(4.0, 7.0, 12.0),
 		C_BLUE_WALL, C_BLUE_WALL_LIGHT, C_TILE_WHITE, C_TILE_GREEN, C_TILE_BLUE, false, false, 53, layout)
 
-	# Ful cart + Taameya pan stand (base tier 0; tier 1/2 overlays toggled cleanly)
-	var cart_pos: Vector3 = layout["cart_pos"]
-	_build_ful_cart(root, matte, metal, glass, cart_pos, str(layout["sign_cart"]), true, 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0)
+	# Ful cart + Taameya pan stand
+	_build_ful_cart(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), true, _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier)
 
-	# Stage 1 dining table (imported round table + stools + striped umbrella)
-	_build_stage1_dining_tables(root, matte, metal, layout["tables"])
+	# Tables & stools from StageLayouts
+	_build_tables_and_stools(matte, layout["tables"], false)
 
-	# String lights across the alley + additive glow sprites
-	var glow_points: Array[Vector3] = []
-	_collect_string_light_points(Vector3(-6.6, 5.2, -7.4), Vector3(6.5, 5.0, -7.6), 0.9, 12, glow_points)
-	_collect_string_light_points(Vector3(-6.6, 5.6, -3.0), Vector3(-1.0, 5.6, -7.4), 0.7, 8, glow_points)
+	# Potted plant in back-left corner
+	_add_plant(matte, Vector3(-6.0, 0.12, -6.6), 1.1)
+
+	# String lights across the alley
 	_add_string_lights(matte, Vector3(-6.6, 5.2, -7.4), Vector3(6.5, 5.0, -7.6), 0.9, 12)
 	_add_string_lights(matte, Vector3(-6.6, 5.6, -3.0), Vector3(-1.0, 5.6, -7.4), 0.7, 8)
-
-	_add_stage1_imported_props(root, cart_pos, glow_points)
-	_add_glow_sprites(root, glow_points, 0.78)
-
-
-func _build_stage1_dining_tables(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, tables: Array) -> void:
-	var tbl_scene := load(STAGE1_PROP_PATHS["table_round"]) as PackedScene
-	var stool_scene := load(STAGE1_PROP_PATHS["stool"]) as PackedScene
-	var stool_xforms: Array[Transform3D] = []
-	var s_tbl := Vector3(0.85, 0.85, 0.85)
-	var s_stool := Vector3(0.80, 0.80, 0.80)
-
-	for tbl in tables:
-		var c: Vector3 = tbl["center"]
-		if tbl_scene != null:
-			_spawn_prop_instance(root, "Stage1Table", tbl_scene, Transform3D(Basis.IDENTITY.scaled(s_tbl), c))
-		else:
-			matte.add_cylinder_grounded(0.75, 0.75, 0.74, 10, C_WOOD, Transform3D(Basis.IDENTITY, c))
-		_add_striped_umbrella(matte, metal, c + Vector3(0.0, 0.75, 0.0), C_CART_RED, C_CART_CREAM, 1.05)
-
-		var stools: Array = tbl.get("stools", [])
-		for i: int in range(stools.size()):
-			var sp: Vector3 = stools[i]
-			stool_xforms.append(Transform3D(Basis(Vector3.UP, float(i) * 1.1).scaled(s_stool), sp))
-
-	if stool_scene != null and not stool_xforms.is_empty():
-		var mmi := PropMultiMesh.build_from_scene(stool_scene, stool_xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1StoolMultiMesh"
-			root.add_child(mmi)
-
-
-func _add_stage1_ground_details(matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
-	# Cracked asphalt patches, tile breaks, and storm drains across visible alley (y <= 0.004, below rings at 0.028)
-	var crack_col := Color("#5F544A")
-	var patch_col := Color("#887A68")
-	var tile_a := Color("#D8CCB4")
-	var tile_b := Color("#3E7566")
-	var tile_c := Color("#9E4A3A")
-
-	# Checkerboard tile apron around dining table area (matches board 03-world-stage01)
-	var tx0: float = 2.6
-	var tz0: float = -4.5
-	for gx: int in range(6):
-		for gz: int in range(5):
-			var p := Vector3(tx0 + float(gx) * 0.62, 0.002, tz0 + float(gz) * 0.62)
-			var col: Color = tile_a if ((gx + gz) % 2 == 0) else (tile_b if ((gx * 3 + gz) % 3 != 0) else tile_c)
-			matte.add_box_grounded(Vector3(0.58, 0.002, 0.58), col, Transform3D(Basis.IDENTITY, p))
-
-	# Storm drain grates along curb & queue edge
-	for dx: float in [-2.4, 2.2]:
-		metal.add_box_grounded(Vector3(0.85, 0.003, 0.45), C_IRON, Transform3D(Basis.IDENTITY, Vector3(dx, 0.001, -4.25)))
-		for bar: int in range(4):
-			metal.add_box_grounded(Vector3(0.75, 0.004, 0.04), C_STEEL_DARK,
-				Transform3D(Basis.IDENTITY, Vector3(dx, 0.001, -4.38 + float(bar) * 0.09)))
-
-	# Asphalt cracks & stone patches distributed across 2x2m alley cells
-	var patches: Array = [
-		[Vector3(-4.2, 0.0015, -3.2), Vector3(1.1, 0.002, 0.65), 0.25, patch_col],
-		[Vector3(-3.8, 0.0020, -0.4), Vector3(0.95, 0.002, 0.10), -0.42, crack_col],
-		[Vector3(-1.8, 0.0015, 1.4), Vector3(1.2, 0.002, 0.70), -0.18, patch_col],
-		[Vector3(-4.5, 0.0020, 2.8), Vector3(1.15, 0.002, 0.09), 0.55, crack_col],
-		[Vector3(-1.2, 0.0020, 3.6), Vector3(0.90, 0.002, 0.08), -0.60, crack_col],
-		[Vector3(1.6, 0.0015, 0.4), Vector3(1.05, 0.002, 0.60), 0.32, patch_col],
-		[Vector3(3.4, 0.0020, 2.8), Vector3(1.10, 0.002, 0.09), 0.22, crack_col],
-		[Vector3(0.2, 0.0015, 5.2), Vector3(1.25, 0.002, 0.65), -0.15, patch_col],
-		[Vector3(-3.2, 0.0015, 5.4), Vector3(0.95, 0.002, 0.55), 0.40, patch_col],
-		[Vector3(4.2, 0.0015, 5.0), Vector3(1.00, 0.002, 0.55), -0.35, patch_col],
-	]
-	for pd in patches:
-		matte.add_box_grounded(pd[1], pd[3], Transform3D(Basis(Vector3.UP, float(pd[2])), pd[0]))
-
-
-func _add_stage1_imported_props(root: Node3D, cart_pos: Vector3, glow_points: Array[Vector3]) -> void:
-	var props := Node3D.new()
-	props.name = "Stage1ImportedProps"
-	root.add_child(props)
-
-	# 1. Batched Tomato Crates (MultiMesh)
-	var tomato_scene := load(STAGE1_PROP_PATHS["crate_tomatoes"]) as PackedScene
-	if tomato_scene != null:
-		var s_cr := Vector3(0.36, 0.36, 0.36)
-		var xforms: Array[Transform3D] = [
-			Transform3D(Basis.IDENTITY.scaled(s_cr), Vector3(-0.25, 0.12, -5.95)),
-			Transform3D(Basis(Vector3.UP, 0.35).scaled(s_cr), Vector3(0.35, 0.12, -5.90)),
-			Transform3D(Basis(Vector3.UP, -0.22).scaled(s_cr), Vector3(-1.45, 0.015, 7.80)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(tomato_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1CrateTomatoesMultiMesh"
-			props.add_child(mmi)
-
-	# 2. Batched Baladi Bread / Bun Crates (MultiMesh)
-	var buns_scene := load(STAGE1_PROP_PATHS["crate_buns"]) as PackedScene
-	if buns_scene != null:
-		var s_bun := Vector3(0.36, 0.36, 0.36)
-		var xforms: Array[Transform3D] = [
-			Transform3D(Basis(Vector3.UP, 0.15).scaled(s_bun), Vector3(-6.15, 0.12, -5.15)),
-			Transform3D(Basis(Vector3.UP, -0.30).scaled(s_bun), Vector3(-4.05, 0.12, -6.85)),
-			Transform3D(Basis(Vector3.UP, 0.45).scaled(s_bun), Vector3(-2.85, 0.015, 7.75)),
-			Transform3D(Basis(Vector3.UP, -0.10).scaled(s_bun), Vector3(8.55, 0.0, -3.20)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(buns_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1CrateBunsMultiMesh"
-			props.add_child(mmi)
-
-	# 3. Batched Onion Crates (MultiMesh)
-	var onions_scene := load(STAGE1_PROP_PATHS["crate_onions"]) as PackedScene
-	if onions_scene != null:
-		var s_on := Vector3(0.36, 0.36, 0.36)
-		var xforms: Array[Transform3D] = [
-			Transform3D(Basis(Vector3.UP, -0.20).scaled(s_on), Vector3(0.95, 0.12, -6.05)),
-			Transform3D(Basis(Vector3.UP, 0.40).scaled(s_on), Vector3(3.05, 0.12, -6.55)),
-			Transform3D(Basis(Vector3.UP, 0.25).scaled(s_on), Vector3(8.55, 0.0, -2.10)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(onions_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1CrateOnionsMultiMesh"
-			props.add_child(mmi)
-
-	# 4. Batched Copper Pots / Qidras (MultiMesh)
-	var pot_scene := load(STAGE1_PROP_PATHS["pot_stew"]) as PackedScene
-	if pot_scene != null:
-		var s_pot := Vector3(0.42, 0.48, 0.42)
-		var xforms: Array[Transform3D] = [
-			Transform3D(Basis.IDENTITY.scaled(s_pot), cart_pos + Vector3(-0.72, 1.30, -0.30)),
-			Transform3D(Basis(Vector3.UP, 0.6).scaled(s_pot), Vector3(2.85, 0.12, -5.85)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(pot_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1PotMultiMesh"
-			props.add_child(mmi)
-
-	# 5. Batched Potted Planters (MultiMesh)
-	var planter_scene := load(STAGE1_PROP_PATHS["planter"]) as PackedScene
-	if planter_scene != null:
-		var s_pl := Vector3(1.55, 1.55, 1.55)
-		var xforms: Array[Transform3D] = [
-			Transform3D(Basis.IDENTITY.scaled(s_pl), Vector3(-6.15, 0.12, -6.95)),
-			Transform3D(Basis(Vector3.UP, 0.8).scaled(s_pl), Vector3(-6.35, 0.0, -3.75)),
-			Transform3D(Basis(Vector3.UP, -0.5).scaled(s_pl), Vector3(6.15, 0.12, -6.95)),
-			Transform3D(Basis(Vector3.UP, 1.2).scaled(s_pl), Vector3(-5.80, 0.015, 7.55)),
-			Transform3D(Basis(Vector3.UP, 0.3).scaled(s_pl), Vector3(0.55, 0.015, 7.55)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(planter_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1PlanterMultiMesh"
-			props.add_child(mmi)
-
-	# 6. Batched Street Trashcans (MultiMesh)
-	var trash_scene := load(STAGE1_PROP_PATHS["trashcan"]) as PackedScene
-	if trash_scene != null:
-		var s_tr := Vector3(0.75, 0.75, 0.75)
-		var xforms: Array[Transform3D] = [
-			Transform3D(Basis.IDENTITY.scaled(s_tr), Vector3(-6.25, 0.0, -0.95)),
-			Transform3D(Basis(Vector3.UP, 0.5).scaled(s_tr), Vector3(6.35, 0.12, -5.05)),
-			Transform3D(Basis(Vector3.UP, -0.3).scaled(s_tr), Vector3(4.20, 0.015, 7.35)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(trash_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1TrashcanMultiMesh"
-			props.add_child(mmi)
-
-	# 7. Batched Street Benches (MultiMesh)
-	var bench_scene := load(STAGE1_PROP_PATHS["bench"]) as PackedScene
-	if bench_scene != null:
-		var s_bn := Vector3(2.2, 2.2, 2.2)
-		var xforms: Array[Transform3D] = [
-			Transform3D(Basis.IDENTITY.scaled(s_bn), Vector3(0.55, 0.12, -6.85)),
-			Transform3D(Basis(Vector3.UP, PI).scaled(s_bn), Vector3(-4.40, 0.015, 8.20)),
-			Transform3D(Basis(Vector3.UP, PI).scaled(s_bn), Vector3(1.60, 0.015, 8.20)),
-		]
-		var mmi := PropMultiMesh.build_from_scene(bench_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1BenchMultiMesh"
-			props.add_child(mmi)
-
-	# 8. Batched Street Lanterns (MultiMesh) + glow sprite positions at lantern heads
-	var lantern_scene := load(STAGE1_PROP_PATHS["lantern"]) as PackedScene
-	if lantern_scene != null:
-		var s_lt := Vector3(0.72, 0.72, 0.72)
-		var lantern_positions: Array[Vector3] = [
-			Vector3(-3.65, 0.12 + 0.14, -6.95),
-			Vector3(-0.35, 0.12 + 0.14, -6.95),
-			Vector3(3.15, 0.12 + 0.14, -6.95),
-			Vector3(-6.20, 0.015 + 0.14, 7.45),
-		]
-		var xforms: Array[Transform3D] = []
-		for lp in lantern_positions:
-			xforms.append(Transform3D(Basis.IDENTITY.scaled(s_lt), lp))
-			glow_points.append(lp + Vector3(0.0, 2.95, 0.0))
-		var mmi := PropMultiMesh.build_from_scene(lantern_scene, xforms, null, false)
-		if mmi != null:
-			mmi.name = "Stage1LanternMultiMesh"
-			props.add_child(mmi)
-
-	# 9. Hero Props (Neighboring stalls, street lamp post, bread street cart, parked taxi)
-	var stall_red := load(STAGE1_PROP_PATHS["stall_red"]) as PackedScene
-	if stall_red != null:
-		_spawn_prop_instance(props, "Stage1NeighborStallRed", stall_red,
-			Transform3D(Basis.IDENTITY.scaled(Vector3(2.1, 2.1, 2.1)), Vector3(4.95, 0.12, -6.75)))
-
-	var stall_green := load(STAGE1_PROP_PATHS["stall_green"]) as PackedScene
-	if stall_green != null:
-		_spawn_prop_instance(props, "Stage1NeighborStallGreen", stall_green,
-			Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3(2.1, 2.1, 2.1)), Vector3(-7.45, 0.0, 2.80)))
-
-	var lamp_post := load(STAGE1_PROP_PATHS["lamp_post"]) as PackedScene
-	if lamp_post != null:
-		var lamp_pos := Vector3(-6.35, 0.12, -4.85)
-		_spawn_prop_instance(props, "Stage1StreetLampPost", lamp_post,
-			Transform3D(Basis(Vector3.UP, 0.45).scaled(Vector3(0.75, 0.75, 0.75)), lamp_pos))
-		glow_points.append(lamp_pos + Vector3(0.55, 3.85, 0.65))
-
-	var street_cart := load(STAGE1_PROP_PATHS["street_cart"]) as PackedScene
-	if street_cart != null:
-		_spawn_prop_instance(props, "Stage1BreadCart", street_cart,
-			Transform3D(Basis(Vector3.UP, 0.35).scaled(Vector3(1.35, 1.35, 1.35)), Vector3(-5.95, 0.0, 5.20)))
-
-	var taxi_scene := load(STAGE1_PROP_PATHS["taxi"]) as PackedScene
-	if taxi_scene != null:
-		_spawn_prop_instance(props, "Stage1Taxi", taxi_scene,
-			Transform3D(Basis(Vector3.UP, -PI * 0.48).scaled(Vector3(1.05, 1.05, 1.05)), Vector3(7.80, 0.0, 9.20)))
-
-
-func _spawn_prop_instance(parent: Node3D, node_name: String, scene: PackedScene, xform: Transform3D) -> Node3D:
-	var inst := scene.instantiate() as Node3D
-	if inst == null:
-		return null
-	inst.name = node_name
-	inst.transform = xform
-	parent.add_child(inst)
-	return inst
-
-
-func _collect_string_light_points(p0: Vector3, p2: Vector3, sag: float, bulb_count: int, out: Array[Vector3]) -> void:
-	var mid := (p0 + p2) * 0.5 + Vector3(0.0, -sag, 0.0)
-	for i: int in range(bulb_count):
-		var t: float = float(i + 1) / float(bulb_count + 1)
-		var q := (1.0 - t) * (1.0 - t) * p0 + 2.0 * (1.0 - t) * t * mid + t * t * p2
-		out.append(q - Vector3(0.0, 0.08, 0.0))
-
-
-func _get_glow_sprite_material() -> StandardMaterial3D:
-	if _glow_mat != null:
-		return _glow_mat
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y: int in range(64):
-		for x: int in range(64):
-			var dx := (float(x) + 0.5) / 32.0 - 1.0
-			var dy := (float(y) + 0.5) / 32.0 - 1.0
-			var dist := sqrt(dx * dx + dy * dy)
-			var alpha := clampf(1.0 - dist, 0.0, 1.0)
-			alpha = alpha * alpha * (3.0 - 2.0 * alpha)
-			img.set_pixel(x, y, Color(1.0, 0.78, 0.45, alpha))
-	var tex := ImageTexture.create_from_image(img)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_color = Color(1.0, 0.70, 0.28, 0.55)
-	mat.albedo_texture = tex
-	_glow_mat = mat
-	return _glow_mat
-
-
-func _add_glow_sprites(root: Node3D, positions: Array[Vector3], sprite_size: float = 0.75) -> void:
-	var count := mini(positions.size(), 40)
-	if count <= 0:
-		return
-	var quad := QuadMesh.new()
-	quad.size = Vector2(sprite_size, sprite_size)
-	quad.surface_set_material(0, _get_glow_sprite_material())
-
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = quad
-	mm.instance_count = count
-	for i: int in range(count):
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, positions[i]))
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "Stage1GlowSprites"
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mmi)
 
 
 # ==============================================================================
@@ -624,8 +273,8 @@ func _build_stage_2(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	var back_z: float = bmin.y - 0.4
 	var left_x: float = bmin.x - 0.1
 
-	# Wider sidewalk apron extending back past behind-cart cook lane
-	matte.add_box_grounded(Vector3(32.0, 0.12, 3.9), C_SIDEWALK, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -6.35)))
+	# Slightly wider sidewalk apron
+	matte.add_box_grounded(Vector3(32.0, 0.12, 3.6), C_SIDEWALK, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -6.2)))
 	matte.add_box_grounded(Vector3(32.0, 0.125, 0.16), C_CURB, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -4.42)))
 
 	# Surrounding alley buildings pushed outside expanded bounds
@@ -638,30 +287,29 @@ func _build_stage_2(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	_build_building(root, matte, Vector3(left_x - 2.0, 0.0, -1.2), Vector3(4.0, 7.0, 14.0),
 		C_BLUE_WALL, C_BLUE_WALL_LIGHT, C_TILE_WHITE, C_TILE_GREEN, C_TILE_BLUE, false, false, 53, layout)
 
-	# Wooden painted kiosk booth pushed back (back wall at z = -7.65) with open side gaps at x = -4.0 and x = +0.5
-	var kiosk_center := Vector3(-1.8, 0.12, -7.15)
-	# Back wooden + teal paneled wall (clear behind cook_spot z = -6.80)
-	matte.add_box_grounded(Vector3(7.6, 2.75, 0.24), C_WOOD, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(0.0, 0.0, -0.50)))
-	matte.add_box_grounded(Vector3(7.5, 1.15, 0.28), C_CART_TEAL, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(0.0, 0.0, -0.48)))
-	matte.add_box_grounded(Vector3(7.65, 0.08, 0.30), C_CART_CREAM, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(0.0, 1.15, -0.48)))
-	# Wood timber ribs & back-corner support posts (leaving x = -4.0 and x = +0.5 completely open at ground level)
+	# Wooden painted kiosk booth behind the cart/bakery/fryer line
+	var kiosk_center := Vector3(-1.8, 0.12, -6.7)
+	# Back wooden + teal paneled wall & side wings (keeps front open for stations)
+	matte.add_box_grounded(Vector3(7.6, 2.75, 0.24), C_WOOD, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(0.0, 0.0, -0.55)))
+	matte.add_box_grounded(Vector3(7.5, 1.15, 0.28), C_CART_TEAL, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(0.0, 0.0, -0.53)))
+	matte.add_box_grounded(Vector3(7.65, 0.08, 0.30), C_CART_CREAM, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(0.0, 1.15, -0.53)))
+	# Wood timber ribs + side panels
 	for px: float in [-3.7, -1.85, 0.0, 1.85, 3.7]:
-		matte.add_box_grounded(Vector3(0.16, 2.85, 0.32), C_WOOD_DARK, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(px, 0.0, -0.47)))
+		matte.add_box_grounded(Vector3(0.16, 2.85, 0.32), C_WOOD_DARK, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(px, 0.0, -0.52)))
 	for sd: float in [-1.0, 1.0]:
-		# Overhead side valance beams only (y >= 2.25) so walk aisles x=-4.0 and x=+0.5 stay unobstructed
-		matte.add_box_grounded(Vector3(0.20, 0.55, 1.65), C_WOOD, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(sd * 3.75, 2.20, 0.22)))
-		matte.add_box_grounded(Vector3(0.24, 0.20, 1.67), C_CART_TEAL_DARK, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(sd * 3.75, 2.20, 0.22)))
+		matte.add_box_grounded(Vector3(0.20, 2.75, 1.65), C_WOOD, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(sd * 3.75, 0.0, 0.22)))
+		matte.add_box_grounded(Vector3(0.24, 1.15, 1.67), C_CART_TEAL_DARK, Transform3D(Basis.IDENTITY, kiosk_center + Vector3(sd * 3.75, 0.0, 0.22)))
 
 	# Pitched striped corrugated awning spanning over kiosk front
-	var roof_origin: Vector3 = kiosk_center + Vector3(0.0, 2.82, -0.50)
+	var roof_origin: Vector3 = kiosk_center + Vector3(0.0, 2.82, -0.55)
 	var roof_tilt := Basis(Vector3.RIGHT, 0.22)
 	for i: int in range(16):
 		var scol: Color = C_CART_CREAM if (i % 2 == 1) else (C_CART_TEAL if (i % 4 == 0) else C_CART_RED)
 		var sx: float = -3.84 + 0.24 + float(i) * 0.48
-		matte.add_box_centered(Vector3(0.48, 0.07, 2.35), scol, Transform3D(roof_tilt, roof_origin + Vector3(sx, -0.10, 1.06)))
+		matte.add_box_centered(Vector3(0.48, 0.07, 2.15), scol, Transform3D(roof_tilt, roof_origin + Vector3(sx, -0.10, 0.96)))
 		# Hanging scallops
-		var ey: float = roof_origin.y - 0.35
-		var ez: float = roof_origin.z + 2.21
+		var ey: float = roof_origin.y - 0.33
+		var ez: float = roof_origin.z + 2.01
 		matte.add_tri_double(
 			Vector3(roof_origin.x + sx - 0.24, ey, ez),
 			Vector3(roof_origin.x + sx + 0.24, ey, ez),
@@ -670,20 +318,20 @@ func _build_stage_2(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 		)
 
 	# Kiosk fascia sign ("الكشك")
-	_add_sign_plaque(root, matte, kiosk_center + Vector3(0.0, 3.22, 0.22), Vector2(3.1, 0.78),
+	_add_sign_plaque(root, matte, kiosk_center + Vector3(0.0, 3.22, 0.12), Vector2(3.1, 0.78),
 		str(layout["sign_cart"]), str(layout["sign_sub"]), 94, 34)
 
 	# Hanging garlic & pepper garlands along kiosk eaves
 	for gx: float in [-2.8, -0.9, 1.0, 2.7]:
-		_add_garlic_pepper_garland(matte, kiosk_center + Vector3(gx, 2.40, 1.58))
+		_add_garlic_pepper_garland(matte, kiosk_center + Vector3(gx, 2.40, 1.38))
 
 	# Two flanking wooden lantern posts (behind sidewalk edge, zero walk block)
 	_add_lantern_post(matte, metal, Vector3(-6.2, 0.12, -6.9), 2.95)
 	_add_lantern_post(matte, metal, Vector3(2.8, 0.12, -6.9), 2.95)
 
 	# Ful cart + pan stand + table + stools
-	_build_ful_cart(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), true, 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0)
+	_build_ful_cart(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), true, _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier)
 	_build_tables_and_stools(matte, layout["tables"], false)
 
 	_add_plant(matte, Vector3(-6.4, 0.12, -4.8), 1.05)
@@ -731,8 +379,8 @@ func _build_stage_3(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 		Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(-0.2, 3.25, back_z + 0.72)))
 
 	# Indoor steel counter (replaces wheeled cart with built-in tiled/steel counter)
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, layout["tables"], false)
 
 	_add_plant(matte, Vector3(-6.8, 0.005, -6.8), 1.15)
@@ -787,8 +435,8 @@ func _build_stage_4(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 		str(layout["sign_cart"]), str(layout["sign_sub"]), 108, 36, true)
 
 	# Indoor counter + pan stand + 2 sidewalk tables (6 stools)
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, layout["tables"], false)
 
 	# Street lamp posts along right terrace edge + potted plants
@@ -851,8 +499,8 @@ func _build_stage_5(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	_add_ceiling_fan(root, metal, Vector3(3.0, 5.25, back_z + 1.85))
 
 	# Stations + wooden dining tables & colorful stools
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, layout["tables"], true)
 
 	_add_plant(matte, Vector3(bmin.x + 0.45, 0.005, back_z + 0.75), 1.15)
@@ -950,8 +598,8 @@ func _build_stage_6(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	_add_delivery_bay_markings(matte, metal, deliv_pos)
 
 	# Stations + 3 family dining tables with colorful stools
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, layout["tables"], true)
 
 	_add_plant(matte, Vector3(bmin.x + 0.55, 0.005, bmax.y - 0.55), 1.15)
@@ -1043,8 +691,8 @@ func _build_stage_7(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	_add_delivery_bay_markings(matte, metal, deliv_pos)
 
 	# Stations + cream-topped café tables & colorful stools
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, layout["tables"], true)
 
 	_add_plant(matte, Vector3(bmin.x + 0.55, 0.005, back_z + 0.85), 1.15)
@@ -1158,8 +806,8 @@ func _build_stage_8(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	var deliv_pos: Vector3 = (extra_st["delivery"] as Dictionary)["pos"]
 	_add_delivery_bay_markings(matte, metal, deliv_pos)
 
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0)
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier)
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, layout["tables"], true)
 
 	_add_plant(matte, Vector3(bmin.x + 0.55, 0.005, back_z + 0.9), 1.15)
@@ -1229,8 +877,8 @@ func _build_stage_9(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	_add_delivery_bay_markings(matte, metal, deliv_pos)
 
 	# Modern wood-and-teal service counter fascia + pan stand + tables (Table 1 has velvet VIP stools)
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0, "maadi")
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier, "maadi")
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, tables, true, true)
 
 	_add_string_lights(matte, Vector3(bmin.x + 0.2, 4.95, back_z + 1.3), Vector3(bmax.x - 0.2, 4.95, back_z + 1.3), 0.65, 16)
@@ -1325,8 +973,8 @@ func _build_stage_10(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder,
 	_add_delivery_bay_markings(matte, metal, deliv_pos)
 
 	# Grand brass-and-teal flagship counter with golden crown accent + pan stand + 3 tables
-	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0, "flagship")
-	_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
+	_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), _last_assembly_tier, "flagship")
+	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier, true)
 	_build_tables_and_stools(matte, layout["tables"], true)
 
 	_add_plant(matte, Vector3(bmin.x + 0.55, 0.005, back_z + 1.0), 1.15)
@@ -1335,346 +983,16 @@ func _build_stage_10(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder,
 
 
 # ==============================================================================
-# STAGES 11-16: EXPANSION BRANCHES (Minya, Cairo Zamalek/New Cairo, Alexandria)
+# DECOR PROPS (unlocked via Game.is_decor_unlocked)
 # ==============================================================================
 
-func _build_stage_11_to_16(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, glass: LowPolyBuilder, layout: Dictionary, s: int) -> void:
-	var bmin: Vector2 = layout["bounds_min_xz"]
-	var bmax: Vector2 = layout["bounds_max_xz"]
-	var back_z: float = bmin.y - 0.4
-	var left_x: float = bmin.x - 0.1
-	var span_w: float = (bmax.x - bmin.x) + 1.0
-	var span_d: float = (bmax.y - bmin.y) + 0.6
-	var center_x: float = (bmin.x + bmax.x) * 0.5
-	var center_z: float = (bmin.y + bmax.y) * 0.5
+func _build_unlocked_decor(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, layout: Dictionary, s: int) -> void:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return
+	var game: Node = get_node_or_null("/root/Game")
+	if game == null or not game.has_method("is_decor_unlocked"):
+		return
 
-	var extra_st: Dictionary = layout["extra_stations"]
-	var deliv_pos: Vector3 = (extra_st["delivery"] as Dictionary)["pos"]
-
-	if s <= 12:
-		# STAGES 11-12: Minya Corniche (Upper Egypt warm sandstone, Nubian/Saidi dado, palm grove & Nile)
-		_build_ground(root, Color("#B8A487"), C_PAVE_LINE, 10)
-		var floor_tex: ImageTexture = _get_tile_tex("s%d_minya" % s, C_TILE_CREAM, C_TERRACOTTA, C_MINYA_SAND, 12)
-		_add_flat_floor_quad(root, Vector3(center_x, 0.005, center_z - 0.1), Vector2(span_w, span_d),
-			floor_tex, Vector2(span_w * 0.5, span_d * 0.5))
-		matte.add_box_grounded(Vector3(span_w + 0.2, 0.008, 0.22), C_CURB,
-			Transform3D(Basis.IDENTITY, Vector3(center_x, 0.0, bmax.y + 0.2)))
-
-		# Left Upper Egypt sandstone wing with Nubian/Saidi geometric terracotta & ochre dado
-		var d_left: float = span_d + 1.6
-		_build_shop_wall_left(root, matte, Vector3(left_x, 0.0, center_z), d_left, 6.8,
-			C_MINYA_SAND_LIGHT, C_TERRACOTTA, C_TILE_CREAM, C_OCHRE)
-		# Saidi triangular frieze crest along left wall top
-		for k: int in range(10):
-			var fz: float = bmin.y + 0.4 + float(k) * ((span_d - 0.4) / 9.0)
-			matte.add_box_grounded(Vector3(0.32, 0.34, 0.48), C_TERRACOTTA if (k % 2 == 0) else C_OCHRE,
-				Transform3D(Basis.IDENTITY, Vector3(left_x - 0.2, 6.85, fz)))
-		for wz: float in [-4.4, -0.2, 4.0]:
-			_add_arched_shuttered_window(matte, Vector3(left_x + 0.10, 4.85, wz), PI * 0.5)
-
-		# Back Nile Corniche balustrade + Nile River + Feluccas (z <= -8.35)
-		_add_corniche_balustrade(matte, metal, -12.0, 14.0, -8.35)
-		_add_nile_river_backdrop(matte, -8.55)
-		_add_felucca(matte, metal, Vector3(-4.8, -0.20, -13.4), 0.25, 1.25)
-		_add_felucca(matte, metal, Vector3(5.8, -0.20, -16.2), -0.32, 1.15)
-
-		# Upper Egypt Sandstone Colonnade Pavilion behind main counter (z = -7.6)
-		var arch_z: float = -7.6
-		var col_xs: Array[float] = [-4.4, -0.2, 4.0]
-		if s != 12:
-			col_xs = [-3.8, 3.4]
-		for cx_p: float in col_xs:
-			_add_colonnade_column(matte, metal, Vector3(cx_p, 0.005, arch_z), 3.95)
-		for i: int in range(col_xs.size() - 1):
-			_add_colonnade_arch(matte, Vector3((col_xs[i] + col_xs[i + 1]) * 0.5, 3.65, arch_z),
-				col_xs[i + 1] - col_xs[i], 0.48)
-		matte.add_box_grounded(Vector3(9.2 if s == 12 else 8.2, 0.65, 0.58), C_TERRACOTTA,
-			Transform3D(Basis.IDENTITY, Vector3(-0.2, 4.55, arch_z)))
-		metal.add_box_grounded(Vector3(9.35 if s == 12 else 8.35, 0.10, 0.64), C_GOLD,
-			Transform3D(Basis.IDENTITY, Vector3(-0.2, 5.20, arch_z)))
-		for i: int in range(16):
-			var scol: Color = C_CART_CREAM if (i % 2 == 1) else C_TERRACOTTA
-			var sx: float = -4.2 + 0.26 + float(i) * 0.52
-			matte.add_box_centered(Vector3(0.52, 0.08, 1.35), scol,
-				Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(sx, 3.45, arch_z + 0.68)))
-
-		_add_sign_plaque(root, matte, Vector3(-0.2, 5.15, arch_z + 0.34), Vector2(5.8, 1.18),
-			str(layout["sign_cart"]), str(layout["sign_sub"]), 104, 36, true)
-
-		# Minya Palm Grove + Corniche Lampposts
-		_add_palm_tree(matte, Vector3(-8.2, 0.005, -7.4), 1.38, 0.3)
-		_add_palm_tree(matte, Vector3(8.3, 0.005, -7.4), 1.40, -0.4)
-		_add_palm_tree(matte, Vector3(-8.2, 0.005, 6.6), 1.30, 0.7)
-		_add_palm_tree(matte, Vector3(9.1, 0.0, -2.5), 1.34, -0.8)
-		_add_palm_tree(matte, Vector3(9.6, 0.0, -6.2), 1.24, 0.5)
-		_add_corniche_lamppost(matte, metal, Vector3(-5.6, 1.06, -8.35), 2.75)
-		_add_corniche_lamppost(matte, metal, Vector3(7.4, 1.06, -8.35), 2.75)
-		_add_corniche_lamppost(matte, metal, Vector3(8.7, 0.0, 6.5), 3.7)
-
-		if s == 12:
-			for lx: float in [-3.2, 0.0, 3.2]:
-				_add_hanging_fanous(matte, metal, Vector3(lx, 3.50, arch_z + 1.15))
-
-		_add_delivery_bay_markings(matte, metal, deliv_pos)
-		_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0, "flagship")
-		_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
-		_build_tables_and_stools(matte, layout["tables"], true, s == 12)
-		_add_plant(matte, Vector3(bmin.x + 0.55, 0.005, back_z + 1.0), 1.15)
-		_add_plant(matte, Vector3(bmax.x - 0.55, 0.005, back_z + 1.0), 1.15)
-		_add_string_lights(matte, Vector3(bmin.x + 0.2, 5.2, back_z + 1.3), Vector3(bmax.x - 0.2, 5.2, back_z + 1.3), 0.7, 16)
-
-	elif s <= 14:
-		# STAGES 13-14: Cairo (Zamalek / New Cairo) — Grand limestone & emerald pavilion, mashrabiya & fountain
-		_build_hall_shell(root, matte, layout, s, 7.6, 2.1, C_ZAMALEK_LIMESTONE, C_ZAMALEK_LIMESTONE,
-			C_TILE_WHITE, C_ZAMALEK_EMERALD, C_GOLD, Color("#A99E8C"))
-
-		# Emerald & gold pavilion pilasters + mashrabiya bay screens on back wall
-		for px: float in [-7.8, -3.9, 0.0, 3.9, 7.8]:
-			matte.add_box_grounded(Vector3(0.46, 7.6, 0.34), C_ZAMALEK_EMERALD,
-				Transform3D(Basis.IDENTITY, Vector3(px, 0.0, back_z + 0.14)))
-			metal.add_box_grounded(Vector3(0.54, 0.14, 0.40), C_GOLD,
-				Transform3D(Basis.IDENTITY, Vector3(px, 7.35, back_z + 0.16)))
-		for mx: float in [-5.8, -1.9, 1.9, 5.8]:
-			_add_mashrabiya_window(matte, Vector3(mx, 5.25, back_z + 0.12), 0.0)
-		for wz: float in [-4.0, 0.2, 4.4]:
-			_add_mashrabiya_window(matte, Vector3(left_x + 0.12, 5.05, wz), PI * 0.5)
-
-		# Brass arches framing the Zamalek / New Cairo grand kitchen bay
-		var port_z: float = back_z + 0.90
-		for cx_p: float in [-3.9, 0.0, 3.9]:
-			_add_colonnade_column(matte, metal, Vector3(cx_p, 0.005, port_z), 3.45)
-		_add_colonnade_arch(matte, Vector3(-1.95, 3.45, port_z), 3.9, 0.45)
-		_add_colonnade_arch(matte, Vector3(1.95, 3.45, port_z), 3.9, 0.45)
-		metal.add_box_centered(Vector3(10.2, 0.12, 0.55), C_GOLD,
-			Transform3D(Basis.IDENTITY, Vector3(0.0, 4.50, port_z)))
-
-		# Emerald & gold striped awning
-		for i: int in range(24):
-			var scol: Color = C_TILE_WHITE if (i % 2 == 1) else C_ZAMALEK_EMERALD
-			var sx: float = -7.2 + 0.30 + float(i) * 0.62
-			matte.add_box_centered(Vector3(0.62, 0.08, 1.50), scol,
-				Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(center_x + sx, 3.35, port_z + 0.72)))
-
-		# Grand Pavilion Sign + Golden Palace Dome Crest (Stage 14)
-		_add_sign_plaque(root, matte, Vector3(0.0, 5.25, back_z + 0.55), Vector2(6.2, 1.22),
-			str(layout["sign_cart"]), str(layout["sign_sub"]), 100, 36, true)
-		if s == 14:
-			metal.add_sphere(0.95, 10, 6, C_GOLD, Vector3(1.0, 0.75, 1.0),
-				Transform3D(Basis.IDENTITY, Vector3(0.0, 8.05, back_z + 0.10)))
-			metal.add_cone_centered(0.14, 0.48, 6, C_GOLD,
-				Transform3D(Basis.IDENTITY, Vector3(0.0, 8.85, back_z + 0.10)))
-
-		# Courtyard fountain backdrop perched on right-rear garden terrace (outside playable right bound)
-		_add_courtyard_fountain(matte, metal, Vector3(bmax.x + 2.6, 0.0, -5.2))
-		_add_palm_tree(matte, Vector3(-8.2, 0.005, 6.7), 1.30, 0.4)
-		_add_palm_tree(matte, Vector3(bmax.x + 0.9, 0.0, -7.2), 1.32, -0.5)
-		_add_brass_streetlamp(matte, metal, Vector3(bmax.x + 0.45, 0.0, 0.4), 3.7)
-		_add_brass_streetlamp(matte, metal, Vector3(bmax.x + 0.45, 0.0, 6.4), 3.7)
-
-		_add_delivery_bay_markings(matte, metal, deliv_pos)
-		_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0, "flagship")
-		_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
-		_build_tables_and_stools(matte, layout["tables"], true, true)
-		_add_plant(matte, Vector3(bmin.x + 0.55, 0.005, back_z + 0.95), 1.15)
-		_add_plant(matte, Vector3(bmax.x - 0.55, 0.005, back_z + 0.95), 1.15)
-		_add_string_lights(matte, Vector3(bmin.x + 0.2, 5.1, port_z + 0.5), Vector3(bmax.x - 0.2, 5.1, port_z + 0.5), 0.7, 16)
-
-	else:
-		# STAGES 15-16: Alexandria Coast — Crisp white & cobalt facade, Mediterranean sea, lighthouse & sailboats
-		_build_ground(root, Color("#C2B8A6"), C_PAVE_LINE, 10)
-		var floor_tex: ImageTexture = _get_tile_tex("s%d_alex" % s, C_ALEX_WHITE, C_ALEX_COBALT, C_ALEX_SEA_LIGHT, 12)
-		_add_flat_floor_quad(root, Vector3(center_x, 0.005, center_z - 0.1), Vector2(span_w, span_d),
-			floor_tex, Vector2(span_w * 0.5, span_d * 0.5))
-		matte.add_box_grounded(Vector3(span_w + 0.2, 0.008, 0.22), C_ALEX_WHITE,
-			Transform3D(Basis.IDENTITY, Vector3(center_x, 0.0, bmax.y + 0.2)))
-
-		# Left Mediterranean white & cobalt pavilion wall
-		var d_left: float = span_d + 1.6
-		_build_shop_wall_left(root, matte, Vector3(left_x, 0.0, center_z), d_left, 6.8,
-			C_ALEX_WHITE, C_ALEX_COBALT, C_ALEX_WHITE, C_GOLD)
-		matte.add_box_grounded(Vector3(0.75, 0.14, d_left + 0.3), C_ALEX_COBALT,
-			Transform3D(Basis.IDENTITY, Vector3(left_x - 0.3, 6.95, center_z)))
-		for wz: float in [-4.4, -0.2, 4.0]:
-			_add_arched_shuttered_window(matte, Vector3(left_x + 0.10, 4.85, wz), PI * 0.5)
-
-		# Sea Corniche Balustrade + Deep Mediterranean Sea + White Lighthouse Silhouette + Coastal Sailboats
-		_add_corniche_balustrade(matte, metal, -13.0, 15.0, -8.35)
-		_add_sea_backdrop(matte, -8.55)
-		_add_alexandria_lighthouse(matte, metal, Vector3(-11.2, -0.20, -22.5))
-		_add_felucca(matte, metal, Vector3(-3.8, -0.20, -13.2), 0.30, 1.28)
-		_add_felucca(matte, metal, Vector3(6.2, -0.20, -16.8), -0.28, 1.18)
-
-		# Grand White-and-Cobalt Archway Pavilion behind main counter (z = -7.6)
-		var arch_z: float = -7.6
-		for px: float in [-4.2, 3.8]:
-			matte.add_box_grounded(Vector3(0.62, 0.44, 0.62), C_ALEX_WHITE,
-				Transform3D(Basis.IDENTITY, Vector3(px, 0.005, arch_z)))
-			matte.add_box_grounded(Vector3(0.46, 4.3, 0.46), C_ALEX_WHITE,
-				Transform3D(Basis.IDENTITY, Vector3(px, 0.44, arch_z)))
-			metal.add_box_grounded(Vector3(0.52, 0.12, 0.52), C_GOLD,
-				Transform3D(Basis.IDENTITY, Vector3(px, 4.74, arch_z)))
-			metal.add_sphere(0.18, 8, 5, C_GOLD, Vector3.ONE,
-				Transform3D(Basis.IDENTITY, Vector3(px, 5.04, arch_z)))
-		matte.add_box_grounded(Vector3(9.0, 0.68, 0.58), C_ALEX_COBALT,
-			Transform3D(Basis.IDENTITY, Vector3(-0.2, 4.40, arch_z)))
-		metal.add_box_grounded(Vector3(9.15, 0.12, 0.64), C_GOLD,
-			Transform3D(Basis.IDENTITY, Vector3(-0.2, 5.08, arch_z)))
-		for i: int in range(16):
-			var scol: Color = C_ALEX_WHITE if (i % 2 == 1) else C_ALEX_COBALT
-			var sx: float = -4.1 + 0.26 + float(i) * 0.52
-			matte.add_box_centered(Vector3(0.52, 0.08, 1.38), scol,
-				Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(sx, 3.45, arch_z + 0.68)))
-
-		_add_sign_plaque(root, matte, Vector3(-0.2, 5.05, arch_z + 0.34), Vector2(6.4, 1.22),
-			str(layout["sign_cart"]), str(layout["sign_sub"]), 96, 34, true)
-		if s == 16:
-			# Imperial Empire Crown Emblem + Twin Coastal Domes
-			_add_sign_plaque(root, matte, Vector3(-0.2, 6.08, arch_z + 0.34), Vector2(2.8, 0.64),
-				"ملك الفول", "", 84, 0, true)
-			for cx_off: float in [-0.50, 0.0, 0.50]:
-				var h_crown: float = 0.38 if cx_off == 0.0 else 0.26
-				metal.add_cone_centered(0.14, h_crown, 5, C_GOLD,
-					Transform3D(Basis.IDENTITY, Vector3(-0.2 + cx_off, 6.58, arch_z + 0.34)))
-			for dx: float in [-4.2, 3.8]:
-				matte.add_sphere(0.46, 8, 5, C_ALEX_COBALT, Vector3(1.0, 0.85, 1.0),
-					Transform3D(Basis.IDENTITY, Vector3(dx, 5.38, arch_z)))
-
-		_add_palm_tree(matte, Vector3(-8.4, 0.005, -7.4), 1.38, 0.3)
-		_add_palm_tree(matte, Vector3(8.5, 0.005, -7.4), 1.40, -0.4)
-		_add_palm_tree(matte, Vector3(-8.4, 0.005, 6.7), 1.30, 0.7)
-		_add_palm_tree(matte, Vector3(9.3, 0.0, -2.4), 1.35, -0.8)
-		_add_corniche_lamppost(matte, metal, Vector3(-5.8, 1.06, -8.35), 2.75)
-		_add_corniche_lamppost(matte, metal, Vector3(7.5, 1.06, -8.35), 2.75)
-		_add_corniche_lamppost(matte, metal, Vector3(8.9, 0.0, 6.5), 3.7)
-
-		_add_delivery_bay_markings(matte, metal, deliv_pos)
-		_build_indoor_counter(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), 0, "flagship")
-		_build_pan_stand(matte, metal, layout["taameya_pos"], 0, true)
-		_build_tables_and_stools(matte, layout["tables"], true, s == 16)
-		_add_plant(matte, Vector3(bmin.x + 0.55, 0.005, back_z + 1.0), 1.15)
-		_add_plant(matte, Vector3(bmax.x - 0.55, 0.005, back_z + 1.0), 1.15)
-		_add_string_lights(matte, Vector3(bmin.x + 0.2, 5.2, back_z + 1.3), Vector3(bmax.x - 0.2, 5.2, back_z + 1.3), 0.7, 16)
-
-
-# ==============================================================================
-# CUSTOMER WAITING AREA VISUALS (Runner mat, stanchions, sign)
-# ==============================================================================
-
-func _build_waiting_area(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, layout: Dictionary, s: int) -> void:
-	var wait_center: Vector3 = layout.get("waiting_area_center", Vector3(0.70, 0.0, -2.65))
-	var base_y: float = 0.005 if s >= 3 else 0.0
-	var mat_center := Vector3(wait_center.x, 0.0052, wait_center.z + 0.12)
-
-	# Flat woven/tiled runner mat (top <= 0.007 so floor rings at y=0.028 stay clearly above)
-	matte.add_box_grounded(Vector3(1.12, 0.0014, 4.10), C_CART_TEAL_DARK,
-		Transform3D(Basis.IDENTITY, mat_center))
-	matte.add_box_grounded(Vector3(0.98, 0.0016, 3.96), C_TILE_CREAM,
-		Transform3D(Basis.IDENTITY, Vector3(mat_center.x, 0.0054, mat_center.z)))
-	for k: int in range(4):
-		var sz: float = -4.25 + float(k) * 1.15
-		matte.add_box_grounded(Vector3(0.68, 0.0018, 0.22), C_TERRACOTTA,
-			Transform3D(Basis.IDENTITY, Vector3(wait_center.x + float(k) * 0.12 - 0.18, 0.0055, sz)))
-
-	# Two slim brass/teal stanchion posts on outer right edge of queue (keeps serve spot & table path 100% open)
-	var post_x: float = wait_center.x + 0.62
-	var post_z0: float = -3.20
-	var post_z1: float = -1.00
-	for pz: float in [post_z0, post_z1]:
-		metal.add_cylinder_grounded(0.11, 0.13, 0.04, 8, C_GOLD,
-			Transform3D(Basis.IDENTITY, Vector3(post_x, base_y, pz)))
-		metal.add_cylinder_grounded(0.028, 0.032, 0.88, 6, C_CART_TEAL_DARK,
-			Transform3D(Basis.IDENTITY, Vector3(post_x, base_y + 0.04, pz)))
-		metal.add_sphere(0.055, 6, 4, C_GOLD, Vector3.ONE,
-			Transform3D(Basis.IDENTITY, Vector3(post_x, base_y + 0.94, pz)))
-
-	# Connecting queue rope bar
-	var rope_mid_z: float = (post_z0 + post_z1) * 0.5
-	matte.add_cylinder_centered(0.022, 0.022, absf(post_z1 - post_z0), 6, C_VIP_VELVET,
-		Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(post_x, base_y + 0.74, rope_mid_z)))
-
-	# Tasteful small overhead/post sign ("منطقة الانتظار")
-	metal.add_cylinder_grounded(0.020, 0.022, 0.42, 6, C_GOLD,
-		Transform3D(Basis.IDENTITY, Vector3(post_x, base_y + 0.94, post_z1)))
-	_add_sign_plaque(root, matte, Vector3(post_x, base_y + 1.48, post_z1 + 0.02), Vector2(1.05, 0.30),
-		"منطقة الانتظار", "", 42, 0, true)
-
-
-# ==============================================================================
-# DENSE STREET DRESSING (Batched into WorldMatteMesh / WorldMetalMesh / WorldGlassMesh)
-# ==============================================================================
-
-func _add_dense_street_dressing(_root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, glass: LowPolyBuilder, layout: Dictionary, s: int) -> void:
-	var bmin: Vector2 = layout["bounds_min_xz"]
-	var bmax: Vector2 = layout["bounds_max_xz"]
-
-	# Foreground neighborhood sidewalk apron & painted curb along +Z boundary (keeps street_exit lane paved & unobstructed)
-	var fg_z: float = bmax.y + 1.15
-	matte.add_box_grounded(Vector3((bmax.x - bmin.x) + 16.0, 0.015, 3.6), C_SIDEWALK,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, fg_z + 1.3)))
-	matte.add_box_grounded(Vector3((bmax.x - bmin.x) + 16.0, 0.022, 0.22), C_CURB,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, fg_z - 0.45)))
-
-	# Painted alternating curb stripes along foreground street edge
-	for i: int in range(14):
-		var cx: float = bmin.x - 4.0 + float(i) * 1.45
-		var stripe_col: Color = C_CART_TEAL_DARK if (i % 2 == 0) else C_CART_CREAM
-		matte.add_box_grounded(Vector3(0.68, 0.025, 0.24), stripe_col,
-			Transform3D(Basis.IDENTITY, Vector3(cx, 0.0, fg_z - 0.45)))
-
-	# Outer foreground street seating, market stalls, crates, bean sacks & clay zir (completely outside playable bmax.y)
-	_add_street_bench(matte, metal, Vector3(-4.4, 0.015, fg_z + 0.95), 0.0)
-	_add_street_bench(matte, metal, Vector3(1.6, 0.015, fg_z + 0.95), 0.0)
-	_add_market_stall(matte, metal, Vector3(-7.6, 0.015, fg_z + 1.45), 0.18, C_CART_RED)
-	_add_market_stall(matte, metal, Vector3(5.2, 0.015, fg_z + 2.35), -0.22, C_CART_TEAL)
-
-	_add_produce_crate(matte, Vector3(-2.3, 0.015, fg_z + 0.55), "tomato", 0.25)
-	_add_produce_crate(matte, Vector3(-1.45, 0.015, fg_z + 0.72), "lemon", -0.18)
-	_add_bean_sacks(matte, Vector3(-0.45, 0.015, fg_z + 0.65), 0.12)
-	_add_zir_stand(matte, metal, Vector3(3.35, 0.015, fg_z + 0.65), -0.25)
-	_add_bougainvillea_planter(matte, Vector3(-5.9, 0.015, fg_z + 0.55), 1.05)
-	_add_bougainvillea_planter(matte, Vector3(0.45, 0.015, fg_z + 0.55), 0.95)
-	_add_curb_bollard(matte, metal, Vector3(-6.4, 0.015, fg_z - 0.15))
-	_add_curb_bollard(matte, metal, Vector3(3.8, 0.015, fg_z - 0.15))
-
-	# Far-foreground across-the-street market row & planters (fills 1.6x zoom-out viewport bottom)
-	var far_z: float = bmax.y + 6.8
-	matte.add_box_grounded(Vector3(34.0, 0.018, 3.8), C_SIDEWALK,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, far_z)))
-	_add_market_stall(matte, metal, Vector3(-9.2, 0.018, far_z - 0.2), PI, C_OCHRE)
-	_add_market_stall(matte, metal, Vector3(-3.2, 0.018, far_z + 0.2), PI + 0.12, C_CART_TEAL)
-	_add_market_stall(matte, metal, Vector3(3.0, 0.018, far_z), PI - 0.10, C_CART_RED)
-	_add_market_stall(matte, metal, Vector3(9.4, 0.018, far_z + 0.3), PI, C_TERRACOTTA)
-	for px: float in [-6.2, 0.0, 6.2]:
-		_add_palm_tree(matte, Vector3(px, 0.018, far_z + 0.8), 1.05, px * 0.2)
-		_add_bean_sacks(matte, Vector3(px + 1.4, 0.018, far_z - 0.9), 0.4)
-
-	# Right-side outer flank (strictly avoids z = 1.0..6.2 street_entry/street_exit/delivery avenue)
-	var rx: float = bmax.x + 2.35
-	_add_tea_samovar_corner(matte, metal, glass, Vector3(rx, 0.0, -4.4), -0.35)
-	_add_striped_umbrella(matte, metal, Vector3(rx + 0.5, 0.0, -4.4), C_CART_RED, C_CART_CREAM, 1.05)
-	_add_produce_crate(matte, Vector3(rx - 0.35, 0.0, -2.2), "onion", 0.35)
-	_add_bean_sacks(matte, Vector3(rx + 0.45, 0.0, -1.6), -0.4)
-	_add_zir_stand(matte, metal, Vector3(rx - 0.2, 0.0, -0.45), 0.3)
-	_add_bougainvillea_planter(matte, Vector3(rx + 0.3, 0.0, -6.2), 1.05)
-	_add_market_stall(matte, metal, Vector3(rx + 2.8, 0.0, -3.2), -PI * 0.5, C_CART_TEAL)
-	_add_street_bench(matte, metal, Vector3(rx + 0.2, 0.0, 7.6), -PI * 0.5)
-	_add_bougainvillea_planter(matte, Vector3(rx + 0.5, 0.0, 9.4), 1.1)
-
-	# Left-side outer flank extension (fills left edge when zoomed out at 1.6x)
-	var lx: float = bmin.x - 2.35
-	_add_produce_crate(matte, Vector3(lx + 0.2, 0.0, bmax.y - 0.4), "herb", 0.15)
-	_add_bean_sacks(matte, Vector3(lx - 0.3, 0.0, bmax.y + 0.6), 0.5)
-	_add_bougainvillea_planter(matte, Vector3(lx + 0.2, 0.0, bmax.y + 1.8), 1.0)
-	if s <= 2:
-		_add_market_stall(matte, metal, Vector3(lx - 0.5, 0.0, 5.4), PI * 0.5, C_OCHRE)
-		_add_zir_stand(matte, metal, Vector3(lx + 0.4, 0.0, 3.6), 0.2)
-
-
-# ==============================================================================
-# DECOR OVERLAYS (Built once, toggled via .visible with zero rebuild)
-# ==============================================================================
-
-func _build_decor_overlays(root: Node3D, layout: Dictionary, s: int) -> void:
 	var bmin: Vector2 = layout["bounds_min_xz"]
 	var bmax: Vector2 = layout["bounds_max_xz"]
 	var back_z: float = bmin.y - 0.4
@@ -1682,178 +1000,28 @@ func _build_decor_overlays(root: Node3D, layout: Dictionary, s: int) -> void:
 	var back_y: float = 0.005 if s >= 3 else 0.12
 	var garland_z: float = back_z + (2.25 if s >= 6 else 1.55)
 
-	# 1. lights
-	var lights_node := Node3D.new()
-	lights_node.name = "Decor_lights"
-	root.add_child(lights_node)
-	var lm := LowPolyBuilder.new()
-	_add_string_lights(lm, Vector3(bmin.x + 0.2, 5.45, back_z + 1.8), Vector3(bmax.x - 0.2, 5.45, back_z + 1.8), 0.95, 18)
-	_add_string_lights(lm, Vector3(bmin.x + 0.3, 5.35, -1.5), Vector3(bmin.x + 0.3, 5.35, bmax.y - 1.0), 0.7, 10)
-	if s >= 4:
-		_add_string_lights(lm, Vector3(3.2, 4.95, back_z + 2.4), Vector3(bmax.x - 0.2, 4.95, bmax.y - 1.2), 0.65, 12)
-	_spawn_mesh(lights_node, "Decor_lights_Matte", lm.commit(), _mat_matte, false)
-	_decor_nodes["lights"] = lights_node
+	if bool(game.call("is_decor_unlocked", s, "lights")):
+		_add_string_lights(matte, Vector3(bmin.x + 0.2, 5.45, back_z + 1.8), Vector3(bmax.x - 0.2, 5.45, back_z + 1.8), 0.95, 18)
+		_add_string_lights(matte, Vector3(bmin.x + 0.3, 5.35, -1.5), Vector3(bmin.x + 0.3, 5.35, bmax.y - 1.0), 0.7, 10)
+		if s >= 4:
+			_add_string_lights(matte, Vector3(3.2, 4.95, back_z + 2.4), Vector3(bmax.x - 0.2, 4.95, bmax.y - 1.2), 0.65, 12)
 
-	# 2. plants
-	var plants_node := Node3D.new()
-	plants_node.name = "Decor_plants"
-	root.add_child(plants_node)
-	var pm := LowPolyBuilder.new()
-	_add_plant(pm, Vector3(bmin.x + 0.55, front_y, bmax.y - 0.55), 1.15)
-	_add_plant(pm, Vector3(bmax.x - 0.55, back_y, back_z + 1.25), 1.15)
-	_add_plant(pm, Vector3(0.0, back_y, back_z + 0.80), 0.95)
-	_add_plant(pm, Vector3(bmax.x - 0.55, front_y, bmax.y - 0.55), 1.05)
-	_spawn_mesh(plants_node, "Decor_plants_Matte", pm.commit(), _mat_matte, true)
-	_decor_nodes["plants"] = plants_node
+	if bool(game.call("is_decor_unlocked", s, "plants")):
+		_add_plant(matte, Vector3(bmin.x + 0.55, front_y, bmax.y - 0.55), 1.15)
+		_add_plant(matte, Vector3(bmax.x - 0.55, back_y, back_z + 1.25), 1.15)
+		_add_plant(matte, Vector3(0.0, back_y, back_z + 0.80), 0.95)
+		_add_plant(matte, Vector3(bmax.x - 0.55, front_y, bmax.y - 0.55), 1.05)
 
-	# 3. banners
-	var banners_node := Node3D.new()
-	banners_node.name = "Decor_banners"
-	root.add_child(banners_node)
-	var bm := LowPolyBuilder.new()
-	_add_bunting_garland(bm, Vector3(bmin.x + 0.8, 3.85, garland_z), Vector3(bmax.x - 0.8, 3.85, garland_z), 16)
-	_add_bunting_garland(bm, Vector3(bmin.x + 0.45, 3.95, -5.0), Vector3(bmin.x + 0.45, 3.95, bmax.y - 1.2), 10)
-	_spawn_mesh(banners_node, "Decor_banners_Matte", bm.commit(), _mat_matte, false)
-	_decor_nodes["banners"] = banners_node
+	if bool(game.call("is_decor_unlocked", s, "banners")):
+		_add_bunting_garland(matte, Vector3(bmin.x + 0.8, 3.85, garland_z), Vector3(bmax.x - 0.8, 3.85, garland_z), 16)
+		_add_bunting_garland(matte, Vector3(bmin.x + 0.45, 3.95, -5.0), Vector3(bmin.x + 0.45, 3.95, bmax.y - 1.2), 10)
 
-	# 4. lanterns
-	var lanterns_node := Node3D.new()
-	lanterns_node.name = "Decor_lanterns"
-	root.add_child(lanterns_node)
-	var nm := LowPolyBuilder.new()
-	var nmet := LowPolyBuilder.new()
-	var lan_y: float = 3.55 if s >= 6 else 3.15
-	for lx: float in [-4.5, -1.5, 1.5, 4.5]:
-		_add_hanging_fanous(nm, nmet, Vector3(lx, lan_y, garland_z + 0.15))
-	_add_standing_fanous_pedestal(nm, nmet, Vector3(bmin.x + 0.55, front_y, bmax.y - 1.45))
-	_add_standing_fanous_pedestal(nm, nmet, Vector3(bmax.x - 0.55, back_y, back_z + 1.85))
-	_spawn_mesh(lanterns_node, "Decor_lanterns_Matte", nm.commit(), _mat_matte, true)
-	_spawn_mesh(lanterns_node, "Decor_lanterns_Metal", nmet.commit(), _mat_metal, true)
-	_decor_nodes["lanterns"] = lanterns_node
-
-
-func _refresh_decor_visibility() -> void:
-	var game: Node = null
-	if not Engine.is_editor_hint() and is_inside_tree():
-		game = get_node_or_null("/root/Game")
-	for decor_id: String in ["lights", "plants", "banners", "lanterns"]:
-		var node: Node3D = _decor_nodes.get(decor_id, null) as Node3D
-		if node != null and is_instance_valid(node):
-			var unlocked: bool = false
-			if game != null and game.has_method("is_decor_unlocked"):
-				unlocked = bool(game.call("is_decor_unlocked", _current_stage, decor_id))
-			node.visible = unlocked
-
-
-# ==============================================================================
-# STATION TIER OVERLAYS (Built once, toggled via .visible with zero rebuild)
-# ==============================================================================
-
-func _build_station_tier_overlays(root: Node3D, layout: Dictionary, s: int) -> void:
-	var cart_pos: Vector3 = layout["cart_pos"]
-	var taameya_pos: Vector3 = layout["taameya_pos"]
-	var is_counter: bool = s >= 3
-
-	for tier_idx: int in [1, 2]:
-		var cart_tier := Node3D.new()
-		cart_tier.name = "CartTier_%d" % tier_idx
-		root.add_child(cart_tier)
-		var cm := LowPolyBuilder.new()
-		var cmet := LowPolyBuilder.new()
-		if not is_counter:
-			var awn_origin: Vector3 = cart_pos + Vector3(0.0, 2.72, -0.62)
-			cmet.add_box_centered(Vector3(2.94, 0.06, 0.06), C_GOLD,
-				Transform3D(Basis.IDENTITY, awn_origin + Vector3(0.0, -0.20, 1.24)))
-			for sd: float in [-1.0, 1.0]:
-				cmet.add_sphere(0.075, 6, 4, C_GOLD, Vector3.ONE,
-					Transform3D(Basis.IDENTITY, awn_origin + Vector3(sd * 1.48, -0.18, 1.24)))
-		_add_assembly_tier_details(cm, cmet, cart_pos, tier_idx, is_counter)
-		_spawn_mesh(cart_tier, "CartTier_%d_Matte" % tier_idx, cm.commit(), _mat_matte, true)
-		_spawn_mesh(cart_tier, "CartTier_%d_Metal" % tier_idx, cmet.commit(), _mat_metal, true)
-		_cart_tier_nodes[tier_idx] = cart_tier
-
-		var pan_tier := Node3D.new()
-		pan_tier.name = "PanTier_%d" % tier_idx
-		root.add_child(pan_tier)
-		var pm := LowPolyBuilder.new()
-		var pmet := LowPolyBuilder.new()
-		_add_pan_tier_details(pm, pmet, taameya_pos, tier_idx)
-		_spawn_mesh(pan_tier, "PanTier_%d_Matte" % tier_idx, pm.commit(), _mat_matte, true)
-		_spawn_mesh(pan_tier, "PanTier_%d_Metal" % tier_idx, pmet.commit(), _mat_metal, true)
-		_pan_tier_nodes[tier_idx] = pan_tier
-
-
-func _refresh_station_tier_visibility() -> void:
-	var c1: Node3D = _cart_tier_nodes.get(1, null) as Node3D
-	var c2: Node3D = _cart_tier_nodes.get(2, null) as Node3D
-	if c1 != null and is_instance_valid(c1):
-		c1.visible = (_last_assembly_tier == 1)
-	if c2 != null and is_instance_valid(c2):
-		c2.visible = (_last_assembly_tier >= 2)
-
-	var p1: Node3D = _pan_tier_nodes.get(1, null) as Node3D
-	var p2: Node3D = _pan_tier_nodes.get(2, null) as Node3D
-	if p1 != null and is_instance_valid(p1):
-		p1.visible = (_last_taameya_tier == 1)
-	if p2 != null and is_instance_valid(p2):
-		p2.visible = (_last_taameya_tier >= 2)
-
-
-# ==============================================================================
-# PER-STAGE LIGHTING POLISH (Strictly ONE DirectionalLight3D)
-# ==============================================================================
-
-func _apply_stage_lighting(s: int) -> void:
-	var sun_col := Color(1.0, 0.94, 0.82)
-	var sun_energy: float = BASE_SUN_ENERGY
-	var fog_col := Color("#E8D6BC")
-	var amb_col := Color(0.95, 0.86, 0.75)
-	var shadow_blur: float = 1.2
-
-	if s == 1:
-		# Art direction v2: golden-hour / early evening warm lighting
-		sun_col = Color("#FFC98A")
-		sun_energy = 1.20
-		fog_col = Color("#D9A978")
-		amb_col = Color("#FFD9A6")
-		shadow_blur = 2.0
-	elif s >= 5 and s <= 8:
-		sun_col = Color(1.0, 0.95, 0.85)
-		sun_energy = 1.50
-		fog_col = Color("#EDE0C8")
-	elif s >= 9 and s <= 10:
-		sun_col = Color(1.0, 0.92, 0.79)
-		sun_energy = 1.52
-		fog_col = Color("#EAD2B5")
-	elif s >= 11 and s <= 12:
-		sun_col = Color(1.0, 0.93, 0.77)
-		sun_energy = 1.54
-		fog_col = Color("#ECD5B4")
-	elif s >= 13 and s <= 14:
-		sun_col = Color(1.0, 0.96, 0.88)
-		sun_energy = 1.50
-		fog_col = Color("#EAE2D2")
-	elif s >= 15:
-		sun_col = Color(0.97, 0.96, 0.92)
-		sun_energy = 1.52
-		fog_col = Color("#D8E4EE")
-		amb_col = Color(0.89, 0.93, 0.96)
-
-	_base_sun_energy = sun_energy
-	var sun := get_node_or_null("SunLight") as DirectionalLight3D
-	if sun != null:
-		sun.light_color = sun_col
-		sun.light_energy = sun_energy
-		sun.shadow_blur = shadow_blur
-
-	var world_env := get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if world_env != null and world_env.environment != null:
-		world_env.environment.fog_light_color = fog_col
-		world_env.environment.ambient_light_color = amb_col
-		world_env.environment.glow_enabled = false
-		if world_env.environment.sky != null and world_env.environment.sky.sky_material is ProceduralSkyMaterial:
-			var sky_mat := world_env.environment.sky.sky_material as ProceduralSkyMaterial
-			sky_mat.ground_bottom_color = Color("#7A5446") if s == 1 else Color(0.541176, 0.415686, 0.313725, 1.0)
+	if bool(game.call("is_decor_unlocked", s, "lanterns")):
+		var lan_y: float = 3.55 if s >= 6 else 3.15
+		for lx: float in [-4.5, -1.5, 1.5, 4.5]:
+			_add_hanging_fanous(matte, metal, Vector3(lx, lan_y, garland_z + 0.15))
+		_add_standing_fanous_pedestal(matte, metal, Vector3(bmin.x + 0.55, front_y, bmax.y - 1.45))
+		_add_standing_fanous_pedestal(matte, metal, Vector3(bmax.x - 0.55, back_y, back_z + 1.85))
 
 
 # ==============================================================================
@@ -1882,8 +1050,8 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	var mid_x: float = (bmin.x + bmax.x) * 0.5
 	var mid_z: float = (bmin.y + bmax.y) * 0.5
 
-	# Outer wall colliders (BackWallCollider always at z <= -8.1 -> front face <= -7.6 for behind-cart cook lane)
-	var back_z_col: float = -8.1 if stage_num == 1 else minf(-8.1, bmin.y - 0.86)
+	# Outer wall colliders (Stage 1 preserves original tight alley wall faces)
+	var back_z_col: float = -8.1 if stage_num == 1 else (bmin.y - 0.86)
 	var left_x_col: float = -7.1 if stage_num == 1 else (bmin.x - 0.86)
 	var right_x_col: float = 7.2 if stage_num == 1 else (bmax.x + 0.86)
 	var front_z_col: float = 7.0 if stage_num == 1 else (bmax.y + 0.86)
@@ -1929,7 +1097,7 @@ func _play_transformation_effect(art_root: Node3D) -> void:
 
 	var sun := get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null:
-		sun.light_energy = _base_sun_energy
+		sun.light_energy = BASE_SUN_ENERGY
 
 	if _sweep_quad == null or not is_instance_valid(_sweep_quad):
 		_sweep_quad = MeshInstance3D.new()
@@ -1960,9 +1128,9 @@ func _play_transformation_effect(art_root: Node3D) -> void:
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	if sun != null:
-		_transform_tween.tween_property(sun, "light_energy", _base_sun_energy + 0.37, 0.42) \
+		_transform_tween.tween_property(sun, "light_energy", 1.85, 0.42) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_transform_tween.tween_property(sun, "light_energy", _base_sun_energy, 0.43) \
+		_transform_tween.tween_property(sun, "light_energy", BASE_SUN_ENERGY, 0.43) \
 			.set_delay(0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 	_transform_tween.chain().tween_callback(func() -> void:
@@ -2071,14 +1239,8 @@ func _build_building(
 	_add_textured_quad(parent, pos + Vector3(w * 0.5 + 0.015, 0.65, 0.0), Vector2(d, 1.3), PI * 0.5, tile_tex, Vector2(d / 1.6, 1.0))
 
 	if has_windows:
-		if seed_val % 2 == 1:
-			_add_mashrabiya_window(matte, Vector3(pos.x - w * 0.24, pos.y + h * 0.62, pos.z + d * 0.5), 0.0)
-			_add_shuttered_window(matte, Vector3(pos.x + w * 0.26, pos.y + h * 0.62, pos.z + d * 0.5))
-		else:
-			for sx: float in [-0.25, 0.25]:
-				_add_shuttered_window(matte, Vector3(pos.x + w * sx, pos.y + h * 0.62, pos.z + d * 0.5))
-
-	_add_rooftop_details(matte, pos + Vector3(0.0, h + 0.18, 0.0), w, d, seed_val)
+		for sx: float in [-0.25, 0.25]:
+			_add_shuttered_window(matte, Vector3(pos.x + w * sx, pos.y + h * 0.62, pos.z + d * 0.5))
 
 	if has_street_sign:
 		var sp: Vector3 = pos + Vector3(0.0, h * 0.45, d * 0.5 + 0.05)
@@ -2421,41 +1583,36 @@ func _build_pan_stand(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vect
 			bowl_xf * Transform3D(Basis.IDENTITY, Vector3(cos(fi) * 0.12, 0.13, sin(fi) * 0.10)))
 
 	if tier >= 1:
-		_add_pan_tier_details(matte, metal, origin, tier)
+		# Tier 1 (Lv 3+): Brass corner trim, sesame garnish bowl, decorative mini-canopy fringe
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				metal.add_box_grounded(Vector3(0.06, 0.88, 0.06), C_GOLD,
+					xf * Transform3D(Basis.IDENTITY, Vector3(sx * 0.66, 0.0, sz * 0.51)))
+		metal.add_box_centered(Vector3(1.42, 0.04, 0.04), C_GOLD,
+			xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.90, 0.56)))
 
+		# Sesame bowl garnish on front-right of stand
+		var ses_xf := xf * Transform3D(Basis.IDENTITY, Vector3(0.46, 0.93, -0.28))
+		var ses_pts: Array[Vector2] = [
+			Vector2(0.0, 0.0), Vector2(0.12, 0.0), Vector2(0.20, 0.11),
+			Vector2(0.18, 0.13), Vector2(0.0, 0.04),
+		]
+		matte.add_lathe(ses_pts, 8, C_BOWL, ses_xf)
+		matte.add_sphere(0.13, 6, 4, C_BREAD_TOP, Vector3(1.0, 0.45, 1.0),
+			ses_xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.09, 0.0)))
 
-func _add_pan_tier_details(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, tier: int) -> void:
-	var xf := Transform3D(Basis.IDENTITY, origin)
-	# Tier 1 (Lv 3+): Brass corner trim, sesame garnish bowl, decorative mini-canopy fringe
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			metal.add_box_grounded(Vector3(0.06, 0.88, 0.06), C_GOLD,
-				xf * Transform3D(Basis.IDENTITY, Vector3(sx * 0.66, 0.0, sz * 0.51)))
-	metal.add_box_centered(Vector3(1.42, 0.04, 0.04), C_GOLD,
-		xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.90, 0.56)))
-
-	# Sesame bowl garnish on front-right of stand
-	var ses_xf := xf * Transform3D(Basis.IDENTITY, Vector3(0.46, 0.93, -0.28))
-	var ses_pts: Array[Vector2] = [
-		Vector2(0.0, 0.0), Vector2(0.12, 0.0), Vector2(0.20, 0.11),
-		Vector2(0.18, 0.13), Vector2(0.0, 0.04),
-	]
-	matte.add_lathe(ses_pts, 8, C_BOWL, ses_xf)
-	matte.add_sphere(0.13, 6, 4, C_BREAD_TOP, Vector3(1.0, 0.45, 1.0),
-		ses_xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.09, 0.0)))
-
-	# Decorative mini-canopy & brass fringe uprights on Tier 1 (or fryer hood uprights on Tier 2)
-	for sd: float in [-1.0, 1.0]:
-		metal.add_cylinder_grounded(0.03, 0.03, 1.15, 6, C_GOLD,
-			xf * Transform3D(Basis.IDENTITY, Vector3(sd * 0.62, 0.93, -0.44)))
-	if tier == 1:
-		for i: int in range(4):
-			var scol: Color = C_CART_CREAM if (i % 2 == 1) else C_CART_RED
-			var sx: float = -0.54 + float(i) * 0.36
-			matte.add_box_centered(Vector3(0.36, 0.05, 0.62), scol,
-				xf * Transform3D(Basis(Vector3.RIGHT, 0.18), Vector3(sx, 2.08, -0.18)))
-		metal.add_box_centered(Vector3(1.46, 0.05, 0.05), C_GOLD,
-			xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.98, 0.12)))
+		# Decorative mini-canopy & brass fringe uprights on Tier 1 (or fryer hood uprights on Tier 2)
+		for sd: float in [-1.0, 1.0]:
+			metal.add_cylinder_grounded(0.03, 0.03, 1.15, 6, C_GOLD,
+				xf * Transform3D(Basis.IDENTITY, Vector3(sd * 0.62, 0.93, -0.44)))
+		if tier == 1:
+			for i: int in range(4):
+				var scol: Color = C_CART_CREAM if (i % 2 == 1) else C_CART_RED
+				var sx: float = -0.54 + float(i) * 0.36
+				matte.add_box_centered(Vector3(0.36, 0.05, 0.62), scol,
+					xf * Transform3D(Basis(Vector3.RIGHT, 0.18), Vector3(sx, 2.08, -0.18)))
+			metal.add_box_centered(Vector3(1.46, 0.05, 0.05), C_GOLD,
+				xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.98, 0.12)))
 
 	if tier >= 2:
 		# Tier 2+ (Lv 6+): Ornate gold-trim fascia + upgraded steel fryer exhaust hood
@@ -3147,198 +2304,3 @@ func _make_wall_texture(base: Color, patch: Color, seed_val: int) -> ImageTextur
 		img.fill_rect(Rect2i(rx, ry, rng.randi_range(1, 3), 2), dark_speck)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
-
-
-# ---------- Egyptian Street Dressing & Stage 11-16 Helpers ----------
-
-func _add_produce_crate(matte: LowPolyBuilder, origin: Vector3, kind: String, rot_y: float) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, rot_y), origin)
-	matte.add_box_grounded(Vector3(0.68, 0.34, 0.50), C_WOOD, xf)
-	matte.add_box_grounded(Vector3(0.72, 0.06, 0.54), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.30, 0.0)))
-	matte.add_box_grounded(Vector3(0.62, 0.04, 0.44), C_WOOD_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.28, 0.0)))
-
-	var item_col: Color = C_CHILI_RED
-	if kind == "lemon":
-		item_col = C_GOLD
-	elif kind == "onion":
-		item_col = Color("#B04C6A")
-	elif kind == "herb":
-		item_col = C_LEAF_LIGHT
-
-	for r: int in range(2):
-		for c: int in range(3):
-			var px: float = -0.18 + float(c) * 0.18
-			var pz: float = -0.10 + float(r) * 0.20
-			matte.add_sphere(0.085, 5, 4, item_col, Vector3(1.0, 0.85, 1.0),
-				xf * Transform3D(Basis.IDENTITY, Vector3(px, 0.36, pz)))
-	if kind == "herb":
-		for i: int in range(3):
-			matte.add_cone_centered(0.11, 0.24, 5, C_LEAF,
-				xf * Transform3D(Basis(Vector3.BACK, float(i - 1) * 0.25), Vector3(-0.16 + float(i) * 0.16, 0.44, 0.0)))
-
-
-func _add_bean_sacks(matte: LowPolyBuilder, origin: Vector3, rot_y: float) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, rot_y), origin)
-	# Two plump burlap fava-bean sacks ("شوال فول") + 1 tilted top sack
-	matte.add_cylinder_grounded(0.22, 0.27, 0.54, 7, C_BURLAP, xf * Transform3D(Basis.IDENTITY, Vector3(-0.22, 0.0, 0.0)))
-	matte.add_cylinder_grounded(0.11, 0.15, 0.12, 6, C_BURLAP_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(-0.22, 0.54, 0.0)))
-	matte.add_cylinder_grounded(0.21, 0.26, 0.48, 7, C_BURLAP_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(0.24, 0.0, 0.06)))
-	matte.add_cylinder_grounded(0.10, 0.14, 0.10, 6, C_BURLAP, xf * Transform3D(Basis.IDENTITY, Vector3(0.24, 0.48, 0.06)))
-	# Horizontal sack resting across
-	matte.add_cylinder_centered(0.18, 0.19, 0.52, 7, C_BURLAP,
-		xf * Transform3D(Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.UP, 0.25), Vector3(0.02, 0.60, 0.04)))
-
-
-func _add_zir_stand(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, rot_y: float) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, rot_y), origin)
-	# Wooden X-frame stand
-	for i: int in range(4):
-		var a: float = float(i) * PI * 0.5 + PI * 0.25
-		matte.add_box_centered(Vector3(0.06, 0.62, 0.06), C_WOOD_DARK,
-			xf * Transform3D(Basis.from_euler(Vector3(sin(a) * 0.22, 0.0, -cos(a) * 0.22)), Vector3(cos(a) * 0.18, 0.30, sin(a) * 0.18)))
-	matte.add_torus(0.22, 0.03, 5, 8, TAU, C_WOOD, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.52, 0.0)))
-	# Traditional Egyptian terracotta zir water jar
-	var zir_pts: Array[Vector2] = [
-		Vector2(0.0, 0.0), Vector2(0.12, 0.06), Vector2(0.24, 0.28),
-		Vector2(0.26, 0.50), Vector2(0.18, 0.68), Vector2(0.15, 0.76), Vector2(0.18, 0.80),
-	]
-	matte.add_lathe(zir_pts, 10, C_POT_CLAY, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.28, 0.0)))
-	matte.add_cylinder_grounded(0.19, 0.18, 0.05, 8, C_WOOD_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.08, 0.0)))
-	metal.add_cylinder_grounded(0.05, 0.04, 0.09, 7, C_COPPER_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(0.16, 1.13, 0.0)))
-
-
-func _add_tea_samovar_corner(matte: LowPolyBuilder, metal: LowPolyBuilder, glass: LowPolyBuilder, origin: Vector3, rot_y: float) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, rot_y), origin)
-	# Small square wooden tea table
-	matte.add_box_grounded(Vector3(0.95, 0.07, 0.95), C_WOOD_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.72, 0.0)))
-	for sx: float in [-0.38, 0.38]:
-		for sz: float in [-0.38, 0.38]:
-			matte.add_box_grounded(Vector3(0.07, 0.72, 0.07), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(sx, 0.0, sz)))
-	# Gleaming copper samovar urn
-	var sam_pts: Array[Vector2] = [
-		Vector2(0.0, 0.0), Vector2(0.15, 0.0), Vector2(0.12, 0.08),
-		Vector2(0.20, 0.26), Vector2(0.18, 0.44), Vector2(0.12, 0.54), Vector2(0.0, 0.58),
-	]
-	metal.add_lathe(sam_pts, 10, C_COPPER_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(-0.15, 0.79, -0.10)))
-	metal.add_cylinder_grounded(0.045, 0.055, 0.16, 6, C_GOLD, xf * Transform3D(Basis.IDENTITY, Vector3(-0.15, 1.36, -0.10)))
-	# Small glass tea cups on brass tray
-	metal.add_cylinder_grounded(0.22, 0.22, 0.02, 8, C_GOLD, xf * Transform3D(Basis.IDENTITY, Vector3(0.22, 0.79, 0.16)))
-	for tx: float in [-0.07, 0.07]:
-		glass.add_cylinder_grounded(0.045, 0.035, 0.10, 7, C_JAR, xf * Transform3D(Basis.IDENTITY, Vector3(0.22 + tx, 0.81, 0.16)))
-
-
-func _add_street_bench(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, rot_y: float) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, rot_y), origin)
-	for sx: float in [-0.75, 0.75]:
-		metal.add_box_grounded(Vector3(0.08, 0.44, 0.52), C_IRON, xf * Transform3D(Basis.IDENTITY, Vector3(sx, 0.0, 0.0)))
-		metal.add_box_grounded(Vector3(0.07, 0.46, 0.07), C_IRON, xf * Transform3D(Basis.IDENTITY, Vector3(sx, 0.44, -0.22)))
-	matte.add_box_grounded(Vector3(1.75, 0.07, 0.48), C_WOOD, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.44, 0.02)))
-	matte.add_box_grounded(Vector3(1.75, 0.34, 0.06), C_WOOD_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.52, -0.22)))
-
-
-func _add_market_stall(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, rot_y: float, accent_col: Color) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, rot_y), origin)
-	matte.add_box_grounded(Vector3(2.2, 0.92, 1.0), C_WOOD, xf)
-	matte.add_box_grounded(Vector3(2.24, 0.14, 1.04), accent_col, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.52, 0.0)))
-	matte.add_box_grounded(Vector3(2.3, 0.07, 1.08), C_WOOD_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.92, 0.0)))
-	for sd: float in [-1.0, 1.0]:
-		metal.add_cylinder_grounded(0.035, 0.04, 1.45, 6, C_IRON, xf * Transform3D(Basis.IDENTITY, Vector3(sd * 1.02, 0.95, -0.44)))
-	for i: int in range(6):
-		var scol: Color = C_CART_CREAM if (i % 2 == 1) else accent_col
-		var sx: float = -0.95 + float(i) * 0.38
-		matte.add_box_centered(Vector3(0.38, 0.05, 1.28), scol,
-			xf * Transform3D(Basis(Vector3.RIGHT, 0.18), Vector3(sx, 2.32, 0.10)))
-	# Produce display bowls on stall counter
-	matte.add_sphere(0.18, 6, 4, C_CHILI_RED, Vector3(1.0, 0.55, 1.0), xf * Transform3D(Basis.IDENTITY, Vector3(-0.55, 1.02, 0.05)))
-	matte.add_sphere(0.18, 6, 4, C_GOLD, Vector3(1.0, 0.55, 1.0), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.02, 0.05)))
-	matte.add_sphere(0.18, 6, 4, C_LEAF_LIGHT, Vector3(1.0, 0.55, 1.0), xf * Transform3D(Basis.IDENTITY, Vector3(0.55, 1.02, 0.05)))
-
-
-func _add_striped_umbrella(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, col_a: Color, col_b: Color, sc: float = 1.0) -> void:
-	var xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), origin)
-	metal.add_cylinder_grounded(0.08, 0.12, 0.25, 6, C_IRON, xf)
-	metal.add_cylinder_grounded(0.035, 0.04, 2.35, 6, C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.25, 0.0)))
-	var apex := xf * Vector3(0.0, 2.75, 0.0)
-	var rim_r: float = 1.35
-	var rim_y: float = 2.32
-	for i: int in range(8):
-		var a0: float = float(i) * TAU / 8.0
-		var a1: float = float(i + 1) * TAU / 8.0
-		var p1 := xf * Vector3(cos(a0) * rim_r, rim_y, sin(a0) * rim_r)
-		var p2 := xf * Vector3(cos(a1) * rim_r, rim_y, sin(a1) * rim_r)
-		matte.add_tri_double(apex, p1, p2, col_a if (i % 2 == 0) else col_b)
-
-
-func _add_bougainvillea_planter(matte: LowPolyBuilder, origin: Vector3, sc: float = 1.0) -> void:
-	var xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), origin)
-	matte.add_cylinder_grounded(0.28, 0.20, 0.36, 7, C_POT_CLAY, xf)
-	matte.add_sphere(0.32, 6, 4, C_LEAF, Vector3(1.0, 0.85, 1.0), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.56, 0.0)))
-	for i: int in range(5):
-		var a: float = float(i) * TAU / 5.0
-		matte.add_sphere(0.14, 5, 4, C_BOUGAINVILLEA, Vector3.ONE,
-			xf * Transform3D(Basis.IDENTITY, Vector3(cos(a) * 0.22, 0.68 + float(i % 2) * 0.10, sin(a) * 0.22)))
-
-
-func _add_mashrabiya_window(matte: LowPolyBuilder, face_pos: Vector3, rot_y: float) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, rot_y), face_pos)
-	# Projecting wooden lattice bay window
-	matte.add_box_centered(Vector3(1.18, 0.14, 0.44), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.68, 0.20)))
-	matte.add_box_centered(Vector3(1.08, 1.25, 0.38), C_WOOD, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.18)))
-	matte.add_box_centered(Vector3(0.86, 0.98, 0.41), C_WIN_PANE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.19)))
-	for lx: float in [-0.24, 0.0, 0.24]:
-		matte.add_box_centered(Vector3(0.05, 1.02, 0.43), C_WOOD_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(lx, 0.0, 0.20)))
-	for ly: float in [-0.28, 0.0, 0.28]:
-		matte.add_box_centered(Vector3(0.90, 0.05, 0.43), C_WOOD_LIGHT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, ly, 0.20)))
-	matte.add_box_centered(Vector3(1.22, 0.12, 0.48), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.68, 0.22)))
-
-
-func _add_rooftop_details(matte: LowPolyBuilder, roof_pos: Vector3, w: float, d: float, seed_val: int) -> void:
-	# Low parapet blocks + Cairo rooftop water barrel/tank silhouette
-	for sx: float in [-0.36, 0.0, 0.36]:
-		matte.add_box_grounded(Vector3(w * 0.22, 0.28, 0.24), C_LEDGE,
-			Transform3D(Basis.IDENTITY, roof_pos + Vector3(w * sx, 0.0, d * 0.5 - 0.12)))
-	if seed_val % 2 == 1:
-		matte.add_cylinder_grounded(0.32, 0.34, 0.72, 8, C_GAS,
-			Transform3D(Basis.IDENTITY, roof_pos + Vector3(w * 0.22, 0.0, -d * 0.15)))
-		matte.add_cylinder_grounded(0.35, 0.35, 0.08, 8, C_STEEL_DARK,
-			Transform3D(Basis.IDENTITY, roof_pos + Vector3(w * 0.22, 0.72, -d * 0.15)))
-
-
-func _add_curb_bollard(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3) -> void:
-	var xf := Transform3D(Basis.IDENTITY, origin)
-	metal.add_cylinder_grounded(0.09, 0.10, 0.56, 7, C_CART_TEAL_DARK, xf)
-	matte.add_cylinder_grounded(0.095, 0.095, 0.12, 7, C_GOLD, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.36, 0.0)))
-	metal.add_sphere(0.09, 6, 4, C_GOLD, Vector3.ONE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.58, 0.0)))
-
-
-func _add_courtyard_fountain(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3) -> void:
-	var xf := Transform3D(Basis.IDENTITY, origin)
-	matte.add_cylinder_grounded(1.35, 1.45, 0.42, 8, C_ZAMALEK_LIMESTONE, xf)
-	matte.add_cylinder_grounded(1.18, 1.18, 0.06, 8, C_NILE_SHIMMER, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.38, 0.0)))
-	matte.add_cylinder_grounded(0.24, 0.32, 0.78, 8, C_ZAMALEK_LIMESTONE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.42, 0.0)))
-	metal.add_cylinder_grounded(0.55, 0.22, 0.18, 8, C_GOLD, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.18, 0.0)))
-	metal.add_sphere(0.14, 6, 4, C_GOLD, Vector3.ONE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.46, 0.0)))
-
-
-func _add_sea_backdrop(matte: LowPolyBuilder, bank_z: float) -> void:
-	matte.add_box_centered(Vector3(68.0, 0.45, 0.35), C_ALEX_WHITE,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, -0.18, bank_z)))
-	matte.add_box_centered(Vector3(72.0, 0.12, 32.0), C_ALEX_SEA,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, -0.26, bank_z - 16.0)))
-	matte.add_box_centered(Vector3(68.0, 0.03, 0.55), C_ALEX_WHITE,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, -0.195, bank_z - 0.38)))
-	var wave_xs: Array[float] = [-8.0, -2.5, 3.2, 8.6, -5.2, 1.4]
-	for idx: int in range(wave_xs.size()):
-		var wz: float = bank_z - 3.0 - float(idx) * 2.2
-		matte.add_box_centered(Vector3(3.8, 0.02, 0.26), C_ALEX_SEA_LIGHT,
-			Transform3D(Basis.IDENTITY, Vector3(wave_xs[idx], -0.195, wz)))
-
-
-func _add_alexandria_lighthouse(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3) -> void:
-	var xf := Transform3D(Basis.IDENTITY, origin)
-	matte.add_box_grounded(Vector3(2.4, 0.75, 2.4), C_DOWNTOWN_STONE, xf)
-	matte.add_cylinder_grounded(0.62, 0.92, 4.4, 8, C_ALEX_WHITE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.75, 0.0)))
-	matte.add_cylinder_grounded(0.68, 0.68, 0.35, 8, C_ALEX_COBALT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 3.8, 0.0)))
-	matte.add_cylinder_grounded(0.75, 0.65, 0.22, 8, C_ALEX_WHITE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 5.15, 0.0)))
-	matte.add_cylinder_grounded(0.42, 0.42, 0.65, 8, Color("#FFF0BE"), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 5.37, 0.0)))
-	metal.add_cone_centered(0.54, 0.55, 8, C_ALEX_COBALT, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 6.28, 0.0)))

@@ -1,5 +1,8 @@
 # Agent Context — «ملك الفول»
 
+> **Status (17 Dec 2026): `main` was rolled back to the base game `a8f6066`** (the 14 Dec "full game" build that Ahmed chose as the base). The round 2/3 code, tests and tools are on the backup branch `backup/round3-dbd4f65`. The system documents below were written for that later code and describe it, not the current `main`; they will be re-synced to the base step by step. See [tasks/011-rollback-to-base-a8f6066.md](tasks/011-rollback-to-base-a8f6066.md).
+
+
 Godot 4.8 Android idle tycoon, portrait 1080x1920, mobile renderer. Entry scene `scenes/main.tscn`. One autoload: `Game` (`scripts/autoload/game.gd`).
 
 **Read `docs/AGENT_CONTEXT.md` (this file) and the skill for your task, then open only the files listed for that task. Do not scan the whole repository.** Full docs index: [README.md](README.md).

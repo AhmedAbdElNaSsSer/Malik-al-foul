@@ -82,8 +82,6 @@ func _ready() -> void:
 			distance = _base_distance
 		if game.has_signal("stage_changed"):
 			game.connect("stage_changed", Callable(self, "_on_stage_changed"))
-		if game.has_signal("game_reset"):
-			game.connect("game_reset", Callable(self, "_on_game_reset"))
 
 	_resolve_target()
 	if _target != null:
@@ -140,18 +138,6 @@ func step_zoom_out() -> void:
 
 func reset_zoom(immediate: bool = false) -> void:
 	set_zoom_factor(1.0, immediate)
-
-
-func _on_game_reset() -> void:
-	reset_zoom(true)
-	_pan_blend = 0.0
-	if _pan_tween != null and _pan_tween.is_valid():
-		_pan_tween.kill()
-	_resolve_target()
-	if _target != null:
-		global_position = _desired_rig_position(_target.global_position)
-	else:
-		global_position = default_target
 
 
 func get_zoom_factor() -> float:

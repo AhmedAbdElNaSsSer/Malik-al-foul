@@ -7,12 +7,9 @@ extends Node3D
 const CustomerScene := preload("res://scenes/loop/customer.tscn")
 const CustomerScript := preload("res://scripts/loop/customer.gd")
 
-signal payment_dropped(amount: Variant, drop_pos: Vector3)
-signal customer_left_angry(customer: Node3D, comment: String)
+signal payment_dropped(amount: int, drop_pos: Vector3)
 
 const MAX_CUSTOMER_POOL: int = 14
-const MAX_VISIBLE_DESKTOP: int = 10
-const MAX_VISIBLE_WEAK: int = 8
 const BASE_SPAWN_INTERVAL: float = 2.2
 const COUNTER_SERVE_RADIUS: float = 1.35
 
@@ -52,7 +49,6 @@ var _stage_num: int = 1
 var _active_pool_count: int = 3
 var _spawn_timer: float = 0.0
 var _total_spawned_count: int = 0
-var weak_device_mode: bool = false
 var _loop: Node
 var _game: Node
 var _rng := RandomNumberGenerator.new()
@@ -60,7 +56,6 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
-	weak_device_mode = (OS.get_processor_count() <= 4) or (OS.get_name() == "Android" and OS.get_processor_count() <= 6)
 	for i in MAX_CUSTOMER_POOL:
 		var c := CustomerScene.instantiate() as CustomerScript
 		c.name = "Customer_%d" % i
@@ -71,7 +66,6 @@ func _ready() -> void:
 		c.payment_dropped.connect(_on_customer_payment_dropped)
 		c.stool_freed.connect(_on_customer_stool_freed)
 		c.exited_street.connect(_on_customer_exited_street)
-		c.left_angry.connect(_on_customer_left_angry)
 		_pool.append(c)
 
 	var game := _get_game()
@@ -105,15 +99,6 @@ func _on_upgrade_changed(id: String, _level: int) -> void:
 		_sync_active_pool_count()
 
 
-func set_weak_device_mode(enabled: bool) -> void:
-	weak_device_mode = enabled
-	_sync_active_pool_count()
-
-
-func get_visible_customer_cap() -> int:
-	return MAX_VISIBLE_WEAK if weak_device_mode else MAX_VISIBLE_DESKTOP
-
-
 func get_max_customer_capacity() -> int:
 	var seats: int = maxi(1, _stool_positions.size())
 	var counter_bonus := 0
@@ -121,7 +106,7 @@ func get_max_customer_capacity() -> int:
 	if game != null and game.has_method("station_level"):
 		counter_bonus = maxi(0, int(game.call("station_level", "counter", "capacity")) - 1)
 	var queue_cap: int = _counter_slots.size() + counter_bonus
-	return mini(mini(MAX_CUSTOMER_POOL, get_visible_customer_cap()), seats + queue_cap)
+	return mini(MAX_CUSTOMER_POOL, seats + queue_cap)
 
 
 func get_spawn_interval() -> float:
@@ -169,7 +154,7 @@ func _compute_target_pool_count() -> int:
 			counter_bonus = maxi(0, int(game.call("station_level", "counter", "capacity")) - 1)
 		if game.has_method("upgrade_level"):
 			mc_bonus = maxi(0, int(game.call("upgrade_level", "more_customers")) - 1)
-	return clampi(base_cnt + counter_bonus + mc_bonus, 1, mini(get_max_customer_capacity(), get_visible_customer_cap()))
+	return clampi(base_cnt + counter_bonus + mc_bonus, 1, get_max_customer_capacity())
 
 
 func _sync_active_pool_count() -> void:
@@ -378,38 +363,6 @@ func get_customers() -> Array[CustomerScript]:
 	return _active_customers
 
 
-func get_waiting_customers() -> Array:
-	var out: Array = []
-	for c in _counter_queue:
-		if c != null and c.get_state() == CustomerScript.State.WAITING_AT_COUNTER:
-			out.append(c)
-	return out
-
-
-func boost_waiting_patience(amount_sec: float) -> bool:
-	if amount_sec <= 0.0:
-		return false
-	var boosted := false
-	for c in _counter_queue:
-		if c != null and c.get_state() == CustomerScript.State.WAITING_AT_COUNTER:
-			c.restore_patience(amount_sec)
-			boosted = true
-	return boosted
-
-
-func reset_for_prestige() -> void:
-	_active_customers.clear()
-	_counter_queue.clear()
-	_waiting_for_stool.clear()
-	_spawn_timer = get_spawn_interval() * 0.5
-	for i in _stool_occupants.size():
-		_stool_occupants[i] = null
-	for c in _pool:
-		c.reset_for_pool()
-		c.visible = false
-		c.set_physics_process(false)
-
-
 func get_seated_count() -> int:
 	var n: int = 0
 	for c in _active_customers:
@@ -557,7 +510,7 @@ func _yaw_towards_table(stool_idx: int) -> float:
 	return atan2(c.x - p.x, c.z - p.z)
 
 
-func _on_customer_order_served(customer: Node3D, _amount: Variant) -> void:
+func _on_customer_order_served(customer: Node3D, _amount: int) -> void:
 	var c := customer as CustomerScript
 	if c == null:
 		return
@@ -581,20 +534,8 @@ func _on_customer_order_served(customer: Node3D, _amount: Variant) -> void:
 		c.wait_for_free_stool(_table_wait_spot, _table_approach)
 
 
-func _on_customer_payment_dropped(amount: Variant, drop_pos: Vector3) -> void:
+func _on_customer_payment_dropped(amount: int, drop_pos: Vector3) -> void:
 	payment_dropped.emit(amount, drop_pos)
-
-
-func _on_customer_left_angry(customer: Node3D, comment: String) -> void:
-	var c := customer as CustomerScript
-	if c == null:
-		return
-	var q_idx := _counter_queue.find(c)
-	if q_idx >= 0:
-		_counter_queue.remove_at(q_idx)
-		_refresh_counter_queue()
-	c.send_to_angry_exit([_street_exit])
-	customer_left_angry.emit(c, comment)
 
 
 func _on_customer_stool_freed(customer: Node3D, stool_idx: int) -> void:
@@ -623,20 +564,9 @@ func _on_customer_exited_street(customer: Node3D) -> void:
 	var c := customer as CustomerScript
 	if c == null:
 		return
-	var q_idx := _counter_queue.find(c)
-	if q_idx >= 0:
-		_counter_queue.remove_at(q_idx)
-		_refresh_counter_queue()
-	var w_idx := _waiting_for_stool.find(c)
-	if w_idx >= 0:
-		_waiting_for_stool.remove_at(w_idx)
-	for i in _stool_occupants.size():
-		if _stool_occupants[i] == c:
-			_stool_occupants[i] = null
 	var idx := _active_customers.find(c)
 	if idx >= 0:
 		_active_customers.remove_at(idx)
-	c.reset_for_pool()
 	c.visible = false
 	c.set_physics_process(false)
 	if _active_customers.size() < _active_pool_count:

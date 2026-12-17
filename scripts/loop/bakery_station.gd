@@ -199,14 +199,6 @@ func take_bread_for_helper(max_n: int) -> int:
 	return taken
 
 
-func clear_all_food() -> void:
-	_bread_count = 0
-	_bake_timer = 0.0
-	_pickup_timer = 0.0
-	_bounce = 0.0
-	_refresh_bread_visuals()
-
-
 func _is_player_in_range(p: Node3D) -> bool:
 	var loop_node := _get_loop()
 	if loop_node != null and loop_node.has_method("is_any_zone_active"):

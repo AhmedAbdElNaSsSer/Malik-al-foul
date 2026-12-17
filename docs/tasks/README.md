@@ -14,3 +14,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 008 | Next plan after the Step 2 review (rejected Stage 1 look, planned changes, paused) | [008-next-plan-after-step2-review.md](008-next-plan-after-step2-review.md) | - |
 | 009 | Ground upgrade pads limited to core clusters + Upgrades panel (008 Change 1) | [009-ground-pads-core-upgrades-panel.md](009-ground-pads-core-upgrades-panel.md) | `750c476`, `3ab6d5e` |
 | 010 | Auto-pause and save when the app is left + boot splash logo (008 Change 2) | [010-app-lifecycle-autopause-boot-splash.md](010-app-lifecycle-autopause-boot-splash.md) | `2812434`, `56e7900` |
+| 011 | Rollback of main to the base game a8f6066 (backup branch backup/round3-dbd4f65) | [011-rollback-to-base-a8f6066.md](011-rollback-to-base-a8f6066.md) | (this commit) |

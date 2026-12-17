@@ -105,11 +105,8 @@ func _input(event: InputEvent) -> void:
 				_pressed_button = null
 				if had_drag:
 					_last_drag_end_msec = Time.get_ticks_msec()
-					_cancel_pressed_button()
-					# Do NOT consume InputEventScreenTouch(pressed=false) so Godot's internal
-					# ScrollContainer / BaseButton touch release state stays synchronized.
-					# Trailing clicks are already blocked by _cancel_pressed_button() and
-					# should_ignore_button_press().
+					_suppress_emulated_mouse_up = true
+					get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _touch_index:
@@ -120,9 +117,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.device == InputEvent.DEVICE_ID_EMULATION:
-			if mb.pressed:
-				_suppress_emulated_mouse_up = false
-			elif _suppress_emulated_mouse_up:
+			if not mb.pressed and _suppress_emulated_mouse_up:
 				_suppress_emulated_mouse_up = false
 				get_viewport().set_input_as_handled()
 			elif _is_dragging:
@@ -194,10 +189,6 @@ func set_scroll_y(y: float) -> void:
 
 func get_scroll_y() -> float:
 	return _scroll_y
-
-
-func is_dragging() -> bool:
-	return _is_dragging
 
 
 func is_scrolling() -> bool:

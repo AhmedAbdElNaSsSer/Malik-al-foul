@@ -4,7 +4,6 @@ extends Control
 ## Automatically opens when Game.offline_earnings_ready(amount, elapsed_sec) emits with amount > 0.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
-const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 
 signal closed()
@@ -18,7 +17,7 @@ var _coin_icon: CoinIcon
 var _claim_btn: Button
 var _double_btn: Button
 
-var _current_amount_bn: BigNumberScript = BigNumberScript.zero()
+var _current_amount: int = 0
 var _current_elapsed_sec: int = 0
 
 var _sb_card: StyleBoxFlat
@@ -213,39 +212,18 @@ func _build_ui() -> void:
 
 func _connect_game_signals() -> void:
 	Game.offline_earnings_ready.connect(_on_offline_earnings_ready)
-	if Game.has_signal("game_reset"):
-		Game.game_reset.connect(_on_game_reset)
-
-
-func _on_game_reset() -> void:
-	_current_amount_bn = BigNumberScript.zero()
-	_current_elapsed_sec = 0
-	if visible:
-		close_drawer()
 
 
 func _check_pending_offline() -> void:
-	if Game.has_method("is_in_main_menu") and bool(Game.call("is_in_main_menu")):
-		return
-	var pending_bn: BigNumberScript = Game.get_pending_offline_cash_bn()
-	if pending_bn.is_positive():
-		_current_amount_bn = pending_bn
-		_current_elapsed_sec = maxi(0, Game.get_pending_offline_elapsed())
-		_refresh_view()
-		var hud := get_parent().get_parent().get_parent() if get_parent() != null else null
-		if hud != null and hud.has_method("close_all_modals"):
-			hud.call("close_all_modals", self)
-		visible = true
+	var pending: int = Game.get_pending_offline_cash()
+	if pending > 0:
+		_on_offline_earnings_ready(pending, Game.get_pending_offline_elapsed())
 
 
 func _on_offline_earnings_ready(amount: int, elapsed_sec: int) -> void:
-	if Game.has_method("is_in_main_menu") and bool(Game.call("is_in_main_menu")):
+	if amount <= 0:
 		return
-	var pending_bn: BigNumberScript = Game.get_pending_offline_cash_bn()
-	var amount_bn: BigNumberScript = pending_bn if pending_bn.is_positive() else BigNumberScript.from_int(amount)
-	if not amount_bn.is_positive():
-		return
-	_current_amount_bn = amount_bn
+	_current_amount = amount
 	_current_elapsed_sec = maxi(0, elapsed_sec)
 	_refresh_view()
 	var hud := get_parent().get_parent().get_parent() if get_parent() != null else null
@@ -255,9 +233,9 @@ func _on_offline_earnings_ready(amount: int, elapsed_sec: int) -> void:
 
 
 func _sync_from_game_if_needed() -> void:
-	var pending_bn: BigNumberScript = Game.get_pending_offline_cash_bn()
-	if pending_bn.is_positive():
-		_current_amount_bn = pending_bn
+	var pending: int = Game.get_pending_offline_cash()
+	if pending > 0:
+		_current_amount = pending
 		_current_elapsed_sec = Game.get_pending_offline_elapsed()
 
 
@@ -266,7 +244,7 @@ func _refresh_view() -> void:
 	var hours: int = total_mins / 60
 	var mins: int = total_mins % 60
 	_duration_lbl.text = "%02d:%02d" % [hours, mins]
-	_amount_lbl.text = "+%s" % Game.format_number(_current_amount_bn)
+	_amount_lbl.text = "+%s" % Game.format_number(_current_amount)
 	_coin_icon.affordable = true
 
 
@@ -279,13 +257,13 @@ func _on_dim_gui_input(event: InputEvent) -> void:
 
 func _on_claim_pressed() -> void:
 	Game.claim_offline_earnings(false)
-	_current_amount_bn = BigNumberScript.zero()
+	_current_amount = 0
 	_current_elapsed_sec = 0
 	close_drawer()
 
 
 func _on_double_pressed() -> void:
 	Game.claim_offline_earnings(true)
-	_current_amount_bn = BigNumberScript.zero()
+	_current_amount = 0
 	_current_elapsed_sec = 0
 	close_drawer()

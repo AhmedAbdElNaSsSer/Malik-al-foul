@@ -1,5 +1,8 @@
 # «ملك الفول» — Project Documentation
 
+> **Status (17 Dec 2026): `main` was rolled back to the base game `a8f6066`** (the 14 Dec "full game" build that Ahmed chose as the base). The round 2/3 code, tests and tools are on the backup branch `backup/round3-dbd4f65`. The system documents below were written for that later code and describe it, not the current `main`; they will be re-synced to the base step by step. See [docs/tasks/011-rollback-to-base-a8f6066.md](docs/tasks/011-rollback-to-base-a8f6066.md).
+
+
 Godot 4 Android idle tycoon about an Egyptian foul cart. Start here, then open only the section you need.
 
 Coding agents: read [AGENT_CONTEXT.md](AGENT_CONTEXT.md) first.

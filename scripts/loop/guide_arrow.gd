@@ -6,18 +6,13 @@ extends Node3D
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 
-const TARGET_UPDATE_INTERVAL: float = 0.2
-
 @export var bob_amplitude: float = 0.26
 @export var bob_speed: float = 5.2
 @export var spin_speed: float = 2.0
 
 var _arrow_mesh: MeshInstance3D
 var _phase: float = 0.0
-var _target_accum: float = 0.0
-var _target_eval_count: int = 0
 var _current_step: String = ""
-var _guiding_to_transform_pad: bool = false
 var _target_pos: Vector3 = Vector3.ZERO
 var _has_target: bool = false
 var _initialized: bool = false
@@ -54,27 +49,15 @@ func configure(bakery: Node, taameya: Node, cooking: Node, customers: Node, cash
 		_initialized = true
 		if _arrow_mesh != null:
 			_arrow_mesh.visible = true
-			_arrow_mesh.scale = Vector3(0.75, 0.75, 0.75) if _current_step == "upgrade_pad" else Vector3.ONE
 
 
 func get_current_step() -> String:
 	return _current_step
 
 
-func is_guiding_to_transform_pad() -> bool:
-	return _guiding_to_transform_pad
-
-
-func get_target_eval_count() -> int:
-	return _target_eval_count
-
-
 func _process(delta: float) -> void:
 	_phase += delta
-	_target_accum += delta
-	if _target_accum >= TARGET_UPDATE_INTERVAL:
-		_target_accum -= TARGET_UPDATE_INTERVAL
-		_update_target()
+	_update_target()
 
 	if not _has_target:
 		_arrow_mesh.visible = false
@@ -90,12 +73,9 @@ func _process(delta: float) -> void:
 		var t := 1.0 - exp(-10.0 * delta)
 		global_position = global_position.lerp(desired, t)
 	_arrow_mesh.rotation.y += spin_speed * delta
-	var target_scale := Vector3(0.75, 0.75, 0.75) if _current_step == "upgrade_pad" else Vector3.ONE
-	_arrow_mesh.scale = _arrow_mesh.scale.lerp(target_scale, 1.0 - exp(-10.0 * delta))
 
 
 func _update_target() -> void:
-	_target_eval_count += 1
 	var p := _get_player()
 	if p == null or _bakery == null or _taameya == null or _cooking == null or _customers == null or _cash == null or _trash == null:
 		_has_target = false
@@ -157,18 +137,10 @@ func _update_target() -> void:
 		_set_target("cash", Vector3(cash_pos.x, cash_pos.y + 1.25, cash_pos.z))
 		return
 
-	# 3b. When stage progress is 100% ready for next stage, guide directly to the transform pad
-	if Game.has_method("is_stage_ready_for_transform") and bool(Game.call("is_stage_ready_for_transform")):
-		var transform_pos := _find_transform_pad_pos()
-		if transform_pos != Vector3.INF:
-			_guiding_to_transform_pad = true
-			_set_target("upgrade_pad", Vector3(transform_pos.x, 2.45, transform_pos.z))
-			return
-
 	# 4. Affordable upgrade / transformation pad
 	var pad_pos := _find_affordable_pad_pos(p.global_position)
 	if pad_pos != Vector3.INF:
-		_set_target("upgrade_pad", Vector3(pad_pos.x, 2.45, pad_pos.z))
+		_set_target("upgrade_pad", Vector3(pad_pos.x, 1.55, pad_pos.z))
 		return
 
 	# 4b. Stage 6+ Delivery Point if active and carrying deliverable ("platter" or "sandwich")
@@ -204,14 +176,6 @@ func _update_target() -> void:
 		_set_target("cart_assembly", Vector3(aspot.x, 1.65, aspot.z))
 		return
 
-	# 7b. Behind-cart cook spot if ingredients are ready and no cook helper is present
-	if output_count == 0 and _cooking.has_method("has_ingredients_to_cook") and bool(_cooking.call("has_ingredients_to_cook")):
-		var cook_helper_present := _cooking.has_method("is_cook_helper_present") and bool(_cooking.call("is_cook_helper_present"))
-		if not cook_helper_present:
-			var cspot: Vector3 = _cooking.call("get_cook_spot")
-			_set_target("cart_cook", cspot + Vector3(0.0, 1.65, 0.0))
-			return
-
 	# 8. If cart is currently assembling, guide to output tray
 	if assembling and bread == 0 and taameya == 0:
 		var ospot2: Vector3 = _cooking.call("get_output_tray_spot")
@@ -244,47 +208,20 @@ func _update_target() -> void:
 
 
 func _set_target(step_name: String, pos: Vector3) -> void:
-	if step_name != "upgrade_pad":
-		_guiding_to_transform_pad = false
 	_current_step = step_name
 	_target_pos = pos
 	_has_target = true
 
 
-func _refresh_pads_cache() -> void:
-	_pads.clear()
-	var tree := get_tree()
-	if tree == null:
-		return
-	var pad_nodes := tree.get_nodes_in_group("unlock_pad")
-	for node in pad_nodes:
-		if node is Node3D:
-			_pads.append(node as Node3D)
-
-
-func _find_transform_pad_pos() -> Vector3:
-	var final_id: String = str(Game.call("get_stage_final_pad_id")) if Game.has_method("get_stage_final_pad_id") else ""
-	if final_id.is_empty():
-		return Vector3.INF
-	if _pads.is_empty():
-		_refresh_pads_cache()
-	for pad in _pads:
-		if not is_instance_valid(pad):
-			_refresh_pads_cache()
-			break
-	for pad in _pads:
-		if is_instance_valid(pad) and pad.visible and str(pad.get("pad_id")) == final_id:
-			if pad.has_method("is_unlocked") and not bool(pad.call("is_unlocked")):
-				return pad.global_position
-	return Vector3.INF
-
-
 func _find_affordable_pad_pos(from_pos: Vector3) -> Vector3:
-	_guiding_to_transform_pad = false
 	if _pads.is_empty():
-		_refresh_pads_cache()
-	if _pads.is_empty():
-		return Vector3.INF
+		var tree := get_tree()
+		if tree == null:
+			return Vector3.INF
+		var pad_nodes := tree.get_nodes_in_group("unlock_pad")
+		for node in pad_nodes:
+			if node is Node3D:
+				_pads.append(node as Node3D)
 
 	var best_pos := Vector3.INF
 	var best_sq := INF

@@ -1,16 +1,14 @@
 extends Control
 
-## Modal drawer for the 16-stage Branch Map, Branch 7-16 passive cash collection,
+## Modal drawer for the 10-stage Branch Map, Branch 7-10 passive cash collection,
 ## and Prestige (Chain Generation & Perks).
 ## Uses SmoothScrollContainer with kinetic inertia and in-place row updates so
 ## scrolling never jitters, resets, or swallows drags on item buttons.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
-const BigNumberScript := preload("res://scripts/core/big_number.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 const SmoothScrollScript := preload("res://scripts/ui/smooth_scroll_container.gd")
 
-const CASH_REFRESH_INTERVAL := 0.15
 const PERK_ORDER := ["start_helper", "offline_cap", "income_boost"]
 
 const PERK_FALLBACK := {
@@ -30,12 +28,6 @@ const STAGE_FALLBACK_NAMES := [
 	"فرع مصر الجديدة",
 	"فرع المعادي",
 	"السلسلة على النيل",
-	"فرع المنيا - الكورنيش",
-	"مطعم المنيا الكبير",
-	"فرع الزمالك - القاهرة",
-	"قصر الفول - القاهرة الجديدة",
-	"فرع محطة الرمل - الإسكندرية",
-	"إمبراطورية البحر - الإسكندرية",
 ]
 
 signal closed()
@@ -45,8 +37,6 @@ var _scroll: SmoothScrollScript
 var _branches_box: VBoxContainer
 var _prestige_box: VBoxContainer
 var _passive_poll_accum: float = 0.0
-var _cash_dirty: bool = false
-var _cash_refresh_accum: float = 0.0
 var _branch_rows: Array[Dictionary] = []
 
 var _sb_card: StyleBoxFlat
@@ -77,12 +67,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	if _cash_dirty:
-		_cash_refresh_accum += delta
-		if _cash_refresh_accum >= CASH_REFRESH_INTERVAL:
-			_cash_refresh_accum = 0.0
-			_cash_dirty = false
-			_update_branch_rows_in_place()
 	_passive_poll_accum += delta
 	if _passive_poll_accum >= 1.0:
 		_passive_poll_accum = 0.0
@@ -116,9 +100,8 @@ func get_scroll_container() -> ScrollContainer:
 
 
 static func has_branch_notification() -> bool:
-	var max_stages: int = Game.get_max_stage_count()
-	for s in range(7, max_stages + 1):
-		if Game.get_branch_passive_cash_bn(s).is_positive():
+	for s in range(7, 11):
+		if Game.get_branch_passive_cash(s) > 0:
 			return true
 	return Game.can_prestige()
 
@@ -126,8 +109,6 @@ static func has_branch_notification() -> bool:
 func _on_visibility_changed() -> void:
 	if visible:
 		_passive_poll_accum = 0.0
-		_cash_dirty = false
-		_cash_refresh_accum = 0.0
 		if _scroll != null:
 			_scroll.reset_scroll()
 		_refresh_all()
@@ -207,7 +188,8 @@ func _on_stage_changed(_stage_number: int, _stage_name: String, _is_transform: b
 
 func _on_cash_changed(_total: int) -> void:
 	if visible:
-		_cash_dirty = true
+		# Update branch passive badges in-place (never rebuild/destroy scroll children on cash ticks!).
+		_update_branch_rows_in_place()
 
 
 func _on_prestige_completed(_gen: int, _mult: float) -> void:
@@ -230,8 +212,7 @@ func _build_branch_rows_once() -> void:
 	_branch_rows.clear()
 	_clear_children(_branches_box)
 
-	var max_stages: int = Game.get_max_stage_count()
-	for s in range(1, max_stages + 1):
+	for s in range(1, 11):
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -374,12 +355,11 @@ func _update_branch_rows_in_place() -> void:
 		var row: Dictionary = _branch_rows[i]
 		var s: int = int(row["stage"])
 		var cfg: Dictionary = Game.get_stage_config(s)
-		var fallback_name: String = STAGE_FALLBACK_NAMES[s - 1] if (s - 1) < STAGE_FALLBACK_NAMES.size() else ("الفرع %s" % Game.format_number(s))
+		var fallback_name: String = STAGE_FALLBACK_NAMES[s - 1]
 		var stage_name: String = str(cfg.get("name", fallback_name))
-		var city_name: String = str(cfg.get("city", ""))
 		var is_unlocked: bool = (s <= Game.max_stage_unlocked)
 		var is_current: bool = (s == Game.current_stage)
-		var passive_cash_bn: BigNumberScript = Game.get_branch_passive_cash_bn(s) if s >= 7 else BigNumberScript.zero()
+		var passive_cash: int = Game.get_branch_passive_cash(s) if s >= 7 else 0
 
 		(row["cur_pill"] as Control).visible = is_current
 		(row["switch_btn"] as Control).visible = (not is_current) and is_unlocked
@@ -387,25 +367,24 @@ func _update_branch_rows_in_place() -> void:
 
 		var collect_btn: Button = row["collect_btn"] as Button
 		if collect_btn != null:
-			var show_collect: bool = (s >= 7 and passive_cash_bn.is_positive())
+			var show_collect: bool = (s >= 7 and passive_cash > 0)
 			collect_btn.visible = show_collect
 			if show_collect:
-				(row["collect_amt_lbl"] as Label).text = Game.format_number(passive_cash_bn)
+				(row["collect_amt_lbl"] as Label).text = Game.format_number(passive_cash)
 
 		var name_lbl: Label = row["name_lbl"] as Label
 		name_lbl.text = stage_name
 		name_lbl.add_theme_color_override("font_color", UIStyle.INK if is_unlocked else UIStyle.GREY_INK)
 
 		var status_lbl: Label = row["status_lbl"] as Label
-		var city_suffix: String = (" — %s" % city_name) if not city_name.is_empty() else ""
 		if is_current:
-			status_lbl.text = "الفرع الحالي%s" % city_suffix
+			status_lbl.text = "الفرع الحالي"
 			status_lbl.add_theme_color_override("font_color", UIStyle.TEAL)
 		elif is_unlocked:
-			status_lbl.text = "مفتوح%s" % city_suffix
+			status_lbl.text = "مفتوح"
 			status_lbl.add_theme_color_override("font_color", UIStyle.DARK_GREEN)
 		else:
-			status_lbl.text = "مقفل%s" % city_suffix
+			status_lbl.text = "مقفل"
 			status_lbl.add_theme_color_override("font_color", UIStyle.GREY_INK)
 
 		var num_badge: PanelContainer = row["num_badge"] as PanelContainer
@@ -424,52 +403,32 @@ func _rebuild_prestige() -> void:
 	_clear_children(_prestige_box)
 
 	var gen_num: int = Game.prestige_count + 1
-	var gen_info: Dictionary = Game.get_prestige_generation_info()
-	var gen_title: String = str(gen_info.get("title", "الجيل %s" % Game.format_number(gen_num)))
 	var mult: float = Game.get_prestige_multiplier()
 	var stars: int = Game.prestige_currency
-	var total_stars: int = Game.total_stars_earned
 	var can_pres: bool = Game.can_prestige()
 	var reward_stars: int = Game.get_prestige_reward()
 
-	# Header row: Stars, Multiplier, Generation
+	# Header row: Stars, Multiplier, Generation, Title
 	var header_hbox := HBoxContainer.new()
 	header_hbox.add_theme_constant_override("separation", 10)
 	_prestige_box.add_child(header_hbox)
 
-	var stars_pill := _make_stat_pill("نجوم:", "%s (%s)" % [Game.format_number(stars), Game.format_number(total_stars)], _sb_badge_dark, UIStyle.SIGN_YELLOW)
+	var stars_pill := _make_stat_pill("نجوم:", Game.format_number(stars), _sb_badge_dark, UIStyle.SIGN_YELLOW)
 	header_hbox.add_child(stars_pill)
 
 	var mult_pill := _make_stat_pill("المضاعف:", "x%.2f" % mult, _sb_badge_teal, UIStyle.CREAM)
 	header_hbox.add_child(mult_pill)
 
-	var gen_pill := _make_stat_pill("الجيل", "%s / %s" % [Game.format_number(gen_num), Game.format_number(6)], _sb_badge_gold, UIStyle.INK)
+	var gen_pill := _make_stat_pill("الجيل", Game.format_number(gen_num), _sb_badge_gold, UIStyle.INK)
 	header_hbox.add_child(gen_pill)
 
 	var p_title := Label.new()
 	p_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	p_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	p_title.text = gen_title
-	UIStyle.style_label(p_title, _fonts.get("cairo"), 22, UIStyle.DARK_GREEN, true)
+	p_title.text = "فتح فرع جديد / السلسلة"
+	UIStyle.style_label(p_title, _fonts.get("cairo"), 24, UIStyle.DARK_GREEN, true)
 	header_hbox.add_child(p_title)
-
-	# Lifetime earnings & Prestige reset explanation
-	var info_hbox := HBoxContainer.new()
-	info_hbox.add_theme_constant_override("separation", 12)
-	_prestige_box.add_child(info_hbox)
-
-	var life_pill := _make_stat_pill("إجمالي الأرباح:", Game.format_number(Game.lifetime_earnings_bn), _sb_badge_dark, UIStyle.CREAM)
-	info_hbox.add_child(life_pill)
-
-	var note_lbl := Label.new()
-	note_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	note_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	note_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note_lbl.text = "يبدأ جيل جديد بتصفير النقود والأكل مع الاحتفاظ بالنجوم والمزايا"
-	UIStyle.style_label(note_lbl, _fonts.get("cairo"), 18, UIStyle.GREY_INK, true)
-	info_hbox.add_child(note_lbl)
 
 	# Prestige trigger row
 	var action_hbox := HBoxContainer.new()

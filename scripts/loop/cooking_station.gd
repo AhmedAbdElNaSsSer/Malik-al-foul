@@ -65,8 +65,46 @@ func _exit_tree() -> void:
 		loop_node.call("unregister_zone", "output_tray")
 
 
+func set_compact_stage1(compact: bool) -> void:
+	if _qidra_root != null:
+		if compact:
+			_qidra_root.position = Vector3(-0.48, 1.06, -0.22)
+			_qidra_root.scale = Vector3.ONE * 0.74
+		else:
+			_qidra_root.position = Vector3(-0.70, 1.30, -0.22)
+			_qidra_root.scale = Vector3.ONE
+	if _bread_board_root != null:
+		if compact:
+			_bread_board_root.position = Vector3(-0.56, 1.06, 0.22)
+			_bread_board_root.scale = Vector3.ONE * 0.68
+		else:
+			_bread_board_root.position = Vector3(-1.02, 1.31, 0.30)
+			_bread_board_root.scale = Vector3.ONE
+	if _taameya_board_root != null:
+		if compact:
+			_taameya_board_root.position = Vector3(-0.02, 1.06, 0.22)
+			_taameya_board_root.scale = Vector3.ONE * 0.68
+		else:
+			_taameya_board_root.position = Vector3(-0.14, 1.31, 0.30)
+			_taameya_board_root.scale = Vector3.ONE
+	if _tray_root != null:
+		if compact:
+			_tray_root.position = Vector3(0.52, 1.06, 0.22)
+			_tray_root.scale = Vector3.ONE * 0.68
+		else:
+			_tray_root.position = Vector3(0.74, 1.31, 0.28)
+			_tray_root.scale = Vector3.ONE
+	var r_scale := Vector3(0.80, 1.0, 0.80) if compact else Vector3.ONE
+	if _bread_ring != null:
+		_bread_ring.scale = r_scale
+	if _asm_ring != null:
+		_asm_ring.scale = r_scale
+	if _tray_ring != null:
+		_tray_ring.scale = r_scale
+
+
 func set_zone_z_offset(z_off: float, x_spread: float = 0.85) -> void:
-	var y_off: float = -0.12
+	var y_off: float = -global_position.y
 	var ring_y: float = 0.028 - global_position.y
 	if _bread_dropoff_point != null:
 		_bread_dropoff_point.position = Vector3(-x_spread, y_off, z_off)
@@ -84,7 +122,7 @@ func set_zone_z_offset(z_off: float, x_spread: float = 0.85) -> void:
 
 
 func reset_default_zones() -> void:
-	var y_off: float = -0.12
+	var y_off: float = -global_position.y
 	var ring_y: float = 0.028 - global_position.y
 	if _bread_dropoff_point != null:
 		_bread_dropoff_point.position = Vector3(-1.10, y_off, 1.75)

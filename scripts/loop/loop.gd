@@ -249,13 +249,15 @@ func _apply_stage_layout(stage_num: int) -> void:
 		bakery_station.global_position = layout["bakery_pos"]
 		var brot: float = float(layout.get("bakery_rot_y", 0.0))
 		bakery_station.rotation.y = brot
+		if bakery_station.has_method("set_compact_stage1"):
+			bakery_station.call("set_compact_stage1", stage_num == 1)
 		if bakery_station.has_method("set_standing_offset"):
 			if layout.has("bakery_standing") and layout["bakery_standing"] is Vector3:
 				var world_off: Vector3 = (layout["bakery_standing"] as Vector3) - bakery_station.global_position
 				var local_off: Vector3 = Basis(Vector3.UP, -brot) * world_off
-				bakery_station.call("set_standing_offset", Vector3(local_off.x, -0.12, local_off.z))
+				bakery_station.call("set_standing_offset", Vector3(local_off.x, world_off.y, local_off.z))
 			else:
-				bakery_station.call("set_standing_offset", Vector3(0.05, -0.12, 1.65))
+				bakery_station.call("set_standing_offset", Vector3(0.05, -bakery_station.global_position.y, 1.65))
 		elif bakery_station.has_method("update_zones"):
 			bakery_station.call("update_zones")
 
@@ -263,22 +265,26 @@ func _apply_stage_layout(stage_num: int) -> void:
 		taameya_station.global_position = layout["taameya_pos"]
 		var trot: float = float(layout.get("taameya_rot_y", 0.0))
 		taameya_station.rotation.y = trot
+		if taameya_station.has_method("set_compact_stage1"):
+			taameya_station.call("set_compact_stage1", stage_num == 1)
 		if taameya_station.has_method("set_standing_offset"):
 			if layout.has("taameya_standing") and layout["taameya_standing"] is Vector3:
 				var world_off: Vector3 = (layout["taameya_standing"] as Vector3) - taameya_station.global_position
 				var local_off: Vector3 = Basis(Vector3.UP, -trot) * world_off
-				taameya_station.call("set_standing_offset", Vector3(local_off.x, -0.12, local_off.z))
+				taameya_station.call("set_standing_offset", Vector3(local_off.x, world_off.y, local_off.z))
 			else:
-				taameya_station.call("set_standing_offset", Vector3(0.15, -0.12, 1.35))
+				taameya_station.call("set_standing_offset", Vector3(0.15, -taameya_station.global_position.y, 1.35))
 		elif taameya_station.has_method("update_zones"):
 			taameya_station.call("update_zones")
 
 	if cooking_station != null:
-		var cpos: Variant = layout.get("cooking_pos", layout.get("cart_pos", null))
+		var cpos: Variant = layout.get("cart_pos", layout.get("cooking_pos", null))
 		if cpos is Vector3:
 			cooking_station.global_position = cpos as Vector3
+		if cooking_station.has_method("set_compact_stage1"):
+			cooking_station.call("set_compact_stage1", stage_num == 1)
 		if layout.has("cart_compact_z") and cooking_station.has_method("set_zone_z_offset"):
-			cooking_station.call("set_zone_z_offset", float(layout["cart_compact_z"]))
+			cooking_station.call("set_zone_z_offset", float(layout["cart_compact_z"]), float(layout.get("cart_zone_spread", 0.85)))
 		elif cooking_station.has_method("reset_default_zones"):
 			cooking_station.call("reset_default_zones")
 		elif cooking_station.has_method("update_zones"):

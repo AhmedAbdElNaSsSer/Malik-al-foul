@@ -14,6 +14,8 @@ const BREAD_LAYER_H: float = 0.085
 @export var standing_offset: Vector3 = Vector3(0.05, -0.12, 1.65)
 
 var _visual_root: Node3D
+var _oven_mesh: MeshInstance3D
+var _compact_stand_mesh: MeshInstance3D
 var _standing_marker: Marker3D
 var _floor_ring: MeshInstance3D
 var _bread_meshes: Array[MeshInstance3D] = []
@@ -62,15 +64,43 @@ func update_zones() -> void:
 		loop_node.call("register_zone", "bakery_side", global_position, side_pickup_radius)
 
 
+func set_compact_stage1(compact: bool) -> void:
+	if _oven_mesh != null:
+		_oven_mesh.visible = not compact
+	if _compact_stand_mesh != null:
+		_compact_stand_mesh.visible = compact
+	for i: int in range(_bread_meshes.size()):
+		var loaf := _bread_meshes[i]
+		var col := i / 6
+		var row := i % 6
+		if compact:
+			var lx := -0.11 if col == 0 else 0.11
+			loaf.position = Vector3(lx, 0.72 + float(row) * 0.072, 0.0)
+			loaf.scale = Vector3.ONE * 0.78
+		else:
+			var lx := 0.38
+			var lz := 0.02 if col == 0 else 0.30
+			loaf.position = Vector3(lx, 0.94 + float(row) * BREAD_LAYER_H, lz)
+			loaf.scale = Vector3.ONE
+	if _floor_ring != null:
+		_floor_ring.scale = Vector3(0.62, 1.0, 0.62) if compact else Vector3.ONE
+
+
 func _build_visuals() -> void:
 	_visual_root = Node3D.new()
 	_visual_root.name = "Visuals"
 	add_child(_visual_root)
 
-	var oven := MeshInstance3D.new()
-	oven.name = "BakeryOven"
-	oven.mesh = LoopMeshes.build_bakery_oven_mesh()
-	_visual_root.add_child(oven)
+	_oven_mesh = MeshInstance3D.new()
+	_oven_mesh.name = "BakeryOven"
+	_oven_mesh.mesh = LoopMeshes.build_bakery_oven_mesh()
+	_visual_root.add_child(_oven_mesh)
+
+	_compact_stand_mesh = MeshInstance3D.new()
+	_compact_stand_mesh.name = "CompactBreadStand"
+	_compact_stand_mesh.mesh = _build_compact_bread_stand_mesh()
+	_compact_stand_mesh.visible = false
+	_visual_root.add_child(_compact_stand_mesh)
 
 	# Pooled baladi bread loaves stacked on the right-front wooden rack
 	var loaf_mesh := LoopMeshes.build_bread_mesh(0.75)
@@ -100,6 +130,20 @@ func _build_visuals() -> void:
 	_floor_ring.position = Vector3(standing_offset.x, -0.092, standing_offset.z)
 	_floor_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_floor_ring)
+
+
+func _build_compact_bread_stand_mesh() -> ArrayMesh:
+	var st := LoopMeshes.begin_surface()
+	# Compact rustic wooden bread crate table beside the Stage 1 cart
+	for lx: float in [-0.22, 0.22]:
+		for lz: float in [-0.18, 0.18]:
+			LoopMeshes.add_box(st, Vector3(0.05, 0.66, 0.05), LoopMeshes.COL_WOOD_DARK, Vector3(lx, 0.33, lz))
+	LoopMeshes.add_box(st, Vector3(0.56, 0.05, 0.48), LoopMeshes.COL_WOOD, Vector3(0.0, 0.66, 0.0))
+	LoopMeshes.add_box(st, Vector3(0.58, 0.08, 0.04), LoopMeshes.COL_WOOD_DARK, Vector3(0.0, 0.71, 0.22))
+	LoopMeshes.add_box(st, Vector3(0.58, 0.08, 0.04), LoopMeshes.COL_WOOD_DARK, Vector3(0.0, 0.71, -0.22))
+	LoopMeshes.add_box(st, Vector3(0.04, 0.08, 0.46), LoopMeshes.COL_WOOD_DARK, Vector3(-0.27, 0.71, 0.0))
+	LoopMeshes.add_box(st, Vector3(0.04, 0.08, 0.46), LoopMeshes.COL_WOOD_DARK, Vector3(0.27, 0.71, 0.0))
+	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 
 func _physics_process(delta: float) -> void:

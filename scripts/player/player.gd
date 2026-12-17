@@ -129,6 +129,10 @@ func _ready() -> void:
 			_game.connect("upgrade_changed", Callable(self, "_on_upgrade_changed"))
 		if _game.has_signal("stage_changed"):
 			_game.connect("stage_changed", Callable(self, "_on_stage_changed"))
+		if _game.has_method("get_stage_number"):
+			var init_layout: Dictionary = _get_stage_layout(int(_game.call("get_stage_number")))
+			if init_layout.has("player_spawn") and init_layout["player_spawn"] is Vector3:
+				reset_for_stage(init_layout["player_spawn"] as Vector3, false)
 
 	_update_tool_visual()
 	_refresh_stack_visuals()

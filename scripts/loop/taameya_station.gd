@@ -11,6 +11,8 @@ const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 var _standing_marker: Marker3D
 var _floor_ring: MeshInstance3D
 var _sizzle_batch: MeshInstance3D
+var _compact_stand: MeshInstance3D
+var _compact_mode: bool = false
 var _player: Node3D
 var _loop: Node
 var _game: Node
@@ -52,6 +54,17 @@ func update_zones() -> void:
 		loop_node.call("register_zone", "taameya_side", global_position, side_pickup_radius)
 
 
+func set_compact_stage1(compact: bool) -> void:
+	_compact_mode = compact
+	if _compact_stand != null:
+		_compact_stand.visible = compact
+	if _sizzle_batch != null:
+		_sizzle_batch.position.y = 0.80 if compact else 1.00
+		_sizzle_batch.scale = Vector3.ONE * (0.78 if compact else 1.0)
+	if _floor_ring != null:
+		_floor_ring.scale = Vector3(0.62, 1.0, 0.62) if compact else Vector3.ONE
+
+
 func _build_visuals() -> void:
 	# Reachable standing spot in front of PanStandCollider
 	_standing_marker = Marker3D.new()
@@ -66,12 +79,30 @@ func _build_visuals() -> void:
 	_floor_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_floor_ring)
 
+	_compact_stand = MeshInstance3D.new()
+	_compact_stand.name = "CompactFryerStand"
+	_compact_stand.mesh = _build_compact_stand_mesh()
+	_compact_stand.visible = false
+	add_child(_compact_stand)
+
 	# Small animated taameya patties sitting over the hot oil pan for live frying feedback
 	_sizzle_batch = MeshInstance3D.new()
 	_sizzle_batch.name = "SizzleBatch"
 	_sizzle_batch.mesh = LoopMeshes.build_taameya_mesh(0.85)
 	_sizzle_batch.position = Vector3(0.0, 1.00, 0.05)
 	add_child(_sizzle_batch)
+
+
+func _build_compact_stand_mesh() -> ArrayMesh:
+	var st := LoopMeshes.begin_surface()
+	# Compact round wooden/woven stand + shallow frying pan matching stage1.png right-of-cart stand
+	for i: int in range(3):
+		var a: float = float(i) * TAU / 3.0 + 0.3
+		LoopMeshes.add_box(st, Vector3(0.045, 0.66, 0.045), LoopMeshes.COL_WOOD_DARK, Vector3(cos(a) * 0.20, 0.33, sin(a) * 0.20))
+	LoopMeshes.add_cyl(st, 0.27, 0.22, 0.14, 10, LoopMeshes.COL_BREAD_EDGE, Vector3(0.0, 0.70, 0.0))
+	LoopMeshes.add_cyl(st, 0.23, 0.20, 0.06, 10, LoopMeshes.COL_STEEL_DARK, Vector3(0.0, 0.78, 0.0))
+	LoopMeshes.add_cyl(st, 0.19, 0.19, 0.02, 10, Color("#5A3A18"), Vector3(0.0, 0.80, 0.0))
+	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 
 func _physics_process(delta: float) -> void:
@@ -100,12 +131,13 @@ func _physics_process(delta: float) -> void:
 func _update_sizzle_fx(delta: float) -> void:
 	if _sizzle_batch == null:
 		return
+	var base_y: float = 0.80 if _compact_mode else 1.00
 	if _active:
 		_sizzle_phase += delta * 14.0
-		_sizzle_batch.position.y = 1.02 + absf(sin(_sizzle_phase)) * 0.06
+		_sizzle_batch.position.y = base_y + 0.02 + absf(sin(_sizzle_phase)) * 0.06
 		_sizzle_batch.rotation.y += delta * 2.2
 	else:
-		_sizzle_batch.position.y = lerpf(_sizzle_batch.position.y, 1.00, minf(1.0, delta * 10.0))
+		_sizzle_batch.position.y = lerpf(_sizzle_batch.position.y, base_y, minf(1.0, delta * 10.0))
 
 
 func get_standing_spot() -> Vector3:

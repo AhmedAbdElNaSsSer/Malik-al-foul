@@ -26,7 +26,7 @@ near = 0.5
 far = 120.0
 
 [node name="Player" parent="." instance=ExtResource("4_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0, -1.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 0, 1.25)
 
 [node name="Loop" parent="." instance=ExtResource("5_loop")]
 

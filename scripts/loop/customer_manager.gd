@@ -341,7 +341,8 @@ func _reset_active_customers() -> void:
 		if i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
 		else:
-			_enqueue_customer(c, false, Vector3(3.2, 0.0, -0.4), false)
+			var start_p: Vector3 = _street_entry if _stage_num == 1 else Vector3(3.2, 0.0, -0.4)
+			_enqueue_customer(c, false, start_p, false)
 
 
 func get_front_customer() -> CustomerScript:
@@ -463,46 +464,40 @@ func _find_free_stool() -> int:
 
 func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
 	var stool_pos := _stool_positions[stool_idx]
-	var t_idx := _stool_table_indices[stool_idx]
-	if t_idx == 0 and _stage_num == 1:
-		var pts: Array[Vector3] = [_table_approach]
-		var local_s := stool_idx % 3
-		if local_s == 1:
-			pts.append(Vector3(4.35, 0.0, -2.95))
-		elif local_s == 2:
-			pts.append(Vector3(2.95, 0.0, -4.85))
-		pts.append(stool_pos)
-		return pts
 	var center := _stool_table_centers[stool_idx]
 	var out_dir := Vector3(stool_pos.x - center.x, 0.0, stool_pos.z - center.z)
 	if out_dir.length_squared() < 0.01:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
+	if _stage_num == 1:
+		var t_idx := _stool_table_indices[stool_idx]
+		var pts: Array[Vector3] = [_table_approach]
+		if stool_pos.x > center.x + 0.15:
+			var pass_z: float = center.z + (0.95 if t_idx == 0 else -0.95)
+			pts.append(Vector3(center.x, 0.0, pass_z))
+		pts.append(stool_pos + out_dir * 0.55)
+		pts.append(stool_pos)
+		return pts
 	return [_table_approach, stool_pos + out_dir * 0.75, stool_pos]
 
 
 func _build_exit_path(stool_idx: int) -> Array[Vector3]:
 	if stool_idx < 0 or stool_idx >= _stool_positions.size():
 		return [_street_exit]
-	var t_idx := _stool_table_indices[stool_idx]
-	if t_idx == 0 and _stage_num == 1:
-		var pts: Array[Vector3] = []
-		var local_s := stool_idx % 3
-		if local_s == 2:
-			pts.append(Vector3(5.35, 0.0, -4.80))
-			pts.append(Vector3(5.45, 0.0, -2.80))
-		elif local_s == 1:
-			pts.append(Vector3(5.30, 0.0, -2.75))
-		else:
-			pts.append(Vector3(3.25, 0.0, -2.35))
-		pts.append(_street_exit)
-		return pts
 	var stool_pos := _stool_positions[stool_idx]
 	var center := _stool_table_centers[stool_idx]
 	var out_dir := Vector3(stool_pos.x - center.x, 0.0, stool_pos.z - center.z)
 	if out_dir.length_squared() < 0.01:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
+	if _stage_num == 1:
+		var pts: Array[Vector3] = [stool_pos + out_dir * 0.55]
+		if stool_pos.x > center.x + 0.15:
+			pts.append(Vector3(3.15, 0.0, 3.65))
+		else:
+			pts.append(Vector3(1.15, 0.0, 3.65))
+		pts.append(_street_exit)
+		return pts
 	return [stool_pos + out_dir * 0.85, _street_exit]
 
 

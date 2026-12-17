@@ -201,10 +201,7 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	var glass := LowPolyBuilder.new()
 
 	if s == 1:
-		_build_stage_1(root, matte, metal, glass, layout)
-		_build_unlocked_decor(root, matte, metal, layout, s)
-		# Density pass: floor art inside the walkable area + props outside the bounds
-		StageDressingScript.dress(self, root, matte, metal, glass, layout, s)
+		EnvTiersScript.build_tier_1(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal, _last_assembly_tier)
 	else:
 		EnvTiersScript.build(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal)
 
@@ -1062,42 +1059,36 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	var bmin: Vector2 = layout["bounds_min_xz"]
 	var bmax: Vector2 = layout["bounds_max_xz"]
 
-	var wall_span_x: float = (bmax.x - bmin.x) + 6.0
-	var wall_span_z: float = (bmax.y - bmin.y) + 6.0
+	var wall_span_x: float = (bmax.x - bmin.x) + 4.0
+	var wall_span_z: float = (bmax.y - bmin.y) + 4.0
 	var mid_x: float = (bmin.x + bmax.x) * 0.5
 	var mid_z: float = (bmin.y + bmax.y) * 0.5
 
-	# Outer wall colliders (Stage 1 preserves original tight alley wall faces)
-	var back_z_col: float = -8.1 if stage_num == 1 else (bmin.y - 0.86)
-	var left_x_col: float = -7.1 if stage_num == 1 else (bmin.x - 0.86)
-	var right_x_col: float = 7.2 if stage_num == 1 else (bmax.x + 0.86)
-	var front_z_col: float = 7.0 if stage_num == 1 else (bmax.y + 0.86)
+	# Outer wall colliders keeping player inside Stage 1 checkered tile mat ([-3.6..3.6] x [-3.0..3.4])
+	var back_z_col: float = bmin.y - 0.60
+	var left_x_col: float = bmin.x - 0.55
+	var right_x_col: float = bmax.x + 0.55
+	var front_z_col: float = bmax.y + 0.75
 
 	_add_collider(wc, "BackWallCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, back_z_col))
 	_add_collider(wc, "LeftWallCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(left_x_col, 3.0, mid_z))
 	_add_collider(wc, "RightBoundCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(right_x_col, 3.0, mid_z))
 	_add_collider(wc, "FrontBoundCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, front_z_col))
 
-	# Core station colliders
+	# Core station colliders sized to compact Stage 1 cart & side stands
 	var cart_pos: Vector3 = layout["cart_pos"]
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
-	_add_collider(wc, "CartCollider", Vector3(2.8, 2.2, 1.36), Vector3(cart_pos.x, 1.1, cart_pos.z))
-	_add_collider(wc, "BakeryCollider", Vector3(1.4, 1.5, 1.1), Vector3(bakery_pos.x, 0.75, bakery_pos.z))
-	_add_collider(wc, "PanStandCollider", Vector3(1.4, 1.5, 1.1), Vector3(taameya_pos.x, 0.75, taameya_pos.z))
+	_add_collider(wc, "CartCollider", Vector3(1.90, 2.0, 1.00), Vector3(cart_pos.x, 1.0, cart_pos.z))
+	_add_collider(wc, "BakeryCollider", Vector3(0.62, 1.2, 0.56), Vector3(bakery_pos.x, 0.6, bakery_pos.z))
+	_add_collider(wc, "PanStandCollider", Vector3(0.58, 1.2, 0.58), Vector3(taameya_pos.x, 0.6, taameya_pos.z))
 
-	# Dynamic table colliders for all tables in this stage
+	# Dynamic table colliders for Stage 1 cafe tables
 	var tables: Array = layout["tables"]
 	for i: int in range(tables.size()):
 		var t_dict: Dictionary = tables[i]
 		var tc: Vector3 = t_dict["center"]
-		_add_collider(wc, "TableCollider_%d" % i, Vector3(1.6, 1.2, 1.6), Vector3(tc.x, 0.6, tc.z))
-
-	# In-field planter clusters from the density pass (stage_dressing.gd)
-	var clusters: Array = StageDressingScript.in_field_cluster_centers(layout)
-	for ci: int in range(clusters.size()):
-		var cc: Vector3 = clusters[ci]
-		_add_collider(wc, "ClusterCollider_%d" % ci, Vector3(2.15, 1.05, 1.30), Vector3(cc.x + 0.25, 0.52, cc.z - 0.36))
+		_add_collider(wc, "TableCollider_%d" % i, Vector3(1.05, 1.2, 1.05), Vector3(tc.x, 0.6, tc.z))
 
 
 func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:

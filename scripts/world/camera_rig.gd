@@ -78,9 +78,8 @@ func _ready() -> void:
 		if game.has_method("get_stage_number"):
 			var s: int = clampi(int(game.call("get_stage_number")), 1, 16)
 			var layout: Dictionary = StageLayoutsScript.get_layout(s)
-			# Tier 1 keeps perspective alley framing; Tiers 2-5 use the orthographic fitter (pitch -54, yaw -10).
-			var tier: int = int(layout.get("tier", 1))
-			_use_ortho = tier >= 2
+			# Orthographic framing is controlled by layout["camera_use_ortho"] (enabled for Stage 1 and Tiers 2-5).
+			_use_ortho = bool(layout.get("camera_use_ortho", true))
 			_base_ortho_size = float(layout.get("camera_ortho_size", 22.0))
 			elevation_deg = float(layout.get("camera_elevation_deg", 50.0))
 			azimuth_deg = float(layout.get("camera_azimuth_deg", 22.0))
@@ -139,6 +138,8 @@ func set_zoom_factor(factor: float, immediate: bool = false) -> void:
 	if immediate:
 		_current_zoom = _target_zoom
 		distance = _base_distance * _current_zoom
+		if _use_ortho and _camera != null:
+			_camera.size = _base_ortho_size * _current_zoom
 
 
 func scale_zoom_factor(mult: float) -> void:
@@ -197,9 +198,8 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 	if not is_inside_tree():
 		return
 	var layout: Dictionary = StageLayoutsScript.get_layout(stage_number)
-	var tier: int = int(layout.get("tier", 1))
 	var was_ortho: bool = _use_ortho
-	_use_ortho = tier >= 2
+	_use_ortho = bool(layout.get("camera_use_ortho", true))
 	var target_ortho: float = float(layout.get("camera_ortho_size", 22.0))
 	var target_elev: float = float(layout.get("camera_elevation_deg", 50.0))
 	var target_az: float = float(layout.get("camera_azimuth_deg", 22.0))
@@ -248,7 +248,7 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 
 func _rig_min_from_layout(layout: Dictionary) -> Vector2:
 	var bmin: Vector2 = layout["bounds_min_xz"]
-	if int(layout.get("tier", 1)) >= 2:
+	if bool(layout.get("camera_use_ortho", int(layout.get("tier", 1)) >= 2)):
 		var bmax: Vector2 = layout["bounds_max_xz"]
 		return Vector2(0.0, (bmin.y + bmax.y) * 0.5)
 	return bmin + Vector2(1.5, 1.7)
@@ -256,7 +256,7 @@ func _rig_min_from_layout(layout: Dictionary) -> Vector2:
 
 func _rig_max_from_layout(layout: Dictionary) -> Vector2:
 	var bmax: Vector2 = layout["bounds_max_xz"]
-	if int(layout.get("tier", 1)) >= 2:
+	if bool(layout.get("camera_use_ortho", int(layout.get("tier", 1)) >= 2)):
 		var bmin: Vector2 = layout["bounds_min_xz"]
 		return Vector2(0.0, (bmin.y + bmax.y) * 0.5)
 	return bmax - Vector2(1.1, 0.7)

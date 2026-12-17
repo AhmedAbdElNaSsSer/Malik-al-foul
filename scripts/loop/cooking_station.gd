@@ -65,6 +65,42 @@ func _exit_tree() -> void:
 		loop_node.call("unregister_zone", "output_tray")
 
 
+func set_zone_z_offset(z_off: float, x_spread: float = 0.85) -> void:
+	var y_off: float = -0.12
+	var ring_y: float = 0.028 - global_position.y
+	if _bread_dropoff_point != null:
+		_bread_dropoff_point.position = Vector3(-x_spread, y_off, z_off)
+	if _assembly_point != null:
+		_assembly_point.position = Vector3(0.0, y_off, z_off)
+	if _pickup_point != null:
+		_pickup_point.position = Vector3(x_spread, y_off, z_off)
+	if _bread_ring != null:
+		_bread_ring.position = Vector3(-x_spread, ring_y, z_off)
+	if _asm_ring != null:
+		_asm_ring.position = Vector3(0.0, ring_y, z_off)
+	if _tray_ring != null:
+		_tray_ring.position = Vector3(x_spread, ring_y, z_off)
+	update_zones()
+
+
+func reset_default_zones() -> void:
+	var y_off: float = -0.12
+	var ring_y: float = 0.028 - global_position.y
+	if _bread_dropoff_point != null:
+		_bread_dropoff_point.position = Vector3(-1.10, y_off, 1.75)
+	if _assembly_point != null:
+		_assembly_point.position = Vector3(-0.05, y_off, 1.75)
+	if _pickup_point != null:
+		_pickup_point.position = Vector3(0.92, y_off, 1.75)
+	if _bread_ring != null:
+		_bread_ring.position = Vector3(-1.10, ring_y, 1.75)
+	if _asm_ring != null:
+		_asm_ring.position = Vector3(-0.05, ring_y, 1.75)
+	if _tray_ring != null:
+		_tray_ring.position = Vector3(0.92, ring_y, 1.75)
+	update_zones()
+
+
 func update_zones() -> void:
 	if not is_inside_tree():
 		return

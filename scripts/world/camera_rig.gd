@@ -74,9 +74,10 @@ func _ready() -> void:
 	var game: Node = get_node_or_null("/root/Game") if is_inside_tree() else null
 	if game != null:
 		if game.has_method("get_stage_number"):
-			var s: int = clampi(int(game.call("get_stage_number")), 1, 10)
+			var s: int = clampi(int(game.call("get_stage_number")), 1, 16)
 			var layout: Dictionary = StageLayoutsScript.get_layout(s)
 			_base_distance = float(layout["camera_distance"])
+			target_bias_xz = layout.get("camera_bias_xz", target_bias_xz)
 			_layout_bounds_min = layout["bounds_min_xz"]
 			_layout_bounds_max = layout["bounds_max_xz"]
 			clamp_min_xz = _rig_min_from_layout(layout)
@@ -183,6 +184,7 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 		return
 	var layout: Dictionary = StageLayoutsScript.get_layout(stage_number)
 	var target_dist: float = float(layout["camera_distance"])
+	var target_bias: Vector2 = layout.get("camera_bias_xz", Vector2(1.0, 2.75))
 	var target_min: Vector2 = _rig_min_from_layout(layout)
 	var target_max: Vector2 = _rig_max_from_layout(layout)
 	_layout_bounds_min = layout["bounds_min_xz"]
@@ -194,6 +196,8 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 	_stage_tween.set_parallel(true)
 	_stage_tween.tween_property(self, "_base_distance", target_dist, 0.8) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_stage_tween.tween_property(self, "target_bias_xz", target_bias, 0.8) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_stage_tween.tween_property(self, "clamp_min_xz", target_min, 0.8) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_stage_tween.tween_property(self, "clamp_max_xz", target_max, 0.8) \
@@ -202,11 +206,17 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 
 func _rig_min_from_layout(layout: Dictionary) -> Vector2:
 	var bmin: Vector2 = layout["bounds_min_xz"]
+	if int(layout.get("tier", 1)) >= 2:
+		var bmax: Vector2 = layout["bounds_max_xz"]
+		return Vector2(0.0, (bmin.y + bmax.y) * 0.5)
 	return bmin + Vector2(1.5, 1.7)
 
 
 func _rig_max_from_layout(layout: Dictionary) -> Vector2:
 	var bmax: Vector2 = layout["bounds_max_xz"]
+	if int(layout.get("tier", 1)) >= 2:
+		var bmin: Vector2 = layout["bounds_min_xz"]
+		return Vector2(0.0, (bmin.y + bmax.y) * 0.5)
 	return bmax - Vector2(1.1, 0.7)
 
 

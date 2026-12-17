@@ -8,6 +8,7 @@ extends Node3D
 
 const StageLayoutsScript := preload("res://scripts/world/stage_layouts.gd")
 const StageDressingScript := preload("res://scripts/world/stage_dressing.gd")
+const EnvTiersScript := preload("res://scripts/world/env_tiers.gd")
 
 # Palette (design/specs.md & design/src/lib.js)
 const C_ASPHALT := Color("#9A8B78")
@@ -127,13 +128,15 @@ func _ready() -> void:
 		var game: Node = get_node_or_null("/root/Game")
 		if game != null:
 			if game.has_method("get_stage_number"):
-				initial_stage = clampi(int(game.call("get_stage_number")), 1, 10)
+				initial_stage = clampi(int(game.call("get_stage_number")), 1, 16)
 			if game.has_signal("stage_changed"):
 				game.connect("stage_changed", Callable(self, "_on_stage_changed"))
 			if game.has_signal("decor_unlocked"):
 				game.connect("decor_unlocked", Callable(self, "_on_decor_unlocked"))
 			if game.has_signal("station_upgraded"):
 				game.connect("station_upgraded", Callable(self, "_on_station_upgraded"))
+			if game.has_signal("pad_completed"):
+				game.connect("pad_completed", Callable(self, "_on_pad_completed"))
 	build_stage(initial_stage, false)
 
 
@@ -143,6 +146,11 @@ func _on_stage_changed(stage_number: int, _stage_name: String, is_transformation
 
 func _on_decor_unlocked(stage_num: int, _decor_id: String) -> void:
 	if stage_num == _current_stage:
+		build_stage(_current_stage, false)
+
+
+func _on_pad_completed(_pad_id: String = "") -> void:
+	if _current_stage >= 2:
 		build_stage(_current_stage, false)
 
 
@@ -167,7 +175,7 @@ func _get_visual_tier(station_id: String) -> int:
 
 
 func build_stage(stage_num: int, animate_transform: bool = false) -> void:
-	var s: int = clampi(stage_num, 1, 10)
+	var s: int = clampi(stage_num, 1, 16)
 	_current_stage = s
 	var layout: Dictionary = StageLayoutsScript.get_layout(s)
 	_ceiling_fans.clear()
@@ -192,32 +200,13 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	var metal := LowPolyBuilder.new()
 	var glass := LowPolyBuilder.new()
 
-	match s:
-		1:
-			_build_stage_1(root, matte, metal, glass, layout)
-		2:
-			_build_stage_2(root, matte, metal, glass, layout)
-		3:
-			_build_stage_3(root, matte, metal, glass, layout)
-		4:
-			_build_stage_4(root, matte, metal, glass, layout)
-		5:
-			_build_stage_5(root, matte, metal, glass, layout)
-		6:
-			_build_stage_6(root, matte, metal, glass, layout)
-		7:
-			_build_stage_7(root, matte, metal, glass, layout)
-		8:
-			_build_stage_8(root, matte, metal, glass, layout)
-		9:
-			_build_stage_9(root, matte, metal, glass, layout)
-		_:
-			_build_stage_10(root, matte, metal, glass, layout)
-
-	_build_unlocked_decor(root, matte, metal, layout, s)
-
-	# Density pass: floor art inside the walkable area + props outside the bounds
-	StageDressingScript.dress(self, root, matte, metal, glass, layout, s)
+	if s == 1:
+		_build_stage_1(root, matte, metal, glass, layout)
+		_build_unlocked_decor(root, matte, metal, layout, s)
+		# Density pass: floor art inside the walkable area + props outside the bounds
+		StageDressingScript.dress(self, root, matte, metal, glass, layout, s)
+	else:
+		EnvTiersScript.build(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal)
 
 	# Commit batched static meshes (strictly 3 ArrayMeshes)
 	_spawn_mesh(root, "WorldMatteMesh", matte.commit(), _mat_matte, true)
@@ -255,8 +244,11 @@ func _build_stage_1(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, 
 	_build_ful_cart(root, matte, metal, glass, layout["cart_pos"], str(layout["sign_cart"]), true, _last_assembly_tier)
 	_build_pan_stand(matte, metal, layout["taameya_pos"], _last_taameya_tier)
 
-	# Tables & stools from StageLayouts
+	# Tables & stools from StageLayouts (2 round tables matching stage1.png)
 	_build_tables_and_stools(matte, layout["tables"], false)
+
+	# Green-and-white striped sidewalk umbrella (#466E5A / #E4D9C2) next to cart & tables
+	_add_striped_umbrella(matte, metal, Vector3(3.15, 0.12, -5.85), 1.35, 2.65)
 
 	# Potted plant in back-left corner
 	_add_plant(matte, Vector3(-6.0, 0.12, -6.6), 1.1)
@@ -1045,9 +1037,13 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 		wc.remove_child(child)
 		child.queue_free()
 
+	var stage_num: int = int(layout["stage"])
+	if stage_num >= 2:
+		_rebuild_tier_shop_collision(wc, layout)
+		return
+
 	var bmin: Vector2 = layout["bounds_min_xz"]
 	var bmax: Vector2 = layout["bounds_max_xz"]
-	var stage_num: int = int(layout["stage"])
 
 	var wall_span_x: float = (bmax.x - bmin.x) + 6.0
 	var wall_span_z: float = (bmax.y - bmin.y) + 6.0
@@ -1085,6 +1081,110 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	for ci: int in range(clusters.size()):
 		var cc: Vector3 = clusters[ci]
 		_add_collider(wc, "ClusterCollider_%d" % ci, Vector3(2.15, 1.05, 1.30), Vector3(cc.x + 0.25, 0.52, cc.z - 0.36))
+
+
+func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
+	var tier: int = int(layout.get("tier", 2))
+	var spec: Dictionary = StageLayoutsScript.get_tier_spec(tier)
+	var half_w: float = float(spec["half_w"])
+	var width: float = float(spec["width"])
+	var kitchen_d: float = float(spec["kitchen_d"])
+	var rd: float = float(spec["rd"])
+	var zd: float = float(spec["zd"])
+	var dining_d: float = float(spec["dining_d"])
+	var z_front: float = float(spec["z_front"])
+	var corridor_half: float = float(spec["corridor_half"])
+	var door_w: float = float(spec["door_w"])
+	var z_back: float = StageLayoutsScript.KITCHEN_BACK_Z
+	var room_w: float = half_w - corridor_half
+
+	# Outer shop walls (back, left, right)
+	_add_collider(wc, "BackWallCollider", Vector3(width + 0.6, 3.0, 0.4), Vector3(0.0, 1.5, z_back - 0.12))
+	_add_collider(wc, "LeftWallCollider", Vector3(0.4, 3.0, kitchen_d + dining_d + 0.6), Vector3(-half_w - 0.12, 1.5, (z_back + z_front) * 0.5))
+	_add_collider(wc, "RightWallCollider", Vector3(0.4, 3.0, kitchen_d + dining_d + 0.6), Vector3(half_w + 0.12, 1.5, (z_back + z_front) * 0.5))
+
+	# Front wall with 3.0m OPEN door gap (x in [-1.50, +1.50])
+	var front_seg_w: float = half_w - 1.50
+	_add_collider(wc, "FrontWallLeft", Vector3(front_seg_w, 2.0, 0.24), Vector3(-1.50 - front_seg_w * 0.5, 1.0, z_front))
+	_add_collider(wc, "FrontWallRight", Vector3(front_seg_w, 2.0, 0.24), Vector3(1.50 + front_seg_w * 0.5, 1.0, z_front))
+
+	# Sidewalk outer perimeter bounds (so player can walk through front door onto sidewalk)
+	_add_collider(wc, "SidewalkFrontBound", Vector3(width + 2.0, 2.0, 0.5), Vector3(0.0, 1.0, z_front + 2.15))
+	_add_collider(wc, "SidewalkLeftBound", Vector3(0.5, 2.0, 2.4), Vector3(-half_w - 0.45, 1.0, z_front + 1.0))
+	_add_collider(wc, "SidewalkRightBound", Vector3(0.5, 2.0, 2.4), Vector3(half_w + 0.45, 1.0, z_front + 1.0))
+
+	# Kitchen partitions between rooms (0.45m low walls)
+	for div_i: int in [1, 2]:
+		var pz: float = z_back + rd * float(div_i)
+		_add_collider(wc, "PartLeft_%d" % div_i, Vector3(room_w, 1.6, 0.16), Vector3(-(corridor_half + room_w * 0.5), 0.8, pz))
+		_add_collider(wc, "PartRight_%d" % div_i, Vector3(room_w, 1.6, 0.16), Vector3(corridor_half + room_w * 0.5, 0.8, pz))
+
+	# Corridor inner wall piers (leave every room's doorway open!)
+	for row_i: int in range(3):
+		var z0: float = z_back + rd * float(row_i)
+		var z1: float = z0 + rd
+		var stub_len: float = maxf(0.18, (rd - door_w) * 0.5)
+		for side: float in [-1.0, 1.0]:
+			var tag: String = "L" if side < 0.0 else "R"
+			_add_collider(wc, "CorrPier_%s%d_A" % [tag, row_i], Vector3(0.18, 1.8, stub_len), Vector3(side * corridor_half, 0.9, z0 + stub_len * 0.5))
+			_add_collider(wc, "CorrPier_%s%d_B" % [tag, row_i], Vector3(0.18, 1.8, stub_len), Vector3(side * corridor_half, 0.9, z1 - stub_len * 0.5))
+
+	# Corridor mouth: dividing walls + «تسليم أكل» counter (walk-through x in [-0.075, +corridor_half] stays OPEN!)
+	_add_collider(wc, "MouthWallLeft", Vector3(room_w, 1.8, 0.18), Vector3(-(corridor_half + room_w * 0.5), 0.9, zd))
+	_add_collider(wc, "MouthWallRight", Vector3(room_w, 1.8, 0.18), Vector3(corridor_half + room_w * 0.5, 0.9, zd))
+	_add_collider(wc, "HandoffCounterCollider", Vector3(1.75, 1.6, 0.64), Vector3(-0.95, 0.8, zd))
+
+	# Core station colliders inside their rooms
+	var cart_pos: Vector3 = layout["cart_pos"]
+	var bakery_pos: Vector3 = layout["bakery_pos"]
+	var taameya_pos: Vector3 = layout["taameya_pos"]
+	_add_collider(wc, "CartCollider", Vector3(2.2, 2.0, 1.0), Vector3(cart_pos.x, 1.0, cart_pos.z))
+	_add_collider(wc, "BakeryCollider", Vector3(1.1, 1.5, 1.1), Vector3(bakery_pos.x, 0.75, bakery_pos.z))
+	_add_collider(wc, "PanStandCollider", Vector3(1.1, 1.5, 1.1), Vector3(taameya_pos.x, 0.75, taameya_pos.z))
+
+	# Extra station colliders (only when unlocked)
+	var extra_cfg: Dictionary = layout.get("extra_stations", {})
+	for kind: String in ["egg", "potato", "pickles", "platter", "delivery"]:
+		if EnvTiersScript.is_room_open(kind) and extra_cfg.has(kind):
+			var ed: Dictionary = extra_cfg[kind]
+			if ed.has("pos") and ed["pos"] is Vector3:
+				var ep: Vector3 = ed["pos"]
+				_add_collider(wc, "ExtraCol_%s" % kind, Vector3(0.95, 1.4, 0.85), Vector3(ep.x, 0.7, ep.z))
+
+	# Tables
+	var tables: Array = layout["tables"]
+	for i: int in range(tables.size()):
+		var t_dict: Dictionary = tables[i]
+		var tc: Vector3 = t_dict["center"]
+		var is_vip: bool = bool(t_dict.get("is_vip", false))
+		var t_size: Vector3 = Vector3(1.48, 1.2, 0.94) if is_vip else Vector3(1.18, 1.2, 1.18)
+		_add_collider(wc, "TableCollider_%d" % i, t_size, Vector3(tc.x, 0.6, tc.z))
+
+	if tier == 5:
+		var vip_z: float = zd + 9.10
+		for mx: float in [-3.40, 3.40]:
+			_add_collider(wc, "MashrabiyaCol_%d" % int(signf(mx)), Vector3(0.18, 1.5, 1.30), Vector3(mx, 0.75, vip_z))
+
+
+func _add_striped_umbrella(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, radius: float, height: float) -> void:
+	metal.add_cylinder_grounded(0.035, 0.045, height, 6, C_WOOD_DARK, Transform3D(Basis.IDENTITY, origin))
+	metal.add_cylinder_grounded(0.24, 0.28, 0.06, 8, C_IRON, Transform3D(Basis.IDENTITY, origin))
+	var top := origin + Vector3(0.0, height, 0.0)
+	var segs: int = 8
+	var c_green := Color("#466E5A")
+	var c_cream := Color("#E4D9C2")
+	for i: int in range(segs):
+		var a0: float = TAU * float(i) / float(segs)
+		var a1: float = TAU * float(i + 1) / float(segs)
+		var p0 := top + Vector3(cos(a0) * radius, -0.34, sin(a0) * radius)
+		var p1 := top + Vector3(cos(a1) * radius, -0.34, sin(a1) * radius)
+		var col: Color = c_green if (i % 2 == 0) else c_cream
+		matte.add_tri_double(top + Vector3(0.0, 0.08, 0.0), p1, p0, col)
+		# Small valance drop along each wedge edge
+		var d0 := p0 + Vector3(0.0, -0.14, 0.0)
+		var d1 := p1 + Vector3(0.0, -0.14, 0.0)
+		matte.add_tri_double(p0, p1, d1, col)
+		matte.add_tri_double(p0, d1, d0, col)
 
 
 func _add_collider(parent: StaticBody3D, col_name: String, box_size: Vector3, pos: Vector3) -> void:

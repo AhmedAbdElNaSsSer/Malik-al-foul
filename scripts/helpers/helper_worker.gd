@@ -157,22 +157,23 @@ func configure_for_stage(stage_num: int, layout: Dictionary) -> void:
 	_delivery_pos = Vector3(deliv_pos.x, 0.0, deliv_pos.z + 1.25)
 	_delivery_exit_pos = Vector3(street_exit.x + 2.6, 0.0, street_exit.z + 0.8)
 
+	var helper_homes: Dictionary = layout.get("helper_homes", {})
 	match role:
 		"shop_boy":
-			_home_pos = Vector3(cooking_pos.x - 1.5, 0.0, cooking_pos.z + 2.4)
+			_home_pos = helper_homes.get("shop_boy", Vector3(cooking_pos.x - 1.5, 0.0, cooking_pos.z + 2.4))
 			_home_yaw = 0.0
 		"server":
-			_home_pos = Vector3(cooking_pos.x + 1.3, 0.0, cooking_pos.z + 2.5)
-			_home_yaw = 0.35
+			_home_pos = helper_homes.get("server", Vector3(cooking_pos.x + 1.3, 0.0, cooking_pos.z + 2.5))
+			_home_yaw = 0.0 if int(layout.get("tier", 1)) >= 2 else 0.35
 		"waiter":
 			_build_waiter_patrol(layout)
 			_home_pos = _patrol_points[0] if _patrol_points.size() > 0 else Vector3(3.4, 0.0, -2.5)
 			_home_yaw = 0.6
 		"manager_bakery":
-			_home_pos = Vector3(bakery_pos.x + 1.35, 0.0, bakery_pos.z + 0.15)
+			_home_pos = helper_homes.get("manager_bakery", Vector3(bakery_pos.x + 1.35, 0.0, bakery_pos.z + 0.15))
 			_home_yaw = -1.45
 		"manager_cart":
-			_home_pos = Vector3(cooking_pos.x + 1.75, 0.0, cooking_pos.z + 0.15)
+			_home_pos = helper_homes.get("manager_cart", Vector3(cooking_pos.x + 1.75, 0.0, cooking_pos.z + 0.15))
 			_home_yaw = -1.45
 		"manager_kitchen":
 			var potato_stand := Vector3(-4.8, 0.0, -2.8)
@@ -180,13 +181,13 @@ func configure_for_stage(stage_num: int, layout: Dictionary) -> void:
 				var pd: Dictionary = extra_cfg["potato"]
 				if pd.has("standing") and pd["standing"] is Vector3:
 					potato_stand = pd["standing"]
-			_home_pos = Vector3(potato_stand.x + 0.65, 0.0, potato_stand.z + 1.95)
+			_home_pos = helper_homes.get("manager_kitchen", Vector3(potato_stand.x + 0.65, 0.0, potato_stand.z + 1.95))
 			_home_yaw = -1.35
 		"delivery_rider":
 			_home_pos = _delivery_pos
 			_home_yaw = atan2(_delivery_exit_pos.x - _delivery_pos.x, _delivery_exit_pos.z - _delivery_pos.z)
 		"branch_manager":
-			_home_pos = Vector3(3.4, 0.0, 2.0)
+			_home_pos = helper_homes.get("branch_manager", Vector3(3.4, 0.0, 2.0))
 			_home_yaw = -0.65
 
 	if _active:

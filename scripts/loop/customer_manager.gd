@@ -39,6 +39,7 @@ var _stool_occupants: Array[CustomerScript] = []
 
 var _counter_slots: Array[Vector3] = DEFAULT_COUNTER_SLOTS.duplicate()
 var _counter_serve_spot: Vector3 = DEFAULT_COUNTER_SERVE_SPOT
+var _counter_serve_radius: float = COUNTER_SERVE_RADIUS
 var _counter_yaw: float = DEFAULT_COUNTER_YAW
 var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
@@ -199,7 +200,7 @@ func update_zones() -> void:
 		return
 	var loop_node := _get_loop()
 	if loop_node != null and loop_node.has_method("register_zone"):
-		loop_node.call("register_zone", "counter_serve", _counter_serve_spot, COUNTER_SERVE_RADIUS)
+		loop_node.call("register_zone", "counter_serve", _counter_serve_spot, _counter_serve_radius)
 
 
 func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
@@ -224,6 +225,7 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 		]
 
 	_counter_serve_spot = layout.get("counter_serve_spot", layout.get("counter_serve_pos", DEFAULT_COUNTER_SERVE_SPOT))
+	_counter_serve_radius = float(layout.get("counter_serve_radius", COUNTER_SERVE_RADIUS))
 	_counter_yaw = float(layout.get("counter_yaw", DEFAULT_COUNTER_YAW))
 	_street_entry = layout.get("street_entry", DEFAULT_STREET_ENTRY)
 	_street_exit = layout.get("street_exit", DEFAULT_STREET_EXIT)
@@ -462,7 +464,7 @@ func _find_free_stool() -> int:
 func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
 	var stool_pos := _stool_positions[stool_idx]
 	var t_idx := _stool_table_indices[stool_idx]
-	if t_idx == 0:
+	if t_idx == 0 and _stage_num == 1:
 		var pts: Array[Vector3] = [_table_approach]
 		var local_s := stool_idx % 3
 		if local_s == 1:
@@ -483,7 +485,7 @@ func _build_exit_path(stool_idx: int) -> Array[Vector3]:
 	if stool_idx < 0 or stool_idx >= _stool_positions.size():
 		return [_street_exit]
 	var t_idx := _stool_table_indices[stool_idx]
-	if t_idx == 0:
+	if t_idx == 0 and _stage_num == 1:
 		var pts: Array[Vector3] = []
 		var local_s := stool_idx % 3
 		if local_s == 2:

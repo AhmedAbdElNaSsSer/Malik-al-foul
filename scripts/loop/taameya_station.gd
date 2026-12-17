@@ -32,6 +32,15 @@ func _exit_tree() -> void:
 		loop_node.call("unregister_zone", "taameya_side")
 
 
+func set_standing_offset(offset: Vector3) -> void:
+	standing_offset = offset
+	if _standing_marker != null:
+		_standing_marker.position = standing_offset
+	if _floor_ring != null:
+		_floor_ring.position = Vector3(standing_offset.x, 0.028 - global_position.y, standing_offset.z)
+	update_zones()
+
+
 func update_zones() -> void:
 	if not is_inside_tree():
 		return

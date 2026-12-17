@@ -109,11 +109,16 @@ func configure_for_stage(_stage_num: int, layout: Dictionary) -> void:
 	var cooking_pos: Vector3 = layout.get("cart_pos", layout.get("cooking_pos", Vector3(-1.6, 0.12, -5.6)))
 	var taameya_pos: Vector3 = layout.get("taameya_pos", Vector3(1.85, 0.12, -5.2))
 
-	_lane1_start = bakery_pos + Vector3(0.55, 0.92, -0.35)
-	_lane1_end = cooking_pos + Vector3(-1.12, 1.12, -0.30)
-
-	_lane2_start = taameya_pos + Vector3(-0.45, 0.96, -0.45)
-	_lane2_end = cooking_pos + Vector3(-0.14, 1.16, -0.48)
+	if int(layout.get("tier", 1)) >= 2:
+		_lane1_start = bakery_pos + Vector3(-0.55, 0.92, -0.15)
+		_lane1_end = cooking_pos + Vector3(0.75, 1.12, 0.15)
+		_lane2_start = taameya_pos + Vector3(-0.45, 0.96, -0.15)
+		_lane2_end = cooking_pos + Vector3(0.25, 1.16, 0.25)
+	else:
+		_lane1_start = bakery_pos + Vector3(0.55, 0.92, -0.35)
+		_lane1_end = cooking_pos + Vector3(-1.12, 1.12, -0.30)
+		_lane2_start = taameya_pos + Vector3(-0.45, 0.96, -0.45)
+		_lane2_end = cooking_pos + Vector3(-0.14, 1.16, -0.48)
 
 	_rebuild_lane_meshes(_lane1_start, _lane1_end, _lane1_matte, _lane1_metal, LoopMeshes.COL_CART_TEAL)
 	_rebuild_lane_meshes(_lane2_start, _lane2_end, _lane2_matte, _lane2_metal, LoopMeshes.COL_COPPER)

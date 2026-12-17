@@ -247,19 +247,41 @@ func _apply_stage_layout(stage_num: int) -> void:
 
 	if bakery_station != null and layout.has("bakery_pos"):
 		bakery_station.global_position = layout["bakery_pos"]
-		if bakery_station.has_method("update_zones"):
+		var brot: float = float(layout.get("bakery_rot_y", 0.0))
+		bakery_station.rotation.y = brot
+		if bakery_station.has_method("set_standing_offset"):
+			if layout.has("bakery_standing") and layout["bakery_standing"] is Vector3:
+				var world_off: Vector3 = (layout["bakery_standing"] as Vector3) - bakery_station.global_position
+				var local_off: Vector3 = Basis(Vector3.UP, -brot) * world_off
+				bakery_station.call("set_standing_offset", Vector3(local_off.x, -0.12, local_off.z))
+			else:
+				bakery_station.call("set_standing_offset", Vector3(0.05, -0.12, 1.65))
+		elif bakery_station.has_method("update_zones"):
 			bakery_station.call("update_zones")
 
 	if taameya_station != null and layout.has("taameya_pos"):
 		taameya_station.global_position = layout["taameya_pos"]
-		if taameya_station.has_method("update_zones"):
+		var trot: float = float(layout.get("taameya_rot_y", 0.0))
+		taameya_station.rotation.y = trot
+		if taameya_station.has_method("set_standing_offset"):
+			if layout.has("taameya_standing") and layout["taameya_standing"] is Vector3:
+				var world_off: Vector3 = (layout["taameya_standing"] as Vector3) - taameya_station.global_position
+				var local_off: Vector3 = Basis(Vector3.UP, -trot) * world_off
+				taameya_station.call("set_standing_offset", Vector3(local_off.x, -0.12, local_off.z))
+			else:
+				taameya_station.call("set_standing_offset", Vector3(0.15, -0.12, 1.35))
+		elif taameya_station.has_method("update_zones"):
 			taameya_station.call("update_zones")
 
 	if cooking_station != null:
 		var cpos: Variant = layout.get("cooking_pos", layout.get("cart_pos", null))
 		if cpos is Vector3:
 			cooking_station.global_position = cpos as Vector3
-		if cooking_station.has_method("update_zones"):
+		if layout.has("cart_compact_z") and cooking_station.has_method("set_zone_z_offset"):
+			cooking_station.call("set_zone_z_offset", float(layout["cart_compact_z"]))
+		elif cooking_station.has_method("reset_default_zones"):
+			cooking_station.call("reset_default_zones")
+		elif cooking_station.has_method("update_zones"):
 			cooking_station.call("update_zones")
 
 	if trash_bin != null and layout.has("trash_pos"):
@@ -280,12 +302,14 @@ func _apply_stage_layout(stage_num: int) -> void:
 				var d := cfg_val as Dictionary
 				if d.has("pos") and d["pos"] is Vector3:
 					st.global_position = d["pos"]
+				var erot: float = float(d.get("rot_y", 0.0))
+				st.rotation.y = erot
 				if d.has("standing_offset") and d["standing_offset"] is Vector3:
 					st.set_standing_offset(d["standing_offset"])
 				elif d.has("standing") and d["standing"] is Vector3:
-					st.set_standing_offset((d["standing"] as Vector3) - st.global_position)
-				if d.has("rot_y"):
-					st.rotation.y = float(d["rot_y"])
+					var world_off: Vector3 = (d["standing"] as Vector3) - st.global_position
+					var local_off: Vector3 = Basis(Vector3.UP, -erot) * world_off
+					st.set_standing_offset(Vector3(local_off.x, -0.12, local_off.z))
 		elif layout.has(kind + "_pos") and layout[kind + "_pos"] is Vector3:
 			st.global_position = layout[kind + "_pos"]
 		st.refresh_unlock_state()
@@ -299,12 +323,14 @@ func _apply_stage_layout(stage_num: int) -> void:
 				var dd := d_val as Dictionary
 				if dd.has("pos") and dd["pos"] is Vector3:
 					_delivery_station.global_position = dd["pos"]
+				var drot: float = float(dd.get("rot_y", 0.0))
+				_delivery_station.rotation.y = drot
 				if dd.has("standing_offset") and dd["standing_offset"] is Vector3:
 					_delivery_station.set_standing_offset(dd["standing_offset"])
 				elif dd.has("standing") and dd["standing"] is Vector3:
-					_delivery_station.set_standing_world_pos(dd["standing"])
-				if dd.has("rot_y"):
-					_delivery_station.rotation.y = float(dd["rot_y"])
+					var world_off: Vector3 = (dd["standing"] as Vector3) - _delivery_station.global_position
+					var local_off: Vector3 = Basis(Vector3.UP, -drot) * world_off
+					_delivery_station.set_standing_offset(Vector3(local_off.x, 0.0, local_off.z))
 		_delivery_station.refresh_unlock_state()
 
 	if customer_manager != null and customer_manager.has_method("configure_for_stage"):

@@ -93,7 +93,7 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 
 
 func _apply_stage_layout(stage_num: int) -> void:
-	_current_stage = clampi(stage_num, 1, 10)
+	_current_stage = clampi(stage_num, 1, 16)
 	var layout: Dictionary = StageLayoutsScript.get_layout(_current_stage)
 
 	for role_id in WORKER_ROLES:
@@ -108,7 +108,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 func refresh_helpers() -> void:
 	var game := get_node_or_null("/root/Game")
 	if game != null and game.has_method("get_stage_number"):
-		_current_stage = clampi(int(game.call("get_stage_number")), 1, 10)
+		_current_stage = clampi(int(game.call("get_stage_number")), 1, 16)
 
 	for role_id in WORKER_ROLES:
 		var w: HelperWorkerScript = _workers.get(role_id, null)

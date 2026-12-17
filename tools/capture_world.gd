@@ -17,11 +17,11 @@ var _phase: int = 0
 func _initialize() -> void:
 	var env_stages: String = OS.get_environment("CAPTURE_STAGES")
 	if env_stages.is_empty():
-		for i in range(1, 11):
+		for i in range(1, 17):
 			_stages.append(i)
 	else:
 		for part in env_stages.split(","):
-			_stages.append(clampi(int(part), 1, 10))
+			_stages.append(clampi(int(part), 1, 16))
 	var p: String = OS.get_environment("CAPTURE_PREFIX")
 	if not p.is_empty():
 		_prefix = p
@@ -34,8 +34,25 @@ func _initialize() -> void:
 	_wait = 50
 
 
+func _close_open_modals() -> void:
+	for n in get_nodes_in_group("ui_modal"):
+		if n is CanvasItem and (n as CanvasItem).visible:
+			if n.has_method("close_drawer"):
+				n.call("close_drawer")
+			elif n.has_method("close"):
+				n.call("close")
+			else:
+				(n as CanvasItem).visible = false
+	if _main != null:
+		var hud: Node = _main.get_node_or_null("UI")
+		if hud != null and hud.has_method("close_all_modals"):
+			hud.call("close_all_modals")
+
+
 func _shot(label: String) -> void:
+	_close_open_modals()
 	await process_frame
+	_close_open_modals()
 	await process_frame
 	var img: Image = root.get_texture().get_image()
 	var path: String = ProjectSettings.globalize_path("res://logs/captures/%s_%s.png" % [_prefix, label])
@@ -55,6 +72,7 @@ func _process(_d: float) -> bool:
 	if _phase == 0:
 		if game != null and game.has_method("debug_jump_to_stage") and int(game.call("get_stage_number")) != s:
 			game.call("debug_jump_to_stage", s, 0)
+		_close_open_modals()
 		var pl_env: String = OS.get_environment("CAPTURE_PLAYER")
 		if not pl_env.is_empty():
 			var parts2: PackedStringArray = pl_env.split(",")
@@ -99,6 +117,17 @@ func _report_tris(s: int) -> void:
 			total += tris
 			parts.append("%s=%d" % [mesh_name.replace("World", "").replace("Mesh", ""), tris])
 	print("TRIS stage=%d total=%d %s" % [s, total, " ".join(parts)])
+	var mm_tris: int = 0
+	for child in art.get_children():
+		if child is MultiMeshInstance3D:
+			var mmi := child as MultiMeshInstance3D
+			if mmi.multimesh != null and mmi.multimesh.mesh != null:
+				var m_tris: int = 2
+				if mmi.multimesh.mesh is ArrayMesh and mmi.multimesh.mesh.get_surface_count() > 0:
+					m_tris = mmi.multimesh.mesh.surface_get_array_len(0) / 3
+				var inst_n: int = mmi.multimesh.visible_instance_count if mmi.multimesh.visible_instance_count >= 0 else mmi.multimesh.instance_count
+				mm_tris += m_tris * inst_n
+	print("TRIS_WITH_MM stage=%d static=%d mm=%d combined=%d" % [s, total, mm_tris, total + mm_tris])
 	for mesh_name in ["WorldMatteMesh", "WorldMetalMesh", "WorldGlassMesh"]:
 		var mi2: MeshInstance3D = art.get_node_or_null(mesh_name) as MeshInstance3D
 		if mi2 != null:

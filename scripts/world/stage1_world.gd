@@ -214,9 +214,26 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	_spawn_mesh(root, "WorldGlassMesh", glass.commit(), _mat_glass, false)
 
 	_rebuild_world_collision(layout, s)
+	_apply_tier_ambient(int(layout.get("tier", 1)))
 
 	if animate_transform and not Engine.is_editor_hint():
 		_play_transformation_effect(root)
+
+
+func _apply_tier_ambient(tier: int) -> void:
+	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we == null or we.environment == null:
+		return
+	var base_col := Color(0.95, 0.86, 0.75, 1.0)
+	if tier >= 5:
+		we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
+		we.environment.ambient_light_energy = 1.20
+	elif tier == 4:
+		we.environment.ambient_light_color = base_col.lerp(Color("#FFB46A"), 0.25)
+		we.environment.ambient_light_energy = 1.10
+	else:
+		we.environment.ambient_light_color = base_col
+		we.environment.ambient_light_energy = 0.85
 
 
 # ==============================================================================

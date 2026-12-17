@@ -63,3 +63,44 @@ $godot = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Mi
 - `--headless --path . --quit-after 120`: exit code `0`, zero `SCRIPT ERROR` or `ERROR:` lines.
 - Custom headless verification script (`verify_env_tiers.gd`): `VERIFY_SUMMARY passed=86 failed=0 total=86` (verified 16-stage tier mapping/table counts/layout keys, F1–F5 debug jump, `1080x1920` portrait framing for Tiers 2–5, open collision through walk-through/front door/6 room doorways, solid walls/counter, Tier 5 triangle count `12704 < 60000`, and `pad_completed` locked-to-open rebuild).
 - Note: `tests/flowtest.gd` and the other round-2/3 suites listed in `.agents/skills/run-tests/SKILL.md` are not present on `main` following the `a8f6066` rollback (`backup/round3-dbd4f65`).
+
+---
+
+# Part 2 — Render Parity, Camera Fitter, Detail Density & Capture Tool
+
+## What Was Done
+
+### 1. Orthographic Camera Fitter & Angle (`scripts/world/stage_layouts.gd`, `scripts/world/camera_rig.gd`)
+- Added `StageLayouts.fit_ortho_camera(half_w, z_back, z_front, wall_h = 2.2)` projecting the 8 shop footprint corners (`[-half_w, +half_w] x [0, 2.2] x [z_back, z_front]`) at `pitch = -54 deg`, `yaw = -10 deg` (`elevation_deg = 54.0`, `azimuth_deg = -10.0`) into the `540x960` HUD-safe box (`x 14..526, y 110..868`).
+- Updated `CameraRig` to switch Tiers 2–5 to `Camera3D.PROJECTION_ORTHOGONAL` (`KEEP_HEIGHT`), tweening `camera_ortho_size`, `elevation_deg`, `azimuth_deg`, `target_y`, and `camera_bias_xz` over `0.8 s` (`TRANS_SINE`, `EASE_IN_OUT`) on stage changes while preserving Tier 1 perspective alley framing.
+- Preserved player follow behavior when zooming in (`_current_zoom < 1.0`) by smoothly relaxing clamp bounds and look-ahead bias toward the player.
+
+### 2. Conveyor Belt & Delivery Stand Cleanup (`scripts/helpers/conveyor_belt.gd`, `scripts/world/stage_layouts.gd`, `scripts/loop/loop_meshes.gd`)
+- Hid `ConveyorBelt` lane meshes and item MultiMeshes for `tier >= 2` (`_sync_visual_visibility()`) while keeping belt transfer timers, slots, and buffer logic fully active.
+- Moved `delivery` (`pos` and `standing`) to `(deliv_x, 0.0, z_front + 0.95)` and `(deliv_x - 1.00, 0.0, z_front + 0.95)` with `rot_y = 0.0` (where `deliv_x = minf(half_w - 0.85, 3.45)`), keeping the stand, standing spot, and `DeliveryBaySpot` completely clear of the `3.0 m` front door gap `[-1.50, +1.50]`.
+- Compacted `LoopMeshes.build_delivery_station_mesh()` into a neat `0.86 x 0.66 m` green/cream/brass stand beside the doorway and shifted the right sidewalk vegetable stand to `x = minf(half_w - 0.72, 5.15)` in Tiers 4–5.
+
+### 3. Visual Detail & Triangle Density (`scripts/world/env_tiers.gd`, `scripts/world/stage1_world.gd`)
+- **Facade**: Added arched windows with stone arch surrounds, keystones, radial fanlight muntins, and 7-slat louvered green shutters; added stone cornice dentils, pilaster capitals, balcony scroll rings & corbels, scalloped awning tabs with iron support arms, and mounted the main shop sign cleanly on the front awning edge.
+- **Low walls & floors**: Added molded wall plinths, raised patterned dado tile bands, and cream caps; added patterned rosette dining cement tiles, geometric mosaic perimeter borders, high-res `512x128` diamond-medallion rugs, and Tier 5 polished marble with brass inlay lines.
+- **Rooms**: Added inlaid locked-room floor plaques with 3D padlocks, Latin-digit unlock prices (`6,500`, `14,000`, `24,000`, `96,000`), and RTL room labels (`غرفة ...`); enriched open rooms with lathed copper ful qidras, wall shelves, brass tea samovar + green juice press, potato fryer + burlap sacks, pickle barrels + tiered glass jars, multi-tier bread racks with loaves, and taameya batter bowls + oil tins.
+- **Furniture & lighting**: Upgraded MultiMesh round tables (cream marble tops across Tiers 2–5, lathed pedestals, 4-legged stools), VIP marble tables + 6 upholstered chairs, plate/cup clusters, lathed planters, ornate wall lanterns, Tier 5 carved mashrabiya crossbars, and Tier 4–5 `WorldEnvironment` warm ambient boosts (`#FFB46A` / `1.10` and `#FFC27A` / `1.20`) in `stage1_world.gd`.
+
+### 4. Capture Tool (`tools/capture_world.gd`)
+- Added `_close_open_modals()` using group `ui_modal` (`close_drawer` / `close` / `visible = false`) and `hud.close_all_modals()` before each capture without claiming offline earnings or granting coins.
+- Expanded `CAPTURE_STAGES` clamping and default range to `1..16`, and added `TRIS_WITH_MM` reporting for combined static + MultiMesh triangle counts.
+
+## Files Touched (Part 2)
+- `scripts/world/stage_layouts.gd`, `scripts/world/camera_rig.gd`, `scripts/world/env_tiers.gd`, `scripts/world/stage1_world.gd`
+- `scripts/helpers/conveyor_belt.gd`, `scripts/loop/loop_meshes.gd`
+- `tools/capture_world.gd`, `docs/tasks/014-5-tier-env-redesign.md`
+
+## Results (Headless Verification)
+- `--headless --path . --quit`: exit code `0`, zero errors.
+- `--headless --path . --quit-after 120`: exit code `0`, zero errors.
+- `--headless --path . --check-only --script tools/capture_world.gd`: exit code `0`.
+- `logs/tmp/verify_p2.gd` (`--headless --resolution 540x960`): `VERIFY_P2_SUMMARY passed=232 failed=0 total=232`:
+  - Stage 2 (Tier 2): `STATIC_TRIS=19980`, `MM_TRIS=5744`, `COMBINED=25724`, footprint projected to `X=[22..517]`, `Y=[182..791]` (540x960)
+  - Stage 4 (Tier 3): `STATIC_TRIS=20892`, `MM_TRIS=10544`, `COMBINED=31436`, `X=[21..518]`, `Y=[213..761]`
+  - Stage 6 (Tier 4): `STATIC_TRIS=24232`, `MM_TRIS=16948`, `COMBINED=41180`, `X=[20..519]`, `Y=[235..739]`
+  - Stages 8 & 16 (Tier 5): `STATIC_TRIS=24964`, `MM_TRIS=22676`, `COMBINED=47640`, `X=[20..520]`, `Y=[212..762]`

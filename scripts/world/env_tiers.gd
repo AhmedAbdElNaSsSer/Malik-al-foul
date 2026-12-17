@@ -100,7 +100,7 @@ static func build(
 	_build_ground_and_street(root, matte, spec, z_back)
 	_build_backdrop_facade(world, root, matte, metal, layout, spec, tier, z_back)
 	_build_floors(root, matte, spec, tier, z_back)
-	_build_kitchen_rooms_and_walls(world, root, matte, metal, glass, spec, tier, z_back, door_w)
+	_build_kitchen_rooms_and_walls(world, root, matte, metal, glass, spec, tier, s, z_back, door_w)
 	_build_corridor_mouth(world, root, matte, metal, tier, spec)
 	_build_dining_hall_walls_and_rug(world, root, matte, metal, spec, tier)
 	_build_sidewalk_and_exterior_props(root, matte, metal, spec, tier)
@@ -173,24 +173,33 @@ static func _build_backdrop_facade(
 	var fz_center: float = z_back - facade_d * 0.5 - 0.10
 	var front_face_z: float = z_back - 0.10
 
-	# Main limestone block + cornice + plinth
+	# Main limestone block + molded cornice + dentils + string courses + rusticated plinth
 	matte.add_box_grounded(Vector3(facade_w, facade_h, facade_d), C_STONE, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, fz_center)))
-	matte.add_box_grounded(Vector3(facade_w + 0.18, 0.20, facade_d + 0.18), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, facade_h, fz_center)))
-	matte.add_box_grounded(Vector3(facade_w + 0.12, 0.14, facade_d + 0.12), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(0.0, 3.85, fz_center)))
-	matte.add_box_grounded(Vector3(facade_w + 0.12, 0.14, facade_d + 0.12), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(0.0, 6.20, fz_center)))
+	matte.add_box_grounded(Vector3(facade_w + 0.14, 0.55, facade_d + 0.14), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, fz_center)))
+	matte.add_box_grounded(Vector3(facade_w + 0.22, 0.22, facade_d + 0.22), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, facade_h, fz_center)))
+	matte.add_box_grounded(Vector3(facade_w + 0.14, 0.14, facade_d + 0.14), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(0.0, 3.85, fz_center)))
+	matte.add_box_grounded(Vector3(facade_w + 0.14, 0.14, facade_d + 0.14), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(0.0, 6.20, fz_center)))
+
+	# Cornice dentils along top molding
+	var dentil_n: int = int(round(facade_w / 0.45))
+	for di: int in range(dentil_n + 1):
+		var dx: float = lerpf(-facade_w * 0.48, facade_w * 0.48, float(di) / float(dentil_n))
+		matte.add_box_grounded(Vector3(0.16, 0.12, 0.14), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(dx, facade_h - 0.12, front_face_z + 0.06)))
 
 	# Subtle stone wall texture overlay on the front face
 	var stone_tex: ImageTexture = _get_stone_tex("facade_stone", C_STONE, C_STONE_LIGHT, C_STONE_DARK)
 	_add_vertical_quad(root, "FacadeStoneTex", Vector3(0.0, facade_h * 0.5, front_face_z + 0.008), Vector2(facade_w, facade_h), 0.0, stone_tex, Vector2(facade_w / 3.0, facade_h / 3.0))
 
-	# Vertical stone pilasters
+	# Vertical stone pilasters with molded bases & capitals
 	var pilaster_count: int = 4 if tier <= 3 else 5
 	for i: int in range(pilaster_count):
 		var t: float = float(i) / float(pilaster_count - 1)
 		var px: float = lerpf(-facade_w * 0.46, facade_w * 0.46, t)
-		matte.add_box_grounded(Vector3(0.28, facade_h, 0.12), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(px, 0.0, front_face_z + 0.04)))
+		matte.add_box_grounded(Vector3(0.30, facade_h, 0.12), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(px, 0.0, front_face_z + 0.04)))
+		matte.add_box_grounded(Vector3(0.38, 0.28, 0.18), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(px, 3.62, front_face_z + 0.05)))
+		matte.add_box_grounded(Vector3(0.38, 0.24, 0.18), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(px, 5.96, front_face_z + 0.05)))
 
-	# Upper shuttered windows (2 rows x cols)
+	# Upper shuttered arched windows (2 rows x cols)
 	var win_cols: Array[float] = []
 	if tier <= 2:
 		win_cols = [-3.4, -1.15, 1.15, 3.4]
@@ -203,62 +212,106 @@ static func _build_backdrop_facade(
 		for wx: float in win_cols:
 			_add_facade_window(matte, Vector3(wx, row_y, front_face_z + 0.02))
 
-	# Ground-floor flanking shuttered windows outside kitchen width
+	# Ground-floor flanking arched shuttered windows outside kitchen width
 	for side_s: float in [-1.0, 1.0]:
 		_add_facade_window(matte, Vector3(side_s * (half_w + 0.72), 2.15, front_face_z + 0.02))
 
-	# Khedivial iron balcony across the 2nd floor
+	# Khedivial iron balcony across the 2nd floor (with stone brackets & scroll rings)
 	var bal_w: float = width + 0.6
 	var bal_y: float = 3.92
 	var bal_z: float = front_face_z + 0.36
-	matte.add_box_grounded(Vector3(bal_w, 0.12, 0.76), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y, bal_z)))
-	metal.add_box_grounded(Vector3(bal_w, 0.05, 0.05), C_IRON, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y + 0.74, front_face_z + 0.71)))
-	metal.add_box_grounded(Vector3(bal_w, 0.04, 0.04), C_IRON, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y + 0.14, front_face_z + 0.71)))
-	var post_n: int = int(round(bal_w / 0.38))
+	matte.add_box_grounded(Vector3(bal_w, 0.14, 0.78), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y, bal_z)))
+	matte.add_box_grounded(Vector3(bal_w + 0.06, 0.06, 0.82), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y + 0.10, bal_z)))
+	var corbel_n: int = maxi(4, int(round(bal_w / 1.8)))
+	for ci: int in range(corbel_n + 1):
+		var cx: float = lerpf(-bal_w * 0.45, bal_w * 0.45, float(ci) / float(corbel_n))
+		matte.add_box_grounded(Vector3(0.18, 0.24, 0.56), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(cx, bal_y - 0.24, front_face_z + 0.26)))
+	metal.add_box_grounded(Vector3(bal_w, 0.055, 0.055), C_IRON, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y + 0.76, front_face_z + 0.71)))
+	metal.add_box_grounded(Vector3(bal_w, 0.04, 0.04), C_IRON, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y + 0.60, front_face_z + 0.71)))
+	metal.add_box_grounded(Vector3(bal_w, 0.04, 0.04), C_IRON, Transform3D(Basis.IDENTITY, Vector3(0.0, bal_y + 0.16, front_face_z + 0.71)))
+	var post_n: int = int(round(bal_w / 0.34))
 	for p_i: int in range(post_n + 1):
 		var px: float = lerpf(-bal_w * 0.49, bal_w * 0.49, float(p_i) / float(post_n))
-		metal.add_box_grounded(Vector3(0.035, 0.66, 0.035), C_IRON, Transform3D(Basis.IDENTITY, Vector3(px, bal_y + 0.10, front_face_z + 0.71)))
+		metal.add_box_grounded(Vector3(0.032, 0.66, 0.032), C_IRON, Transform3D(Basis.IDENTITY, Vector3(px, bal_y + 0.12, front_face_z + 0.71)))
+		if p_i < post_n:
+			var next_px: float = lerpf(-bal_w * 0.49, bal_w * 0.49, float(p_i + 1) / float(post_n))
+			metal.add_torus(0.09, 0.016, 6, 8, TAU, C_IRON, Transform3D(Basis.IDENTITY, Vector3((px + next_px) * 0.5, bal_y + 0.42, front_face_z + 0.71)))
 
-	# Striped awning above the kitchen (#466E5A / #E4D9C2)
-	var awn_w: float = width - 0.20
-	var stripe_w: float = 0.42
-	var stripe_count: int = maxi(10, int(round(awn_w / stripe_w)))
+	# Striped awning above the kitchen (#466E5A / #E4D9C2) with scalloped valance & iron brackets
+	var awn_w: float = width - 0.10
+	var stripe_w: float = 0.36
+	var stripe_count: int = maxi(14, int(round(awn_w / stripe_w)))
 	var actual_sw: float = awn_w / float(stripe_count)
-	var awn_tilt := Basis(Vector3.RIGHT, 0.26)
-	var awn_y: float = 3.12
+	var awn_tilt := Basis(Vector3.RIGHT, 0.28)
+	var awn_y: float = 3.16
 	var awn_z: float = front_face_z + 0.68
 	for i: int in range(stripe_count):
 		var sx: float = -awn_w * 0.5 + actual_sw * (float(i) + 0.5)
 		var scol: Color = C_AWN_GREEN if (i % 2 == 0) else C_AWN_CREAM
-		matte.add_box_centered(Vector3(actual_sw + 0.005, 0.06, 1.38), scol, Transform3D(awn_tilt, Vector3(sx, awn_y, awn_z)))
-		# Scallop fringe triangles at front edge
-		var edge_y: float = awn_y - 0.18
-		var edge_z: float = front_face_z + 1.34
-		matte.add_box_centered(Vector3(actual_sw + 0.004, 0.16, 0.04), scol, Transform3D(Basis.IDENTITY, Vector3(sx, edge_y - 0.08, edge_z)))
+		matte.add_box_centered(Vector3(actual_sw + 0.005, 0.065, 1.42), scol, Transform3D(awn_tilt, Vector3(sx, awn_y, awn_z)))
+		# Scallop fringe tabs along front edge
+		var edge_y: float = awn_y - 0.19
+		var edge_z: float = front_face_z + 1.36
+		matte.add_box_centered(Vector3(actual_sw + 0.004, 0.14, 0.045), scol, Transform3D(Basis.IDENTITY, Vector3(sx, edge_y - 0.06, edge_z)))
+		matte.add_cylinder_centered(actual_sw * 0.48, actual_sw * 0.48, 0.045, 6, scol, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(sx, edge_y - 0.13, edge_z)))
+
+	# Support iron awning arms
+	for arm_i: int in range(4):
+		var ax: float = lerpf(-awn_w * 0.42, awn_w * 0.42, float(arm_i) / 3.0)
+		metal.add_tube_quadratic(
+			Vector3(ax, 2.55, front_face_z + 0.04),
+			Vector3(ax, 2.86, front_face_z + 0.68),
+			Vector3(ax, awn_y - 0.18, front_face_z + 1.32),
+			5, 0.025, 6, C_IRON
+		)
 
 	# Tier 4 & 5 awning gold fringe + sign brass frame
 	if tier >= 4:
-		metal.add_box_centered(Vector3(awn_w + 0.04, 0.055, 0.055), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, awn_y - 0.25, front_face_z + 1.36)))
+		metal.add_box_centered(Vector3(awn_w + 0.04, 0.05, 0.05), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, awn_y - 0.31, front_face_z + 1.38)))
 
-	# Main shop sign («ملك الفول» / «مطعم ملك الفول») mounted over awning center
-	var sign_w: float = minf(4.2, width * 0.46)
-	var sign_h: float = 0.92
-	var sign_pos := Vector3(0.0, 3.22, front_face_z + 0.95)
+	# Main shop sign («ملك الفول» / «مطعم ملك الفول») mounted clearly on the front edge of the awning
+	var sign_w: float = minf(4.4, width * 0.48)
+	var sign_h: float = 0.94
+	var sign_pos := Vector3(0.0, 3.18, front_face_z + 1.44)
 	var frame_col: Color = C_BRASS if tier >= 4 else C_SIGN_CREAM
 	var title_txt: String = str(layout.get("sign_street", "ملك الفول"))
 	var sub_txt: String = str(layout.get("sign_sub", "فول · طعمية · عيش"))
-	_add_sign_plaque(root, matte, metal if tier >= 4 else matte, sign_pos, Vector2(sign_w, sign_h), title_txt, sub_txt, 112, 42, C_SIGN_GREEN, frame_col, C_HANDOFF_TXT)
+	_add_sign_plaque(root, matte, metal if tier >= 4 else matte, sign_pos, Vector2(sign_w, sign_h), title_txt, sub_txt, 118, 44, C_SIGN_GREEN, frame_col, C_HANDOFF_TXT)
 
 
 static func _add_facade_window(matte: LowPolyBuilder, pos: Vector3) -> void:
-	matte.add_box_centered(Vector3(0.96, 1.32, 0.08), C_STONE_DARK, Transform3D(Basis.IDENTITY, pos))
-	matte.add_box_centered(Vector3(0.76, 1.12, 0.04), C_WIN_PANE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.0, 0.04)))
-	# Cross muntins
-	matte.add_box_centered(Vector3(0.04, 1.10, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.0, 0.05)))
-	matte.add_box_centered(Vector3(0.74, 0.04, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.12, 0.05)))
-	# Green shutters on both sides
+	var arch_y: float = 0.42
+	var arch_r: float = 0.38
+	# Stone sill & side jambs + arched lintel surround
+	matte.add_box_centered(Vector3(1.06, 0.10, 0.14), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.62, 0.03)))
+	matte.add_box_centered(Vector3(0.11, 1.00, 0.09), C_STONE_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(-0.43, -0.08, 0.01)))
+	matte.add_box_centered(Vector3(0.11, 1.00, 0.09), C_STONE_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.43, -0.08, 0.01)))
+	# Stone arch surround & arched fanlight with higher segment detail
+	matte.add_torus(arch_r + 0.05, 0.06, 8, 14, PI, C_STONE_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, arch_y, 0.02)))
+	matte.add_box_centered(Vector3(0.14, 0.18, 0.12), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, arch_y + arch_r + 0.05, 0.04)))
+
+	# Dark glass pane (rectangular lower + arched upper fanlight)
+	matte.add_box_centered(Vector3(0.76, 0.98, 0.04), C_WIN_PANE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.07, 0.03)))
+	matte.add_cylinder_centered(arch_r, arch_r, 0.04, 14, C_WIN_PANE, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), pos + Vector3(0.0, arch_y, 0.03)))
+
+	# Cream muntins (vertical, horizontal & radial fanlight spokes)
+	matte.add_box_centered(Vector3(0.038, 1.32, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.08, 0.045)))
+	matte.add_box_centered(Vector3(0.76, 0.04, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.42, 0.045)))
+	matte.add_box_centered(Vector3(0.76, 0.035, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.06, 0.045)))
+	for spoke_a: float in [-0.65, 0.65]:
+		var s_rot := Basis(Vector3.FORWARD, spoke_a)
+		matte.add_box_centered(Vector3(0.03, arch_r, 0.05), C_AWN_CREAM, Transform3D(s_rot, pos + Vector3(sin(spoke_a) * arch_r * 0.48, arch_y + cos(spoke_a) * arch_r * 0.48, 0.045)))
+
+	# Louvered green shutters on both sides
 	for sd: float in [-1.0, 1.0]:
-		matte.add_box_centered(Vector3(0.30, 1.14, 0.06), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sd * 0.56, 0.0, 0.06)))
+		var sx: float = sd * 0.58
+		matte.add_box_centered(Vector3(0.05, 1.12, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx - 0.13, -0.02, 0.06)))
+		matte.add_box_centered(Vector3(0.05, 1.12, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx + 0.13, -0.02, 0.06)))
+		matte.add_box_centered(Vector3(0.31, 0.06, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx, 0.51, 0.06)))
+		matte.add_box_centered(Vector3(0.31, 0.06, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx, -0.55, 0.06)))
+		for sl_i: int in range(7):
+			var sy: float = lerpf(-0.42, 0.38, float(sl_i) / 6.0)
+			matte.add_box_centered(Vector3(0.24, 0.036, 0.05), C_SHUTTER, Transform3D(Basis(Vector3.RIGHT, 0.35), pos + Vector3(sx, sy, 0.06)))
 
 
 # ==============================================================================
@@ -277,11 +330,11 @@ static func _build_floors(root: Node3D, matte: LowPolyBuilder, spec: Dictionary,
 	var corridor_half: float = float(spec["corridor_half"])
 	var room_w: float = half_w - corridor_half
 
-	# Kitchen central corridor floor (warm cream checker)
-	var corr_tex: ImageTexture = _get_tile_tex("corr_tile", C_TILE_CREAM, Color("#D6C6A4"), C_GROUT, 8)
-	_add_floor_quad(root, "CorridorFloor", Vector3(0.0, 0.002, z_back + kitchen_d * 0.5), Vector2(corridor_w, kitchen_d), corr_tex, Vector2(corridor_w * 0.8, kitchen_d * 0.8))
+	# Kitchen central corridor floor (warm cream patterned cement tile)
+	var corr_tex: ImageTexture = _get_tile_tex("corr_tile_v2", C_TILE_CREAM, Color("#D6C6A4"), C_GROUT, 8)
+	_add_floor_quad(root, "CorridorFloor", Vector3(0.0, 0.002, z_back + kitchen_d * 0.5), Vector2(corridor_w, kitchen_d), corr_tex, Vector2(corridor_w * 0.85, kitchen_d * 0.85))
 
-	# 6 room floors (Open = station tile color; Locked = dark grey tile)
+	# 6 room floors (Open = patterned station cement tiles; Locked = dark grey patterned tiles)
 	var rooms: Array = _room_defs(z_back, rd)
 	for r_dict: Dictionary in rooms:
 		var side: float = float(r_dict["side"])
@@ -294,33 +347,33 @@ static func _build_floors(root: Node3D, matte: LowPolyBuilder, spec: Dictionary,
 		if opened:
 			var col_a: Color = r_dict["tile_a"]
 			var col_b: Color = r_dict["tile_b"]
-			tex = _get_tile_tex("rm_%s" % st_id, col_a, col_b, C_GROUT, 8)
+			tex = _get_dining_tile_tex("rm_p_%s" % st_id, col_b, col_a, C_GROUT, col_a.darkened(0.18))
 		else:
-			tex = _get_tile_tex("rm_locked", C_LOCK_FLOOR, C_LOCK_FLOOR_ALT, Color("#3B3D3F"), 8)
-		_add_floor_quad(root, "RoomFloor_%s" % st_id, Vector3(rx, 0.002, rz), Vector2(room_w, rd), tex, Vector2(room_w * 0.85, rd * 0.85))
+			tex = _get_dining_tile_tex("rm_locked_p", C_LOCK_FLOOR, C_LOCK_FLOOR_ALT, Color("#3B3D3F"), Color("#434548"))
+		_add_floor_quad(root, "RoomFloor_%s" % st_id, Vector3(rx, 0.002, rz), Vector2(room_w, rd), tex, Vector2(room_w * 1.1, rd * 1.1))
 
-	# Dining hall floor
+	# Dining hall floor + geometric patterned perimeter border
 	var dining_center_z: float = zd + dining_d * 0.5
+	var border_w: float = 0.34
 	if tier >= 5:
-		var marble_tex: ImageTexture = _get_marble_tex("t5_marble", C_MARBLE, C_MARBLE_VEIN, C_BRASS)
-		_add_floor_quad(root, "DiningFloor", Vector3(0.0, 0.002, dining_center_z), Vector2(width, dining_d), marble_tex, Vector2(width * 0.35, dining_d * 0.35))
-		# Brass inlay strips + teal/gold perimeter border
-		var border_t: float = 0.24
-		matte.add_box_grounded(Vector3(width - 0.3, 0.005, border_t), C_TEAL_VIP, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.001, zd + 0.22)))
-		matte.add_box_grounded(Vector3(width - 0.3, 0.005, border_t), C_TEAL_VIP, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.001, z_front - 0.22)))
-		matte.add_box_grounded(Vector3(border_t, 0.005, dining_d - 0.3), C_TEAL_VIP, Transform3D(Basis.IDENTITY, Vector3(-half_w + 0.22, 0.001, dining_center_z)))
-		matte.add_box_grounded(Vector3(border_t, 0.005, dining_d - 0.3), C_TEAL_VIP, Transform3D(Basis.IDENTITY, Vector3(half_w - 0.22, 0.001, dining_center_z)))
-		# Gold inner inlay line
-		matte.add_box_grounded(Vector3(width - 0.8, 0.006, 0.05), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.001, zd + 0.42)))
-		matte.add_box_grounded(Vector3(width - 0.8, 0.006, 0.05), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.001, z_front - 0.42)))
+		var marble_tex: ImageTexture = _get_marble_tex("t5_marble_v2", Color("#EAE4D8"), C_MARBLE_VEIN, C_BRASS)
+		_add_floor_quad(root, "DiningFloor", Vector3(0.0, 0.002, dining_center_z), Vector2(width, dining_d), marble_tex, Vector2(width * 0.38, dining_d * 0.38))
+		var b_tex5: ImageTexture = _get_border_tile_tex("border_t5", C_TEAL_VIP, C_GOLD, C_CRIMSON, C_MARBLE)
+		_add_floor_quad(root, "DiningBorderN", Vector3(0.0, 0.004, zd + border_w * 0.5 + 0.08), Vector2(width - 0.16, border_w), b_tex5, Vector2((width - 0.16) * 2.2, 1.0))
+		_add_floor_quad(root, "DiningBorderS", Vector3(0.0, 0.004, z_front - border_w * 0.5 - 0.08), Vector2(width - 0.16, border_w), b_tex5, Vector2((width - 0.16) * 2.2, 1.0))
+		_add_floor_quad(root, "DiningBorderW", Vector3(-half_w + border_w * 0.5 + 0.08, 0.004, dining_center_z), Vector2(border_w, dining_d - 0.16), b_tex5, Vector2(1.0, (dining_d - 0.16) * 2.2))
+		_add_floor_quad(root, "DiningBorderE", Vector3(half_w - border_w * 0.5 - 0.08, 0.004, dining_center_z), Vector2(border_w, dining_d - 0.16), b_tex5, Vector2(1.0, (dining_d - 0.16) * 2.2))
+		# Brass inlay lines inside marble floor
+		matte.add_box_grounded(Vector3(width - 1.0, 0.006, 0.045), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.001, zd + 0.54)))
+		matte.add_box_grounded(Vector3(width - 1.0, 0.006, 0.045), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.001, z_front - 0.54)))
 	else:
-		var din_tex: ImageTexture = _get_tile_tex("din_tile", C_TILE_CREAM, Color("#D8CAA8"), C_GROUT, 8)
-		_add_floor_quad(root, "DiningFloor", Vector3(0.0, 0.002, dining_center_z), Vector2(width, dining_d), din_tex, Vector2(width * 0.65, dining_d * 0.65))
-		# Subtle teal border strip around dining hall
-		var b_col: Color = C_RUG_TEAL
-		matte.add_box_grounded(Vector3(width - 0.2, 0.004, 0.16), b_col, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.001, zd + 0.18)))
-		matte.add_box_grounded(Vector3(0.16, 0.004, dining_d - 0.2), b_col, Transform3D(Basis.IDENTITY, Vector3(-half_w + 0.18, 0.001, dining_center_z)))
-		matte.add_box_grounded(Vector3(0.16, 0.004, dining_d - 0.2), b_col, Transform3D(Basis.IDENTITY, Vector3(half_w - 0.18, 0.001, dining_center_z)))
+		var din_tex: ImageTexture = _get_dining_tile_tex("din_rosette", Color("#E4D8BF"), Color("#CDBB99"), C_GROUT, C_TILE_TEAL)
+		_add_floor_quad(root, "DiningFloor", Vector3(0.0, 0.002, dining_center_z), Vector2(width, dining_d), din_tex, Vector2(width * 1.15, dining_d * 1.15))
+		var b_tex: ImageTexture = _get_border_tile_tex("border_std", C_RUG_TEAL, C_RUG_OCHRE, C_RUG_RED, C_TILE_CREAM)
+		_add_floor_quad(root, "DiningBorderN", Vector3(0.0, 0.004, zd + border_w * 0.5 + 0.08), Vector2(width - 0.16, border_w), b_tex, Vector2((width - 0.16) * 2.0, 1.0))
+		_add_floor_quad(root, "DiningBorderS", Vector3(0.0, 0.004, z_front - border_w * 0.5 - 0.08), Vector2(width - 0.16, border_w), b_tex, Vector2((width - 0.16) * 2.0, 1.0))
+		_add_floor_quad(root, "DiningBorderW", Vector3(-half_w + border_w * 0.5 + 0.08, 0.004, dining_center_z), Vector2(border_w, dining_d - 0.16), b_tex, Vector2(1.0, (dining_d - 0.16) * 2.0))
+		_add_floor_quad(root, "DiningBorderE", Vector3(half_w - border_w * 0.5 - 0.08, 0.004, dining_center_z), Vector2(border_w, dining_d - 0.16), b_tex, Vector2(1.0, (dining_d - 0.16) * 2.0))
 
 
 # ==============================================================================
@@ -364,6 +417,7 @@ static func _build_kitchen_rooms_and_walls(
 	glass: LowPolyBuilder,
 	spec: Dictionary,
 	tier: int,
+	stage_num: int,
 	z_back: float,
 	door_w: float
 ) -> void:
@@ -376,15 +430,15 @@ static func _build_kitchen_rooms_and_walls(
 	var trim_col: Color = C_GOLD if tier >= 5 else C_TILE_TEAL
 
 	# Outer kitchen walls (1.0m high low tiled walls)
-	_low_wall_x(matte, Vector3(0.0, 0.0, z_back), width + WALL_THICK, OUTER_KITCHEN_H, WALL_THICK, C_TILE_CREAM, C_STONE_DARK, trim_col)
-	_low_wall_z(matte, Vector3(-half_w, 0.0, z_back + kitchen_d * 0.5), kitchen_d, OUTER_KITCHEN_H, WALL_THICK, C_TILE_CREAM, C_STONE_DARK, trim_col)
-	_low_wall_z(matte, Vector3(half_w, 0.0, z_back + kitchen_d * 0.5), kitchen_d, OUTER_KITCHEN_H, WALL_THICK, C_TILE_CREAM, C_STONE_DARK, trim_col)
+	_low_wall_x(matte, Vector3(0.0, 0.0, z_back), width + WALL_THICK, OUTER_KITCHEN_H, WALL_THICK, C_TILE_CREAM, C_STONE_LIGHT, trim_col)
+	_low_wall_z(matte, Vector3(-half_w, 0.0, z_back + kitchen_d * 0.5), kitchen_d, OUTER_KITCHEN_H, WALL_THICK, C_TILE_CREAM, C_STONE_LIGHT, trim_col)
+	_low_wall_z(matte, Vector3(half_w, 0.0, z_back + kitchen_d * 0.5), kitchen_d, OUTER_KITCHEN_H, WALL_THICK, C_TILE_CREAM, C_STONE_LIGHT, trim_col)
 
 	# Room partition walls (0.45m high so camera sees clearly inside every room)
 	for div_i: int in [1, 2]:
 		var pz: float = z_back + rd * float(div_i)
-		_low_wall_x(matte, Vector3(-(corridor_half + room_w * 0.5), 0.0, pz), room_w, PART_WALL_H, PART_WALL_THICK, C_TILE_CREAM, C_STONE_DARK, trim_col)
-		_low_wall_x(matte, Vector3(corridor_half + room_w * 0.5, 0.0, pz), room_w, PART_WALL_H, PART_WALL_THICK, C_TILE_CREAM, C_STONE_DARK, trim_col)
+		_low_wall_x(matte, Vector3(-(corridor_half + room_w * 0.5), 0.0, pz), room_w, PART_WALL_H, PART_WALL_THICK, C_TILE_CREAM, C_STONE_LIGHT, trim_col)
+		_low_wall_x(matte, Vector3(corridor_half + room_w * 0.5, 0.0, pz), room_w, PART_WALL_H, PART_WALL_THICK, C_TILE_CREAM, C_STONE_LIGHT, trim_col)
 
 	# Corridor inner walls with doorway openings + room plaques + open/locked contents
 	var rooms: Array = _room_defs(z_back, rd)
@@ -397,14 +451,14 @@ static func _build_kitchen_rooms_and_walls(
 		var wall_x: float = side * corridor_half
 
 		# Doorway piers on back and front edges of room
-		_low_wall_z(matte, Vector3(wall_x, 0.0, z0 + stub_len * 0.5), stub_len, CORRIDOR_WALL_H, INNER_WALL_THICK, C_TILE_CREAM, C_STONE_DARK, trim_col)
-		_low_wall_z(matte, Vector3(wall_x, 0.0, z1 - stub_len * 0.5), stub_len, CORRIDOR_WALL_H, INNER_WALL_THICK, C_TILE_CREAM, C_STONE_DARK, trim_col)
+		_low_wall_z(matte, Vector3(wall_x, 0.0, z0 + stub_len * 0.5), stub_len, CORRIDOR_WALL_H, INNER_WALL_THICK, C_TILE_CREAM, C_STONE_LIGHT, trim_col)
+		_low_wall_z(matte, Vector3(wall_x, 0.0, z1 - stub_len * 0.5), stub_len, CORRIDOR_WALL_H, INNER_WALL_THICK, C_TILE_CREAM, C_STONE_LIGHT, trim_col)
 
 		# Flat green room sign plaque above the room's back pier/partition edge
 		var plaque_x: float = side * (corridor_half + 0.55)
-		var plaque_z: float = z0 + 0.12
+		var plaque_z: float = z0 + 0.14
 		var label_txt: String = str(r_dict["label"])
-		_add_sign_plaque(root, matte, metal if tier >= 4 else matte, Vector3(plaque_x, 1.02, plaque_z), Vector2(1.18, 0.34), label_txt, "", 54, 0, C_SIGN_GREEN, C_SIGN_CREAM, C_HANDOFF_TXT)
+		_add_sign_plaque(root, matte, metal if tier >= 4 else matte, Vector3(plaque_x, 1.04, plaque_z), Vector2(1.26, 0.36), label_txt, "", 60, 0, C_SIGN_GREEN, C_SIGN_CREAM, C_HANDOFF_TXT)
 
 		# Room contents: Locked look vs Open look
 		var st_id: String = str(r_dict["station_id"])
@@ -412,32 +466,131 @@ static func _build_kitchen_rooms_and_walls(
 		if is_room_open(st_id):
 			_build_open_room_props(matte, metal, glass, st_id, side, half_w, z0, z1, tier)
 		else:
-			_build_locked_room_marker(root, matte, metal, room_center, label_txt)
+			_build_locked_room_marker(root, matte, metal, room_center, st_id, label_txt, tier, stage_num)
 
 
-static func _build_locked_room_marker(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder, center: Vector3, _room_label: String) -> void:
-	# Flat dark pad frame on the floor
-	matte.add_box_grounded(Vector3(1.16, 0.018, 1.16), C_LOCK_PAD, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.002, 0.0)))
-	matte.add_box_grounded(Vector3(0.98, 0.022, 0.98), Color("#6E7073"), Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.003, 0.0)))
-	# Padlock icon resting flat on the center
-	metal.add_box_grounded(Vector3(0.34, 0.030, 0.28), C_BRASS_DARK, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.006, 0.08)))
-	metal.add_box_grounded(Vector3(0.22, 0.026, 0.06), C_MARBLE_VEIN, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.006, -0.14)))
-	metal.add_box_grounded(Vector3(0.06, 0.026, 0.14), C_MARBLE_VEIN, Transform3D(Basis.IDENTITY, center + Vector3(-0.08, 0.006, -0.08)))
-	metal.add_box_grounded(Vector3(0.06, 0.026, 0.14), C_MARBLE_VEIN, Transform3D(Basis.IDENTITY, center + Vector3(0.08, 0.006, -0.08)))
+static func _locked_room_price_text(st_id: String, tier: int, stage_num: int) -> String:
+	var cost: int = 0
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		var game := tree.root.get_node_or_null("Game")
+		if game != null and game.has_method("get_stage_pads") and game.has_method("pad_cost"):
+			var pads: Array = game.call("get_stage_pads", stage_num)
+			for p_var in pads:
+				if p_var is Dictionary:
+					var pd: Dictionary = p_var
+					if str(pd.get("station_unlock", "")) == st_id:
+						cost = int(game.call("pad_cost", str(pd.get("id", ""))))
+						break
+	if cost <= 0:
+		match st_id:
+			"egg":
+				cost = 6500
+			"potato":
+				cost = 14000
+			"pickles":
+				cost = 24000 if tier <= 2 else 96000
+			_:
+				cost = 6500
+	# Format with Latin digits and comma grouping (e.g. 6,500 / 14,000 / 24,000 / 96,000)
+	var s: String = str(cost)
+	var out: String = ""
+	var cnt: int = 0
+	for idx: int in range(s.length() - 1, -1, -1):
+		if cnt > 0 and cnt % 3 == 0:
+			out = "," + out
+		out = s[idx] + out
+		cnt += 1
+	return out
 
-	var lbl := Label3D.new()
-	lbl.text = "مغلق"
-	lbl.font = load(FONT_LABEL_PATH) if ResourceLoader.exists(FONT_LABEL_PATH) else null
-	lbl.font_size = 42
-	lbl.pixel_size = 0.0036
-	lbl.modulate = C_SIGN_CREAM
-	lbl.outline_size = 0
-	lbl.shaded = false
-	lbl.double_sided = false
-	lbl.text_direction = TextServer.DIRECTION_RTL
-	lbl.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-	lbl.position = center + Vector3(0.0, 0.032, 0.34)
-	root.add_child(lbl)
+
+static func _build_locked_room_marker(
+	root: Node3D,
+	matte: LowPolyBuilder,
+	metal: LowPolyBuilder,
+	center: Vector3,
+	st_id: String,
+	room_label: String,
+	tier: int,
+	stage_num: int
+) -> void:
+	# Inlaid padlock plaque on the dark floor matching stage2/stage3 renders
+	matte.add_box_grounded(Vector3(1.38, 0.018, 1.38), C_LOCK_PAD, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.002, 0.0)))
+	matte.add_box_grounded(Vector3(1.24, 0.021, 1.24), Color("#7B7E80"), Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.003, 0.0)))
+	matte.add_box_grounded(Vector3(1.10, 0.024, 1.10), Color("#D7CEBC"), Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.004, 0.0)))
+
+	# Detailed 3D padlock resting flat on upper part of plaque
+	var lock_c := center + Vector3(0.0, 0.028, -0.20)
+	metal.add_box_grounded(Vector3(0.32, 0.036, 0.25), Color("#5D6166"), Transform3D(Basis.IDENTITY, lock_c + Vector3(0.0, 0.0, 0.06)))
+	metal.add_torus(0.11, 0.026, 6, 8, PI, Color("#888C91"), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), lock_c + Vector3(0.0, 0.016, -0.05)))
+	metal.add_cylinder_grounded(0.032, 0.032, 0.042, 6, Color("#2D3033"), Transform3D(Basis.IDENTITY, lock_c + Vector3(0.0, 0.0, 0.07)))
+
+	var lbl_font: Font = load(FONT_LABEL_PATH) if ResourceLoader.exists(FONT_LABEL_PATH) else null
+	var price_lbl := Label3D.new()
+	price_lbl.text = _locked_room_price_text(st_id, tier, stage_num)
+	price_lbl.font = lbl_font
+	price_lbl.font_size = 54
+	price_lbl.pixel_size = 0.0036
+	price_lbl.modulate = Color("#2A211B")
+	price_lbl.outline_size = 0
+	price_lbl.shaded = false
+	price_lbl.double_sided = false
+	price_lbl.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	price_lbl.position = center + Vector3(0.0, 0.032, 0.14)
+	root.add_child(price_lbl)
+
+	var name_lbl := Label3D.new()
+	name_lbl.text = "غرفة %s" % room_label
+	name_lbl.font = lbl_font
+	name_lbl.font_size = 38
+	name_lbl.pixel_size = 0.0032
+	name_lbl.modulate = Color("#4A3D32")
+	name_lbl.outline_size = 0
+	name_lbl.shaded = false
+	name_lbl.double_sided = false
+	name_lbl.text_direction = TextServer.DIRECTION_RTL
+	name_lbl.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	name_lbl.position = center + Vector3(0.0, 0.032, 0.38)
+	root.add_child(name_lbl)
+
+
+static func _add_copper_qidra(metal: LowPolyBuilder, matte: LowPolyBuilder, pos: Vector3, scale_v: float, body_col: Color) -> void:
+	var profile: Array[Vector2] = [
+		Vector2(0.0, 0.0),
+		Vector2(0.11 * scale_v, 0.0),
+		Vector2(0.18 * scale_v, 0.14 * scale_v),
+		Vector2(0.17 * scale_v, 0.25 * scale_v),
+		Vector2(0.10 * scale_v, 0.34 * scale_v),
+		Vector2(0.13 * scale_v, 0.39 * scale_v),
+		Vector2(0.09 * scale_v, 0.42 * scale_v),
+		Vector2(0.0, 0.44 * scale_v),
+	]
+	metal.add_lathe(profile, 10, body_col, Transform3D(Basis.IDENTITY, pos))
+	metal.add_cylinder_grounded(0.14 * scale_v, 0.14 * scale_v, 0.025 * scale_v, 10, C_BRASS, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.35 * scale_v, 0.0)))
+	# Lid knob & ladle handle
+	metal.add_sphere(0.032 * scale_v, 6, 4, C_BRASS, Vector3.ONE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.46 * scale_v, 0.0)))
+	matte.add_box_centered(Vector3(0.025, 0.24 * scale_v, 0.025), C_WOOD_DARK, Transform3D(Basis(Vector3.FORWARD, 0.35), pos + Vector3(0.09 * scale_v, 0.44 * scale_v, 0.0)))
+
+
+static func _add_burlap_sack(matte: LowPolyBuilder, pos: Vector3, col: Color) -> void:
+	var profile: Array[Vector2] = [
+		Vector2(0.0, 0.0),
+		Vector2(0.17, 0.0),
+		Vector2(0.22, 0.14),
+		Vector2(0.18, 0.30),
+		Vector2(0.08, 0.38),
+		Vector2(0.13, 0.44),
+		Vector2(0.0, 0.42),
+	]
+	matte.add_lathe(profile, 8, col, Transform3D(Basis.IDENTITY, pos))
+	matte.add_cylinder_grounded(0.09, 0.09, 0.03, 8, C_WOOD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.36, 0.0)))
+
+
+static func _add_wall_shelf(matte: LowPolyBuilder, pos: Vector3, size_xz: Vector2, rot_y: float) -> void:
+	var xf := Transform3D(Basis(Vector3.UP, rot_y), pos)
+	matte.add_box_centered(Vector3(size_xz.x, 0.04, size_xz.y), C_WOOD_LIGHT, xf)
+	matte.add_box_centered(Vector3(0.05, 0.14, size_xz.y * 0.8), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(-size_xz.x * 0.38, -0.09, 0.0)))
+	matte.add_box_centered(Vector3(0.05, 0.14, size_xz.y * 0.8), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(size_xz.x * 0.38, -0.09, 0.0)))
 
 
 static func _build_open_room_props(
@@ -456,40 +609,117 @@ static func _build_open_room_props(
 
 	match st_id:
 		"assembly":
-			# Extra copper qidras & prep shelf along the outer left corner of Ful room
-			matte.add_box_grounded(Vector3(0.46, 0.72, 0.90), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z1 - 0.52)))
-			for k: int in range(2):
-				var qz: float = z1 - 0.72 + float(k) * 0.38
-				metal.add_cylinder_grounded(0.14, 0.11, 0.24, 8, accent, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.72, qz)))
-				metal.add_cylinder_grounded(0.10, 0.14, 0.08, 8, C_COPPER_DARK, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.96, qz)))
+			# Counter along outer left wall with 3 copper ful qidras, wall shelf & bean sack
+			var cnt_len: float = (z1 - z0) - 0.45
+			var z_mid: float = (z0 + z1) * 0.5
+			matte.add_box_grounded(Vector3(0.46, 0.68, cnt_len), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z_mid)))
+			matte.add_box_grounded(Vector3(0.50, 0.05, cnt_len + 0.04), C_MARBLE, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.68, z_mid)))
+			for k: int in range(3):
+				var qz: float = lerpf(z0 + 0.44, z1 - 0.44, float(k) / 2.0)
+				_add_copper_qidra(metal, matte, Vector3(wall_x, 0.73, qz), 0.92, accent)
+			# Wall shelf with spice bowls
+			_add_wall_shelf(matte, Vector3(side * (half_w - 0.20), 1.18, z_mid), Vector2(0.95, 0.22), PI * 0.5)
+			for j: int in range(3):
+				var jz: float = z_mid - 0.30 + float(j) * 0.30
+				matte.add_cylinder_grounded(0.06, 0.05, 0.14, 7, [C_TILE_RED, C_TILE_OCHRE, C_TILE_TEAL][j], Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.20), 1.20, jz)))
+			# Extra floor copper pot & bean sack in inner-back corner
+			_add_copper_qidra(metal, matte, Vector3(side * (half_w - 0.88), 0.0, z0 + 0.34), 1.10, C_COPPER_DARK)
+			_add_burlap_sack(matte, Vector3(wall_x + 0.48, 0.0, z1 - 0.36), Color("#B89766"))
 		"egg":
-			# Tea & juice samovar counter along the back corner of «شاي وعصير»
-			matte.add_box_grounded(Vector3(0.86, 0.68, 0.42), C_WOOD, Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.72), 0.0, z0 + 0.34)))
-			metal.add_cylinder_grounded(0.15, 0.12, 0.40, 8, C_BRASS, Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.90), 0.68, z0 + 0.34)))
-			metal.add_cone_centered(0.11, 0.14, 8, C_COPPER, Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.90), 1.15, z0 + 0.34)))
-			glass.add_cylinder_grounded(0.08, 0.07, 0.18, 6, Color(0.92, 0.55, 0.22, 0.75), Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.54), 0.68, z0 + 0.34)))
+			# Brass tea samovar counter along back-left + green cast-iron juice press + fruit crates
+			var z_mid: float = (z0 + z1) * 0.5
+			var cnt_x: float = side * (half_w - 0.34)
+			matte.add_box_grounded(Vector3(0.46, 0.68, 1.35), C_WOOD, Transform3D(Basis.IDENTITY, Vector3(cnt_x, 0.0, z_mid)))
+			matte.add_box_grounded(Vector3(0.50, 0.05, 1.40), C_SIGN_CREAM, Transform3D(Basis.IDENTITY, Vector3(cnt_x, 0.68, z_mid)))
+			# Ornate lathed brass samovar
+			var sam_pos := Vector3(cnt_x, 0.73, z0 + 0.46)
+			var sam_prof: Array[Vector2] = [
+				Vector2(0.0, 0.0), Vector2(0.14, 0.0), Vector2(0.09, 0.08),
+				Vector2(0.17, 0.24), Vector2(0.15, 0.36), Vector2(0.08, 0.44),
+				Vector2(0.11, 0.49), Vector2(0.06, 0.55), Vector2(0.0, 0.57),
+			]
+			metal.add_lathe(sam_prof, 10, C_BRASS, Transform3D(Basis.IDENTITY, sam_pos))
+			metal.add_torus(0.09, 0.018, 5, 8, TAU, C_COPPER, Transform3D(Basis.IDENTITY, sam_pos + Vector3(0.0, 0.28, 0.14)))
+			# Brass tray with tea glasses
+			metal.add_cylinder_grounded(0.18, 0.16, 0.025, 8, C_GOLD, Transform3D(Basis.IDENTITY, Vector3(cnt_x, 0.73, z_mid)))
+			for g_i: int in range(3):
+				glass.add_cylinder_grounded(0.032, 0.025, 0.10, 6, Color(0.88, 0.42, 0.16, 0.8), Transform3D(Basis.IDENTITY, Vector3(cnt_x + (float(g_i) - 1.0) * 0.06, 0.755, z_mid)))
+			# Green manual juice press on front corner of counter
+			var jp_pos := Vector3(cnt_x, 0.73, z1 - 0.46)
+			matte.add_box_grounded(Vector3(0.26, 0.06, 0.26), C_SHUTTER, Transform3D(Basis.IDENTITY, jp_pos))
+			matte.add_cylinder_grounded(0.03, 0.03, 0.38, 6, C_SHUTTER, Transform3D(Basis.IDENTITY, jp_pos + Vector3(0.0, 0.06, -0.07)))
+			metal.add_cylinder_grounded(0.09, 0.08, 0.16, 8, C_MARBLE_VEIN, Transform3D(Basis.IDENTITY, jp_pos + Vector3(0.0, 0.18, 0.02)))
+			metal.add_torus(0.10, 0.018, 5, 8, TAU, C_SHUTTER, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), jp_pos + Vector3(0.0, 0.46, 0.0)))
+			# Crate of oranges beside counter
+			matte.add_box_grounded(Vector3(0.36, 0.22, 0.36), C_WOOD_LIGHT, Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.86), 0.0, z1 - 0.34)))
+			for ok: int in range(4):
+				matte.add_sphere(0.055, 5, 4, Color("#E58528"), Vector3.ONE, Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.86) + (float(ok % 2) - 0.5) * 0.11, 0.23, z1 - 0.34 + (float(ok / 2) - 0.5) * 0.11)))
+			_add_wall_shelf(matte, Vector3(side * (half_w - 0.20), 1.24, z_mid), Vector2(1.0, 0.22), PI * 0.5)
 		"potato":
-			# Potato sacks & oil cans in corners of «بطاطس»
-			matte.add_box_grounded(Vector3(0.42, 0.36, 0.42), C_WOOD_LIGHT, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z0 + 0.34)))
-			matte.add_sphere(0.18, 6, 4, Color("#C69B56"), Vector3(1.1, 0.85, 1.0), Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.46, z0 + 0.34)))
-			metal.add_cylinder_grounded(0.13, 0.13, 0.34, 6, C_BRASS_DARK, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z1 - 0.34)))
+			# Potato fryer cabinet + oil vat + wire baskets + potato sacks & crates
+			var z_mid: float = (z0 + z1) * 0.5
+			matte.add_box_grounded(Vector3(0.48, 0.72, 1.20), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z_mid)))
+			metal.add_box_grounded(Vector3(0.44, 0.08, 0.90), C_MARBLE_VEIN, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.72, z_mid)))
+			# Deep fryer oil vat & 2 wire baskets
+			matte.add_box_grounded(Vector3(0.32, 0.04, 0.58), Color("#D89D32"), Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.80, z_mid)))
+			for bi: int in range(2):
+				var bz: float = z_mid - 0.15 + float(bi) * 0.30
+				metal.add_box_grounded(Vector3(0.22, 0.11, 0.20), C_IRON, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.82, bz)))
+				matte.add_sphere(0.07, 5, 4, Color("#E8B948"), Vector3(1.1, 0.6, 1.0), Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.86, bz)))
+			# Plump burlap potato sacks & oil can in corners
+			_add_burlap_sack(matte, Vector3(side * (half_w - 0.82), 0.0, z0 + 0.34), Color("#C69B56"))
+			_add_burlap_sack(matte, Vector3(side * (half_w - 0.42), 0.0, z0 + 0.34), Color("#B88B4A"))
+			metal.add_cylinder_grounded(0.13, 0.13, 0.36, 8, C_BRASS_DARK, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z1 - 0.30)))
+			_add_wall_shelf(matte, Vector3(side * (half_w - 0.20), 1.24, z_mid), Vector2(0.95, 0.22), PI * 0.5)
 		"pickles":
-			# Pickles wooden barrels & colorful jars in «مخلل وسلطة»
+			# Oak pickle barrels + tiered wooden rack with colorful glass pickle jars
+			var z_mid: float = (z0 + z1) * 0.5
 			for k: int in range(2):
-				var bx: float = side * (half_w - 0.48 - float(k) * 0.48)
-				matte.add_cylinder_grounded(0.19, 0.17, 0.52, 8, C_WOOD, Transform3D(Basis.IDENTITY, Vector3(bx, 0.0, z0 + 0.34)))
-				metal.add_cylinder_grounded(0.195, 0.195, 0.05, 8, C_IRON, Transform3D(Basis.IDENTITY, Vector3(bx, 0.14, z0 + 0.34)))
-				metal.add_cylinder_grounded(0.195, 0.195, 0.05, 8, C_IRON, Transform3D(Basis.IDENTITY, Vector3(bx, 0.38, z0 + 0.34)))
-			glass.add_cylinder_grounded(0.10, 0.10, 0.28, 6, Color(0.85, 0.35, 0.32, 0.72), Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z1 - 0.34)))
+				var bx: float = side * (half_w - 0.46 - float(k) * 0.48)
+				var barrel_prof: Array[Vector2] = [
+					Vector2(0.0, 0.0), Vector2(0.16, 0.0), Vector2(0.21, 0.26),
+					Vector2(0.16, 0.52), Vector2(0.0, 0.52),
+				]
+				matte.add_lathe(barrel_prof, 8, C_WOOD, Transform3D(Basis.IDENTITY, Vector3(bx, 0.0, z0 + 0.34)))
+				metal.add_cylinder_grounded(0.205, 0.205, 0.04, 8, C_IRON, Transform3D(Basis.IDENTITY, Vector3(bx, 0.14, z0 + 0.34)))
+				metal.add_cylinder_grounded(0.205, 0.205, 0.04, 8, C_IRON, Transform3D(Basis.IDENTITY, Vector3(bx, 0.36, z0 + 0.34)))
+			# Tiered jar shelf along right wall
+			matte.add_box_grounded(Vector3(0.40, 0.64, 1.05), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z_mid + 0.18)))
+			_add_wall_shelf(matte, Vector3(side * (half_w - 0.22), 1.08, z_mid + 0.18), Vector2(0.95, 0.24), PI * 0.5)
+			var jar_cols: Array[Color] = [Color(0.85, 0.26, 0.24, 0.8), Color(0.44, 0.72, 0.28, 0.8), Color(0.92, 0.68, 0.22, 0.8)]
+			for ji: int in range(6):
+				var jz: float = z_mid - 0.24 + float(ji % 3) * 0.30
+				var jy: float = 0.64 if ji < 3 else 1.10
+				var jx: float = wall_x if ji < 3 else side * (half_w - 0.22)
+				glass.add_cylinder_grounded(0.085, 0.085, 0.22, 7, jar_cols[ji % 3], Transform3D(Basis.IDENTITY, Vector3(jx, jy, jz)))
+				metal.add_cylinder_grounded(0.075, 0.075, 0.03, 7, C_BRASS, Transform3D(Basis.IDENTITY, Vector3(jx, jy + 0.22, jz)))
 		"bakery":
-			# Flour sacks & wooden dough bench in «عيش»
-			matte.add_box_grounded(Vector3(0.42, 0.52, 0.48), C_WOOD_LIGHT, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z0 + 0.36)))
-			matte.add_cylinder_grounded(0.18, 0.22, 0.38, 7, C_AWN_CREAM, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z1 - 0.36)))
+			# Two multi-tier wooden bread racks with golden baladi loaves + flour sacks + dough paddle
+			for rk_z: float in [z0 + 0.36, z1 - 0.36]:
+				var rx: float = side * (half_w - 0.42)
+				for post_dx: float in [-0.24, 0.24]:
+					matte.add_box_grounded(Vector3(0.05, 1.12, 0.05), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(rx + post_dx, 0.0, rk_z - 0.18)))
+					matte.add_box_grounded(Vector3(0.05, 1.12, 0.05), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(rx + post_dx, 0.0, rk_z + 0.18)))
+				for sh_y: float in [0.32, 0.66, 1.00]:
+					matte.add_box_grounded(Vector3(0.54, 0.04, 0.42), C_WOOD_LIGHT, Transform3D(Basis.IDENTITY, Vector3(rx, sh_y, rk_z)))
+					for lx: float in [-0.13, 0.13]:
+						matte.add_cylinder_grounded(0.11, 0.11, 0.035, 7, C_BREAD, Transform3D(Basis.IDENTITY, Vector3(rx + lx, sh_y + 0.04, rk_z)))
+			_add_burlap_sack(matte, Vector3(side * (half_w - 0.96), 0.0, z0 + 0.34), C_AWN_CREAM)
+			_add_burlap_sack(matte, Vector3(side * (half_w - 0.96), 0.0, z1 - 0.34), C_AWN_CREAM)
 		"taameya":
-			# Green herb bowls & oil tin in «طعمية»
-			matte.add_box_grounded(Vector3(0.42, 0.56, 0.48), C_WOOD, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z0 + 0.36)))
-			matte.add_cylinder_grounded(0.16, 0.12, 0.12, 7, Color("#567A34"), Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.56, z0 + 0.36)))
-			metal.add_box_grounded(Vector3(0.24, 0.32, 0.24), C_BRASS, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z1 - 0.34)))
+			# Wooden prep counter, large green taameya batter bowl, oil tins & herb crates
+			var z_mid: float = (z0 + z1) * 0.5
+			matte.add_box_grounded(Vector3(0.44, 0.58, 0.86), C_WOOD, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z0 + 0.52)))
+			var bowl_prof: Array[Vector2] = [
+				Vector2(0.0, 0.0), Vector2(0.12, 0.0), Vector2(0.20, 0.14), Vector2(0.18, 0.15), Vector2(0.0, 0.08)
+			]
+			matte.add_lathe(bowl_prof, 8, C_WOOD_LIGHT, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.58, z0 + 0.38)))
+			matte.add_sphere(0.15, 6, 4, Color("#4F7B32"), Vector3(1.0, 0.55, 1.0), Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.68, z0 + 0.38)))
+			metal.add_cylinder_grounded(0.12, 0.12, 0.24, 8, C_COPPER, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.58, z0 + 0.72)))
+			# Brass oil tins & herb crate in front corner
+			metal.add_box_grounded(Vector3(0.24, 0.34, 0.24), C_BRASS, Transform3D(Basis.IDENTITY, Vector3(wall_x, 0.0, z1 - 0.32)))
+			metal.add_box_grounded(Vector3(0.22, 0.30, 0.22), C_GOLD_DARK, Transform3D(Basis.IDENTITY, Vector3(side * (half_w - 0.68), 0.0, z1 - 0.32)))
+			_add_wall_shelf(matte, Vector3(side * (half_w - 0.20), 1.18, z_mid), Vector2(0.95, 0.22), PI * 0.5)
 
 
 # ==============================================================================
@@ -625,7 +855,19 @@ static func _add_mashrabiya_screen(root: Node3D, matte: LowPolyBuilder, metal: L
 	matte.add_box_grounded(Vector3(0.08, 1.28, 0.08), C_WOOD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.0, 0.62)))
 	matte.add_box_grounded(Vector3(0.08, 0.08, 1.32), C_WOOD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 1.22, 0.0)))
 	matte.add_box_grounded(Vector3(0.08, 0.14, 1.32), C_WOOD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.0, 0.0)))
-	metal.add_box_grounded(Vector3(0.10, 0.04, 1.34), C_GOLD, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 1.30, 0.0)))
+	# Carved corner pilasters on mashrabiya frame + filigree gold bosses
+	for sx: float in [-0.045, 0.045]:
+		metal.add_box_grounded(Vector3(0.025, 1.12, 0.025), C_GOLD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(sx, 0.08, -0.56)))
+		metal.add_box_grounded(Vector3(0.025, 1.12, 0.025), C_GOLD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(sx, 0.08, 0.56)))
+	metal.add_sphere(0.055, 6, 4, C_GOLD, Vector3.ONE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 1.38, -0.62)))
+	metal.add_sphere(0.055, 6, 4, C_GOLD, Vector3.ONE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 1.38, 0.62)))
+	# Finer wooden lattice crossbars inside mashrabiya frame for rich silhouette
+	for ri: int in range(5):
+		var rz: float = lerpf(-0.46, 0.46, float(ri) / 4.0)
+		matte.add_box_grounded(Vector3(0.03, 1.06, 0.03), C_WOOD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.14, rz)))
+	for ry: int in range(4):
+		var y_bar: float = lerpf(0.28, 1.06, float(ry) / 3.0)
+		matte.add_box_grounded(Vector3(0.03, 0.03, 1.18), C_WOOD_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, y_bar, 0.0)))
 
 	# Single alpha-scissor quad for latticework (2 tris)
 	var quad := QuadMesh.new()
@@ -654,32 +896,41 @@ static func _build_sidewalk_and_exterior_props(root: Node3D, matte: LowPolyBuild
 	var half_w: float = float(spec["half_w"])
 	var z_front: float = float(spec["z_front"])
 
-	# Wooden sidewalk bench on the left side of the entrance
+	# Slatted wooden sidewalk bench with iron armrests on the left side of the entrance
 	var bench_pos := Vector3(-minf(half_w - 1.2, 3.10), 0.0, z_front + 0.92)
-	matte.add_box_grounded(Vector3(1.36, 0.06, 0.44), C_WOOD, Transform3D(Basis.IDENTITY, bench_pos + Vector3(0.0, 0.42, 0.0)))
-	matte.add_box_grounded(Vector3(1.36, 0.34, 0.06), C_WOOD, Transform3D(Basis.IDENTITY, bench_pos + Vector3(0.0, 0.52, -0.20)))
-	for sx: float in [-0.56, 0.56]:
-		metal.add_box_grounded(Vector3(0.06, 0.42, 0.42), C_IRON, Transform3D(Basis.IDENTITY, bench_pos + Vector3(sx, 0.0, 0.0)))
+	for sl_z: float in [-0.12, 0.0, 0.12]:
+		matte.add_box_grounded(Vector3(1.38, 0.045, 0.10), C_WOOD, Transform3D(Basis.IDENTITY, bench_pos + Vector3(0.0, 0.42, sl_z)))
+	for bk_y: float in [0.54, 0.68]:
+		matte.add_box_grounded(Vector3(1.38, 0.10, 0.05), C_WOOD, Transform3D(Basis.IDENTITY, bench_pos + Vector3(0.0, bk_y, -0.20)))
+	for sx: float in [-0.58, 0.58]:
+		metal.add_box_grounded(Vector3(0.06, 0.44, 0.42), C_IRON, Transform3D(Basis.IDENTITY, bench_pos + Vector3(sx, 0.0, 0.0)))
+		metal.add_box_grounded(Vector3(0.05, 0.22, 0.36), C_IRON, Transform3D(Basis.IDENTITY, bench_pos + Vector3(sx, 0.44, -0.02)))
 
-	# Vegetable crate stand on the right sidewalk (clear of delivery at x=2.35)
-	var veg_pos := Vector3(minf(half_w - 0.55, 4.10), 0.0, z_front + 0.92)
+	# Vegetable crate stand on the right sidewalk (clear of delivery stand at x=3.45 in Tiers 4-5)
+	var veg_x: float = minf(half_w - 0.72, 5.15) if tier >= 4 else minf(half_w - 0.58, 4.10)
+	var veg_pos := Vector3(veg_x, 0.0, z_front + 0.92)
 	matte.add_box_grounded(Vector3(1.06, 0.56, 0.62), C_WOOD_DARK, Transform3D(Basis.IDENTITY, veg_pos))
 	matte.add_box_grounded(Vector3(1.12, 0.05, 0.68), C_WOOD_LIGHT, Transform3D(Basis.IDENTITY, veg_pos + Vector3(0.0, 0.56, 0.0)))
 	var crate_cols: Array[Color] = [Color("#C83E2B"), Color("#568238"), Color("#E09B32")]
 	for ci: int in range(3):
 		var cx: float = -0.34 + float(ci) * 0.34
 		matte.add_box_grounded(Vector3(0.30, 0.14, 0.44), C_WOOD, Transform3D(Basis.IDENTITY, veg_pos + Vector3(cx, 0.61, 0.0)))
-		for p_k: int in range(3):
-			matte.add_sphere(0.075, 5, 4, crate_cols[ci], Vector3.ONE, Transform3D(Basis.IDENTITY, veg_pos + Vector3(cx + (float(p_k) - 1.0) * 0.07, 0.77, 0.0)))
+		for p_k: int in range(4):
+			var px: float = (float(p_k % 2) - 0.5) * 0.11
+			var pz: float = (float(p_k / 2) - 0.5) * 0.14
+			matte.add_sphere(0.068, 6, 4, crate_cols[ci], Vector3.ONE, Transform3D(Basis.IDENTITY, veg_pos + Vector3(cx + px, 0.78, pz)))
 	_add_sign_plaque(root, matte, matte, veg_pos + Vector3(0.0, 0.98, 0.0), Vector2(0.76, 0.22), "خضار طازة", "", 36, 0, C_SIGN_GREEN, C_SIGN_CREAM, C_HANDOFF_TXT)
 
-	# Street lamps flanking the sidewalk outside the front corners
+	# Ornate street lamps flanking the sidewalk outside the front corners
 	for sd: float in [-1.0, 1.0]:
 		var lp_pos := Vector3(sd * (half_w + 0.65), 0.0, z_front + 1.50)
-		metal.add_cylinder_grounded(0.06, 0.09, 2.35, 6, C_IRON, Transform3D(Basis.IDENTITY, lp_pos))
-		metal.add_box_centered(Vector3(0.28, 0.06, 0.28), C_IRON, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.38, 0.0)))
-		matte.add_cylinder_grounded(0.12, 0.10, 0.24, 6, C_LANTERN_GLOW, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.41, 0.0)))
-		metal.add_cone_centered(0.16, 0.14, 6, C_IRON, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.72, 0.0)))
+		metal.add_cylinder_grounded(0.14, 0.20, 0.26, 8, C_IRON, Transform3D(Basis.IDENTITY, lp_pos))
+		metal.add_cylinder_grounded(0.055, 0.085, 2.35, 8, C_IRON, Transform3D(Basis.IDENTITY, lp_pos))
+		metal.add_torus(0.11, 0.022, 5, 8, TAU, C_IRON, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.24, 0.0)))
+		metal.add_box_centered(Vector3(0.30, 0.06, 0.30), C_IRON, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.38, 0.0)))
+		matte.add_cylinder_grounded(0.13, 0.10, 0.26, 6, C_LANTERN_GLOW, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.41, 0.0)))
+		metal.add_cone_centered(0.18, 0.16, 6, C_IRON, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.74, 0.0)))
+		metal.add_sphere(0.04, 6, 4, C_GOLD if tier >= 4 else C_IRON, Vector3.ONE, Transform3D(Basis.IDENTITY, lp_pos + Vector3(0.0, 2.84, 0.0)))
 
 
 # ==============================================================================
@@ -801,13 +1052,18 @@ static func _build_multimesh_props(
 
 static func _build_round_table_unit_mesh(tier: int) -> ArrayMesh:
 	var b := LowPolyBuilder.new()
-	var top_col: Color = C_MARBLE if tier >= 4 else C_WOOD_LIGHT
+	var top_col: Color = C_MARBLE
+	var rim_col: Color = C_GOLD if tier >= 5 else (C_BRASS if tier >= 4 else C_WOOD_LIGHT)
 	var leg_col: Color = C_WOOD_DARK
-	b.add_cylinder_grounded(0.56, 0.56, 0.06, 8, top_col, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.68, 0.0)))
-	b.add_cylinder_grounded(0.06, 0.08, 0.68, 6, leg_col, Transform3D.IDENTITY)
-	b.add_cylinder_grounded(0.28, 0.32, 0.05, 8, leg_col, Transform3D.IDENTITY)
-	if tier >= 5:
-		b.add_cylinder_grounded(0.58, 0.58, 0.025, 8, C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.665, 0.0)))
+	# Cream marble tabletop + molded rim + lathed pedestal + 4 splayed feet
+	b.add_cylinder_grounded(0.56, 0.56, 0.055, 16, top_col, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.68, 0.0)))
+	b.add_cylinder_grounded(0.58, 0.58, 0.03, 16, rim_col, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.655, 0.0)))
+	var ped_prof: Array[Vector2] = [
+		Vector2(0.0, 0.0), Vector2(0.28, 0.0), Vector2(0.24, 0.05),
+		Vector2(0.075, 0.12), Vector2(0.055, 0.34), Vector2(0.085, 0.44),
+		Vector2(0.06, 0.65), Vector2(0.0, 0.66),
+	]
+	b.add_lathe(ped_prof, 10, leg_col, Transform3D.IDENTITY)
 
 	var r_stool: float = 0.72
 	var offsets: Array[Vector3] = [
@@ -819,61 +1075,79 @@ static func _build_round_table_unit_mesh(tier: int) -> ArrayMesh:
 	for i: int in range(4):
 		var sc: Color = C_STOOL_BLUE if (i % 2 == 0) else C_STOOL_RED
 		var o: Vector3 = offsets[i]
-		b.add_cylinder_grounded(0.19, 0.17, 0.05, 6, sc, Transform3D(Basis.IDENTITY, o + Vector3(0.0, 0.38, 0.0)))
-		b.add_cylinder_grounded(0.04, 0.05, 0.38, 6, C_WOOD_DARK, Transform3D(Basis.IDENTITY, o))
+		b.add_cylinder_grounded(0.19, 0.17, 0.055, 12, sc, Transform3D(Basis.IDENTITY, o + Vector3(0.0, 0.38, 0.0)))
+		b.add_cylinder_grounded(0.175, 0.175, 0.03, 12, C_WOOD, Transform3D(Basis.IDENTITY, o + Vector3(0.0, 0.355, 0.0)))
+		for lx: float in [-0.09, 0.09]:
+			for lz: float in [-0.09, 0.09]:
+				b.add_cylinder_grounded(0.022, 0.026, 0.36, 6, C_WOOD_DARK, Transform3D(Basis.IDENTITY, o + Vector3(lx, 0.0, lz)))
 	return b.commit()
 
 
 static func _build_vip_table_unit_mesh() -> ArrayMesh:
 	var b := LowPolyBuilder.new()
-	# Marble tabletop + gold rim + dark wood legs
-	b.add_box_grounded(Vector3(1.42, 0.065, 0.86), C_MARBLE, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.70, 0.0)))
-	b.add_box_grounded(Vector3(1.46, 0.028, 0.90), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.675, 0.0)))
+	# Marble tabletop + gold rim + 4 turned legs + central stretcher
+	b.add_box_grounded(Vector3(1.44, 0.065, 0.88), C_MARBLE, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.70, 0.0)))
+	b.add_box_grounded(Vector3(1.48, 0.032, 0.92), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.672, 0.0)))
 	for sx: float in [-0.56, 0.56]:
 		for sz: float in [-0.30, 0.30]:
-			b.add_box_grounded(Vector3(0.07, 0.68, 0.07), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(sx, 0.0, sz)))
+			b.add_cylinder_grounded(0.038, 0.048, 0.68, 6, C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(sx, 0.0, sz)))
+	b.add_box_grounded(Vector3(1.06, 0.04, 0.05), C_GOLD_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.18, 0.0)))
 
-	# 6 upholstered dining chairs (3 per long side)
+	# 6 upholstered dining chairs (3 per long side) with seat cushions, 4 legs & curved backs
 	for side_z: float in [-1.0, 1.0]:
 		for idx: int in range(3):
 			var cx: float = (float(idx) - 1.0) * 0.46
 			var cz: float = side_z * 0.66
 			var seat_col: Color = C_CRIMSON if ((idx + (0 if side_z < 0.0 else 1)) % 2 == 0) else C_TEAL_VIP
-			b.add_box_grounded(Vector3(0.32, 0.06, 0.32), seat_col, Transform3D(Basis.IDENTITY, Vector3(cx, 0.38, cz)))
-			b.add_box_grounded(Vector3(0.32, 0.36, 0.05), seat_col, Transform3D(Basis.IDENTITY, Vector3(cx, 0.44, cz + side_z * 0.14)))
-			b.add_box_grounded(Vector3(0.28, 0.38, 0.28), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(cx, 0.0, cz)))
+			b.add_box_grounded(Vector3(0.32, 0.065, 0.32), seat_col, Transform3D(Basis.IDENTITY, Vector3(cx, 0.38, cz)))
+			b.add_box_grounded(Vector3(0.32, 0.38, 0.055), seat_col, Transform3D(Basis.IDENTITY, Vector3(cx, 0.44, cz + side_z * 0.14)))
+			b.add_box_grounded(Vector3(0.34, 0.04, 0.06), C_GOLD, Transform3D(Basis.IDENTITY, Vector3(cx, 0.82, cz + side_z * 0.14)))
+			for lx: float in [-0.12, 0.12]:
+				for lz: float in [-0.12, 0.12]:
+					b.add_cylinder_grounded(0.022, 0.024, 0.38, 5, C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(cx + lx, 0.0, cz + lz)))
 	return b.commit()
 
 
 static func _build_table_plates_mesh() -> ArrayMesh:
 	var b := LowPolyBuilder.new()
-	b.add_cylinder_grounded(0.14, 0.12, 0.03, 6, C_BOWL, Transform3D(Basis.IDENTITY, Vector3(-0.10, 0.0, 0.04)))
-	b.add_cylinder_grounded(0.10, 0.08, 0.04, 6, C_FUL_BROWN, Transform3D(Basis.IDENTITY, Vector3(-0.10, 0.02, 0.04)))
-	b.add_cylinder_grounded(0.12, 0.12, 0.035, 6, C_BREAD, Transform3D(Basis.IDENTITY, Vector3(0.14, 0.0, -0.04)))
+	b.add_cylinder_grounded(0.14, 0.11, 0.03, 10, C_BOWL, Transform3D(Basis.IDENTITY, Vector3(-0.11, 0.0, 0.04)))
+	b.add_cylinder_grounded(0.10, 0.08, 0.04, 10, C_FUL_BROWN, Transform3D(Basis.IDENTITY, Vector3(-0.11, 0.02, 0.04)))
+	b.add_cylinder_grounded(0.12, 0.12, 0.035, 10, C_BREAD, Transform3D(Basis.IDENTITY, Vector3(0.13, 0.0, -0.05)))
+	b.add_cylinder_grounded(0.04, 0.032, 0.075, 8, C_GOLD, Transform3D(Basis.IDENTITY, Vector3(0.14, 0.0, 0.12)))
+	b.add_cylinder_grounded(0.075, 0.06, 0.025, 8, C_BOWL, Transform3D(Basis.IDENTITY, Vector3(-0.08, 0.0, -0.14)))
 	return b.commit()
 
 
 static func _build_planter_mesh() -> ArrayMesh:
 	var b := LowPolyBuilder.new()
-	b.add_cylinder_grounded(0.22, 0.16, 0.28, 6, C_TERRACOTTA, Transform3D.IDENTITY)
-	for i: int in range(5):
-		var a: float = float(i) / 5.0 * TAU
+	var pot_prof: Array[Vector2] = [
+		Vector2(0.0, 0.0), Vector2(0.16, 0.0), Vector2(0.22, 0.24),
+		Vector2(0.25, 0.28), Vector2(0.22, 0.30), Vector2(0.0, 0.27),
+	]
+	b.add_lathe(pot_prof, 10, C_TERRACOTTA, Transform3D.IDENTITY)
+	for i: int in range(8):
+		var a: float = float(i) / 8.0 * TAU
 		var lcol: Color = C_LEAF if (i % 2 == 0) else C_LEAF_LIGHT
-		var lbasis := Basis.from_euler(Vector3(sin(a) * 0.32, 0.0, -cos(a) * 0.32))
-		b.add_cone_centered(0.13, 0.52, 5, lcol, Transform3D(lbasis, Vector3(cos(a) * 0.10, 0.48, sin(a) * 0.10)))
+		var lbasis := Basis.from_euler(Vector3(sin(a) * 0.42, 0.0, -cos(a) * 0.42))
+		b.add_cone_centered(0.11, 0.50, 6, lcol, Transform3D(lbasis, Vector3(cos(a) * 0.12, 0.46, sin(a) * 0.12)))
+	b.add_cone_centered(0.10, 0.48, 6, C_LEAF_LIGHT, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.52, 0.0)))
 	return b.commit()
 
 
 static func _build_lantern_body_mesh() -> ArrayMesh:
 	var b := LowPolyBuilder.new()
-	b.add_box_centered(Vector3(0.16, 0.04, 0.16), C_IRON, Transform3D.IDENTITY)
-	b.add_cone_centered(0.13, 0.10, 6, C_IRON, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.29, 0.0)))
+	b.add_box_centered(Vector3(0.18, 0.04, 0.18), C_IRON, Transform3D.IDENTITY)
+	b.add_cone_centered(0.15, 0.12, 6, C_IRON, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.30, 0.0)))
+	b.add_sphere(0.035, 6, 4, C_GOLD, Vector3.ONE, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.38, 0.0)))
+	for ci: int in range(4):
+		var ang: float = float(ci) * PI * 0.5 + PI * 0.25
+		b.add_box_centered(Vector3(0.022, 0.24, 0.022), C_IRON, Transform3D(Basis.IDENTITY, Vector3(cos(ang) * 0.09, 0.14, sin(ang) * 0.09)))
 	return b.commit()
 
 
 static func _build_lantern_glass_mesh() -> ArrayMesh:
 	var b := LowPolyBuilder.new()
-	b.add_cylinder_centered(0.09, 0.075, 0.20, 6, C_LANTERN_GLOW, Transform3D.IDENTITY)
+	b.add_cylinder_centered(0.09, 0.075, 0.20, 8, C_LANTERN_GLOW, Transform3D.IDENTITY)
 	return b.commit()
 
 
@@ -917,9 +1191,16 @@ static func _low_wall_x(
 	trim_col: Color
 ) -> void:
 	matte.add_box_grounded(Vector3(len_x, h, thick), wall_col, Transform3D(Basis.IDENTITY, pos))
-	matte.add_box_grounded(Vector3(len_x + 0.04, 0.07, thick + 0.05), cap_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h, 0.0)))
+	matte.add_box_grounded(Vector3(len_x + 0.03, 0.08, thick + 0.03), C_STONE_DARK, Transform3D(Basis.IDENTITY, pos))
+	matte.add_box_grounded(Vector3(len_x + 0.05, 0.075, thick + 0.06), cap_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h, 0.0)))
 	if h >= 0.60:
-		matte.add_box_grounded(Vector3(len_x + 0.02, 0.14, thick + 0.02), trim_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h * 0.55, 0.0)))
+		matte.add_box_grounded(Vector3(len_x + 0.02, 0.16, thick + 0.02), trim_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h * 0.56, 0.0)))
+		var tile_n: int = maxi(2, int(floor(len_x / 0.36)))
+		var step_x: float = len_x / float(tile_n)
+		for ti: int in range(tile_n):
+			var tx: float = -len_x * 0.5 + step_x * (float(ti) + 0.5)
+			var t_col: Color = C_TILE_CREAM if (ti % 2 == 0) else C_RUG_OCHRE
+			matte.add_box_grounded(Vector3(step_x * 0.56, 0.10, thick + 0.03), t_col, Transform3D(Basis.IDENTITY, pos + Vector3(tx, h * 0.56 + 0.03, 0.0)))
 
 
 static func _low_wall_z(
@@ -933,9 +1214,16 @@ static func _low_wall_z(
 	trim_col: Color
 ) -> void:
 	matte.add_box_grounded(Vector3(thick, h, len_z), wall_col, Transform3D(Basis.IDENTITY, pos))
-	matte.add_box_grounded(Vector3(thick + 0.05, 0.07, len_z + 0.04), cap_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h, 0.0)))
+	matte.add_box_grounded(Vector3(thick + 0.03, 0.08, len_z + 0.03), C_STONE_DARK, Transform3D(Basis.IDENTITY, pos))
+	matte.add_box_grounded(Vector3(thick + 0.06, 0.075, len_z + 0.05), cap_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h, 0.0)))
 	if h >= 0.60:
-		matte.add_box_grounded(Vector3(thick + 0.02, 0.14, len_z + 0.02), trim_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h * 0.55, 0.0)))
+		matte.add_box_grounded(Vector3(thick + 0.02, 0.16, len_z + 0.02), trim_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h * 0.56, 0.0)))
+		var tile_n: int = maxi(2, int(floor(len_z / 0.36)))
+		var step_z: float = len_z / float(tile_n)
+		for ti: int in range(tile_n):
+			var tz: float = -len_z * 0.5 + step_z * (float(ti) + 0.5)
+			var t_col: Color = C_TILE_CREAM if (ti % 2 == 0) else C_RUG_OCHRE
+			matte.add_box_grounded(Vector3(thick + 0.03, 0.10, step_z * 0.56), t_col, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h * 0.56 + 0.03, tz)))
 
 
 static func _add_sign_plaque(
@@ -1079,6 +1367,50 @@ static func _get_stone_tex(key: String, base: Color, light: Color, dark: Color) 
 	return _tex_cache[key]
 
 
+static func _get_dining_tile_tex(key: String, base: Color, pattern: Color, grout: Color, center_dot: Color) -> ImageTexture:
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var sz: int = 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(base)
+	var cell: int = 32
+	for ty: int in range(4):
+		for tx: int in range(4):
+			var ox: int = tx * cell
+			var oy: int = ty * cell
+			img.fill_rect(Rect2i(ox, oy, cell, 1), grout)
+			img.fill_rect(Rect2i(ox, oy, 1, cell), grout)
+			# Geometric rosette / diamond motif per tile
+			for dy: int in range(-9, 10):
+				var span: int = 9 - absi(dy)
+				img.fill_rect(Rect2i(ox + 16 - span, oy + 16 + dy, span * 2 + 1, 1), pattern)
+			for dy: int in range(-5, 6):
+				var span: int = 5 - absi(dy)
+				img.fill_rect(Rect2i(ox + 16 - span, oy + 16 + dy, span * 2 + 1, 1), base)
+			img.fill_rect(Rect2i(ox + 14, oy + 14, 4, 4), center_dot)
+	img.generate_mipmaps()
+	_tex_cache[key] = ImageTexture.create_from_image(img)
+	return _tex_cache[key]
+
+
+static func _get_border_tile_tex(key: String, col_a: Color, col_b: Color, col_c: Color, cream: Color) -> ImageTexture:
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var sz: int = 64
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(cream)
+	img.fill_rect(Rect2i(0, 4, sz, 6), col_a)
+	img.fill_rect(Rect2i(0, sz - 10, sz, 6), col_a)
+	for i: int in range(4):
+		var cx: int = i * 16 + 8
+		for dy: int in range(-7, 8):
+			var span: int = 7 - absi(dy)
+			img.fill_rect(Rect2i(cx - span, sz / 2 + dy, span * 2 + 1, 1), col_b if (i % 2 == 0) else col_c)
+	img.generate_mipmaps()
+	_tex_cache[key] = ImageTexture.create_from_image(img)
+	return _tex_cache[key]
+
+
 static func _get_marble_tex(key: String, base: Color, vein: Color, gold: Color) -> ImageTexture:
 	if _tex_cache.has(key):
 		return _tex_cache[key]
@@ -1087,12 +1419,13 @@ static func _get_marble_tex(key: String, base: Color, vein: Color, gold: Color) 
 	img.fill(base)
 	img.fill_rect(Rect2i(0, 0, sz, 2), gold)
 	img.fill_rect(Rect2i(0, 0, 2, sz), gold)
-	img.fill_rect(Rect2i(0, 64, sz, 1), vein)
-	img.fill_rect(Rect2i(64, 0, 1, sz), vein)
-	for k: int in range(18):
-		var vx: int = (k * 19) % (sz - 12)
-		var vy: int = (k * 23) % (sz - 4)
-		img.fill_rect(Rect2i(vx, vy, 10, 1), vein)
+	img.fill_rect(Rect2i(0, 64, sz, 2), gold)
+	img.fill_rect(Rect2i(64, 0, 2, sz), gold)
+	for k: int in range(28):
+		var vx: int = (k * 17) % (sz - 14)
+		var vy: int = (k * 29) % (sz - 6)
+		img.fill_rect(Rect2i(vx, vy, 12, 1), vein)
+		img.fill_rect(Rect2i(vx + 3, vy + 1, 8, 1), vein)
 	img.generate_mipmaps()
 	_tex_cache[key] = ImageTexture.create_from_image(img)
 	return _tex_cache[key]
@@ -1101,30 +1434,47 @@ static func _get_marble_tex(key: String, base: Color, vein: Color, gold: Color) 
 static func _get_rug_tex(key: String, base: Color, border: Color, accent: Color, cream: Color) -> ImageTexture:
 	if _tex_cache.has(key):
 		return _tex_cache[key]
-	var w: int = 256
-	var h: int = 64
+	var w: int = 512
+	var h: int = 128
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(cream)
-	img.fill_rect(Rect2i(4, 4, w - 8, h - 8), border)
-	img.fill_rect(Rect2i(10, 10, w - 20, h - 20), base)
-	img.fill_rect(Rect2i(14, 14, w - 28, 2), cream)
-	img.fill_rect(Rect2i(14, h - 16, w - 28, 2), cream)
-	img.fill_rect(Rect2i(14, 14, 2, h - 28), cream)
-	img.fill_rect(Rect2i(w - 16, 14, 2, h - 28), cream)
+	img.fill_rect(Rect2i(8, 8, w - 16, h - 16), border)
+	# Repeating geometric ticks in the ochre border
+	for ix: int in range(16, w - 16, 16):
+		img.fill_rect(Rect2i(ix, 11, 6, 4), accent)
+		img.fill_rect(Rect2i(ix, h - 15, 6, 4), accent)
+	img.fill_rect(Rect2i(20, 20, w - 40, h - 40), base)
+	img.fill_rect(Rect2i(26, 26, w - 52, 3), cream)
+	img.fill_rect(Rect2i(26, h - 29, w - 52, 3), cream)
+	img.fill_rect(Rect2i(26, 26, 3, h - 52), cream)
+	img.fill_rect(Rect2i(w - 29, 26, 3, h - 52), cream)
 
-	# Central diamond medallion + flanking diamonds
-	for cx: int in [w / 2, w / 4, (3 * w) / 4]:
-		var rx: int = 22 if cx == w / 2 else 10
-		var ry: int = 16 if cx == w / 2 else 8
+	# Central large diamond medallion + 4 flanking diamonds
+	var centers: Array[int] = [w / 2, w / 4, (3 * w) / 4, w / 6, (5 * w) / 6]
+	for idx: int in range(centers.size()):
+		var cx: int = centers[idx]
+		var rx: int = 48 if idx == 0 else (20 if idx <= 2 else 12)
+		var ry: int = 34 if idx == 0 else (15 if idx <= 2 else 10)
 		for dy: int in range(-ry, ry + 1):
 			var span: int = int(float(rx) * (1.0 - absf(float(dy)) / float(ry + 1)))
+			img.fill_rect(Rect2i(cx - span, h / 2 + dy, span * 2 + 1, 1), cream)
+		var mrx: int = rx - 5
+		var mry: int = ry - 4
+		for dy: int in range(-mry, mry + 1):
+			var span: int = int(float(mrx) * (1.0 - absf(float(dy)) / float(mry + 1)))
 			img.fill_rect(Rect2i(cx - span, h / 2 + dy, span * 2 + 1, 1), border)
-		var irx: int = rx - 5
-		var iry: int = ry - 4
+		var irx: int = rx - 11
+		var iry: int = ry - 8
 		if irx > 2 and iry > 2:
 			for dy: int in range(-iry, iry + 1):
 				var span: int = int(float(irx) * (1.0 - absf(float(dy)) / float(iry + 1)))
 				img.fill_rect(Rect2i(cx - span, h / 2 + dy, span * 2 + 1, 1), accent)
+		var crx: int = rx - 20
+		var cry: int = ry - 15
+		if crx > 2 and cry > 2:
+			for dy: int in range(-cry, cry + 1):
+				var span: int = int(float(crx) * (1.0 - absf(float(dy)) / float(cry + 1)))
+				img.fill_rect(Rect2i(cx - span, h / 2 + dy, span * 2 + 1, 1), base)
 
 	img.generate_mipmaps()
 	_tex_cache[key] = ImageTexture.create_from_image(img)

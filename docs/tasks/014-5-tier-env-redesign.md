@@ -104,3 +104,8 @@ $godot = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Mi
   - Stage 4 (Tier 3): `STATIC_TRIS=20892`, `MM_TRIS=10544`, `COMBINED=31436`, `X=[21..518]`, `Y=[213..761]`
   - Stage 6 (Tier 4): `STATIC_TRIS=24232`, `MM_TRIS=16948`, `COMBINED=41180`, `X=[20..519]`, `Y=[235..739]`
   - Stages 8 & 16 (Tier 5): `STATIC_TRIS=24964`, `MM_TRIS=22676`, `COMBINED=47640`, `X=[20..520]`, `Y=[212..762]`
+
+## Stage 1 («عربية الفول») Exact Match to stage1.png (18 Dec 2026)
+- **Commits:** 2733b7e (full Stage 1 orthographic camera, Cairo facade, checkered tile mat, wooden ful cart, umbrella, tables, kilim carpet, props, compact stations) and c564623 (warm Cairo daylight exposure/lighting polish, tighter framing, table decor clutter guard, sleek compact side stands).
+- **Camera:** Orthographic (PROJECTION_ORTHOGONAL, KEEP_HEIGHT) at pitch -54°, yaw -10°, matching Tiers 2–5 and docs/design/env-redesign-final/stage1.png, with pinch/+/- zoom preserved.
+- **Verification:** Godot_v4.8-stable_win64_console.exe --headless --path . --quit (exit 0, 0 errors), --quit-after 120 (exit 0, 0 errors), 46/46 Stage 1 headless checks passing, stage1_v2 captured cleanly (14,506 tris combined), save.json hash preserved.

@@ -6,6 +6,11 @@ extends Area3D
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 
+const CHIP_TILE_FILL_RATIO: float = 0.80
+const CHIP_SCALE_MIN: float = 0.35
+const CHIP_SCALE_MAX: float = 1.0
+const PAD_LABEL_MAX_WIDTH: float = 156.0
+
 enum State {
 	LOCKED = 0,
 	FILLING = 1,
@@ -21,9 +26,9 @@ enum State {
 @onready var _chip_layer: CanvasLayer = $ChipLayer
 @onready var _chip_root: Control = $ChipLayer/ChipRoot
 @onready var _cost_chip: PanelContainer = $ChipLayer/ChipRoot/CostChip
-@onready var _coin_icon: CoinIcon = $ChipLayer/ChipRoot/CostChip/Margin/HBox/CoinIcon
-@onready var _cost_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/HBox/CostLabel
-@onready var _pad_label: Label = $ChipLayer/ChipRoot/PadLabel
+@onready var _coin_icon: CoinIcon = $ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox/CoinIcon
+@onready var _cost_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox/CostLabel
+@onready var _pad_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/VBox/PadLabel
 
 var _state: int = State.LOCKED
 var _total_cost: int = 40
@@ -158,13 +163,57 @@ func _process(_delta: float) -> void:
 		_chip_root.visible = false
 		return
 
-	var world_pos := global_position + Vector3(0.0, 0.25, 0.0)
-	if cam.is_position_behind(world_pos):
+	var xform := _mesh.global_transform
+	var world_center := xform.origin
+	if cam.is_position_behind(world_center):
 		_chip_root.visible = false
 		return
 
 	_chip_root.visible = true
-	_chip_root.position = cam.unproject_position(world_pos)
+
+	var min_size := _chip_root.get_combined_minimum_size()
+	if not _chip_root.size.is_equal_approx(min_size):
+		_chip_root.size = min_size
+
+	var block_size := _chip_root.size
+	var half_block := block_size * 0.5
+	var screen_center := cam.unproject_position(world_center)
+
+	var half_pad := pad_size * 0.5
+	var half_x := xform.basis.x * half_pad
+	var half_z := xform.basis.z * half_pad
+	var world_left := world_center - half_x
+	var world_right := world_center + half_x
+	var world_top := world_center - half_z
+	var world_bottom := world_center + half_z
+
+	var fit_scale := CHIP_SCALE_MAX
+	if (
+		not cam.is_position_behind(world_left)
+		and not cam.is_position_behind(world_right)
+		and not cam.is_position_behind(world_top)
+		and not cam.is_position_behind(world_bottom)
+	):
+		var p_left := cam.unproject_position(world_left)
+		var p_right := cam.unproject_position(world_right)
+		var p_top := cam.unproject_position(world_top)
+		var p_bottom := cam.unproject_position(world_bottom)
+		screen_center = (p_left + p_right + p_top + p_bottom) * 0.25
+		var u := (p_right - p_left) * 0.5
+		var v := (p_bottom - p_top) * 0.5
+		var abs_det := absf(u.x * v.y - u.y * v.x)
+		if abs_det > 1.0:
+			var a_norm := (absf(v.y) * half_block.x + absf(v.x) * half_block.y) / abs_det
+			var b_norm := (absf(u.y) * half_block.x + absf(u.x) * half_block.y) / abs_det
+			var max_norm := maxf(a_norm, b_norm)
+			if max_norm > 0.0001:
+				fit_scale = clampf(CHIP_TILE_FILL_RATIO / max_norm, CHIP_SCALE_MIN, CHIP_SCALE_MAX)
+		else:
+			fit_scale = CHIP_SCALE_MIN
+
+	_chip_root.pivot_offset = half_block
+	_chip_root.position = screen_center - half_block
+	_chip_root.scale = Vector2(fit_scale, fit_scale)
 
 
 func _setup_material() -> void:
@@ -183,13 +232,15 @@ func _setup_chip_ui() -> void:
 	var cairo: Font = _fonts.get("cairo")
 	var inter: Font = _fonts.get("inter")
 
-	_chip_style_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 42, 4, 2, 4)
-	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 42, 4, 2, 4)
+	_chip_style_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 20, 3, 1, 2)
+	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 20, 3, 1, 2)
 
-	UIStyle.style_label(_cost_label, inter, 36, UIStyle.INK, false)
-	UIStyle.style_label(_pad_label, cairo, 26, UIStyle.CREAM, true)
-	_pad_label.add_theme_color_override("font_outline_color", UIStyle.INK)
-	_pad_label.add_theme_constant_override("outline_size", 7)
+	UIStyle.style_label(_cost_label, inter, 22, UIStyle.INK, false)
+	UIStyle.style_label(_pad_label, cairo, 18, UIStyle.INK, false)
+	_pad_label.add_theme_constant_override("line_spacing", -4)
+	_pad_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pad_label.max_lines_visible = 2
+	_pad_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_refresh_label_text()
 
 
@@ -199,7 +250,22 @@ func _refresh_label_text() -> void:
 	if not req_text.is_empty():
 		label_text = "%s (%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
 	_pad_label.text = label_text
-	_pad_label.visible = not label_text.is_empty()
+	var has_text: bool = not label_text.is_empty()
+	_pad_label.visible = has_text
+	if has_text:
+		var target_w: float = PAD_LABEL_MAX_WIDTH
+		var font: Font = _pad_label.get_theme_font("font")
+		if font != null:
+			var font_size: int = _pad_label.get_theme_font_size("font_size")
+			var line_w: float = font.get_string_size(
+				label_text,
+				HORIZONTAL_ALIGNMENT_CENTER,
+				-1.0,
+				font_size
+			).x
+			target_w = clampf(ceilf(line_w + 12.0), 1.0, PAD_LABEL_MAX_WIDTH)
+		_pad_label.custom_minimum_size.x = target_w
+	_chip_root.reset_size()
 
 
 func _update_visuals() -> void:
@@ -223,10 +289,10 @@ func _update_visuals() -> void:
 		"panel",
 		_chip_style_affordable if affordable else _chip_style_poor
 	)
-	_cost_label.add_theme_color_override(
-		"font_color",
-		UIStyle.INK if affordable else UIStyle.GREY_INK
-	)
+	var text_color: Color = UIStyle.INK if affordable else UIStyle.GREY_INK
+	_cost_label.add_theme_color_override("font_color", text_color)
+	_pad_label.add_theme_color_override("font_color", text_color)
+	_chip_root.reset_size()
 
 
 func _complete() -> void:

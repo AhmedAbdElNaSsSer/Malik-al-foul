@@ -41,57 +41,61 @@ mesh = SubResource("PlaneMesh_pad")
 [node name="ChipLayer" type="CanvasLayer" parent="."]
 layer = 0
 
-[node name="ChipRoot" type="Control" parent="ChipLayer"]
+[node name="ChipRoot" type="VBoxContainer" parent="ChipLayer"]
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
 
 [node name="CostChip" type="PanelContainer" parent="ChipLayer/ChipRoot"]
-custom_minimum_size = Vector2(210, 84)
-layout_mode = 0
-offset_left = -105.0
-offset_top = -42.0
-offset_right = 105.0
-offset_bottom = 42.0
-grow_horizontal = 2
-grow_vertical = 2
+custom_minimum_size = Vector2(108, 48)
+layout_mode = 2
+size_flags_horizontal = 4
 mouse_filter = 2
 
 [node name="Margin" type="MarginContainer" parent="ChipLayer/ChipRoot/CostChip"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
 
-[node name="HBox" type="HBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin"]
+[node name="VBox" type="VBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 1
 alignment = 1
 
-[node name="CoinIcon" type="Control" parent="ChipLayer/ChipRoot/CostChip/Margin/HBox"]
-custom_minimum_size = Vector2(52, 52)
+[node name="HBox" type="HBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="CoinIcon" type="Control" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox"]
+custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("3_coin")
 
-[node name="CostLabel" type="Label" parent="ChipLayer/ChipRoot/CostChip/Margin/HBox"]
+[node name="CostLabel" type="Label" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox"]
 layout_mode = 2
 mouse_filter = 2
 text = "50"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="PadLabel" type="Label" parent="ChipLayer/ChipRoot"]
-layout_mode = 0
-offset_left = -140.0
-offset_top = 48.0
-offset_right = 140.0
-offset_bottom = 94.0
+[node name="PadLabel" type="Label" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox"]
+custom_minimum_size = Vector2(156, 0)
+layout_mode = 2
+size_flags_horizontal = 4
 mouse_filter = 2
 text = "سعة أكبر"
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 3
+text_overrun_behavior = 3
+max_lines_visible = 2

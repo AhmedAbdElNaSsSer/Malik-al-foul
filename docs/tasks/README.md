@@ -12,3 +12,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 006 | Task documents, skills and small documentation fixes | [006-task-docs-and-skills.md](006-task-docs-and-skills.md) | `5be7467`, `023afa7`, `f6f8d20`, `6734f4c`, `26240ae`, `3889a99`, `03b35ab`, `b1bb59a`, `1e8f71a` |
 | 007 | Redesign Step 2: Stage 1 world rebuild with CC0 props | [007-redesign-step2-stage1-world.md](007-redesign-step2-stage1-world.md) | `5dc23b9`, `e6a6948` |
 | 008 | Next plan after the Step 2 review (rejected Stage 1 look, planned changes, paused) | [008-next-plan-after-step2-review.md](008-next-plan-after-step2-review.md) | - |
+| 009 | Ground upgrade pads limited to core clusters + Upgrades panel (008 Change 1) | [009-ground-pads-core-upgrades-panel.md](009-ground-pads-core-upgrades-panel.md) | `750c476`, `3ab6d5e` |

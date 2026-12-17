@@ -26,15 +26,17 @@ Pad fields: `id`, `cost`, `label`, and one effect:
 
 Payment: while the player stands on a stage pad (Area3D overlap or distance <= `interact_radius`), `unlock_pad.gd` pays in batches every `PAY_BATCH_INTERVAL` (0.10 s), each batch a fraction `batch_dt / pay_duration` of the total, and stores partial payment with `set_pad_paid_bn` so progress survives saving. The chip UI refreshes at `UI_REFRESH_INTERVAL` (0.12 s). A pad whose gate is not met does not accept payment and shows the lock icon and missing requirements.
 
-## Ground upgrade pads (all purchases in-world)
+## Ground upgrade pads & Upgrades panel
 
-All upgrades, station axes, sub-upgrades, per-machine conveyor upgrades, helpers and decor are purchased directly on pooled ground upgrade pads (`Mode.UPGRADE_PAD` in `scripts/pads/unlock_pad.gd`) rather than in a HUD drawer or HUD upgrade button:
+Purchases are split between **3 core ground upgrade pads** (`Mode.UPGRADE_PAD` in `scripts/pads/unlock_pad.gd`) and the **Upgrades panel** (`scripts/ui/upgrades_drawer.gd`). Both share the exact per-entry logic in `scripts/core/upgrade_entry.gd` (`is_maxed`, `get_unlock_level`, `is_level_ok`, `is_reqs_ok`, `get_missing_reqs_text`, `get_cost_bn`, `is_affordable`, `execute_purchase`, `get_display_info`):
 
-- `upgrade_pads` in `data/economy.json` defines entries grouped by `cluster` (`player`, `sub_menu`, `bakery`, `taameya`, `cart`, `service`, `extras_west`, `extras_east`, `helpers`, `decor`).
-- `PadManager` (`scripts/pads/pad_manager.gd`) pools one `UnlockPad` per cluster in `CLUSTER_ORDER`, fetching entries via `Game.get_upgrade_pads_for_cluster(cid)` and positions via `StageLayouts.get_upgrade_pad_slots(stage_num)` (8 core slots on all stages, plus `extras_west` on stages >= 4 and `extras_east` on stages >= 5). `find_upgrade_pad_for(target_type, target_id, axis, focus)` locates and optionally focuses a specific entry.
-- Cluster target selection (`_refresh_upgrade_target()`): picks the lowest-cost unlocked, unmaxed entry in the cluster (prioritizing current-stage branch managers and low-priority prerequisite sub-upgrades/conveyors), or displays the next level-gated / requirement-gated entry with a lock icon («يفتح في لفل N» or «يتطلب: ...») when none are unlocked.
-- Hold-to-buy on upgrade pads (`_physics_process_upgrade_pad`): standing on an unlocked, affordable pad buys the first level after `UPGRADE_FIRST_BUY_DELAY` (0.12 s) and repeats every `HOLD_REPEAT_INTERVAL` (0.16 s) via the exact `Game.buy_*()` method (`buy_upgrade`, `buy_sub_upgrade`, `buy_station_upgrade`, `buy_conveyor_upgrade`, `buy_helper_upgrade`, `buy_decor`).
+- `upgrade_pads` in `data/economy.json` defines all ~398 entries grouped by `cluster` (`bakery`, `taameya`, `cart`, `service`, `player`, `sub_menu`, `helpers`, `decor`, `extras_west`, `extras_east`).
+- `ground_pad_clusters` in `data/economy.json` (default `["bakery", "taameya", "cart"]`, read via `Game.get_ground_pad_clusters()`) determines which clusters spawn as pooled ground upgrade pads.
+- `PadManager` (`scripts/pads/pad_manager.gd`) pools one `UnlockPad` per cluster in `Game.get_ground_pad_clusters()`, fetching entries via `Game.get_upgrade_pads_for_cluster(cid)` and positions via `StageLayouts.get_upgrade_pad_slots(stage_num)`. `find_upgrade_pad_for(target_type, target_id, axis, focus)` locates and optionally focuses a ground-pad entry; for non-ground clusters, callers use `HUD.open_upgrades_for_entry()` / `HUD.open_upgrades_drawer(cluster_id)`.
+- Ground pad target selection (`_refresh_upgrade_target()`): picks the lowest-cost unlocked, unmaxed entry in the cluster (prioritizing low-priority prerequisite sub-upgrades/conveyors), or displays the next level-gated / requirement-gated entry with a lock icon («يفتح في لفل N» or «يتطلب: ...») when none are unlocked.
+- Hold-to-buy on ground upgrade pads (`_physics_process_upgrade_pad`): standing on an unlocked, affordable pad buys the first level after `UPGRADE_FIRST_BUY_DELAY` (0.12 s) and repeats every `HOLD_REPEAT_INTERVAL` (0.16 s) via `UpgradeEntry.execute_purchase()` -> exact `Game.buy_*()` method (`buy_upgrade`, `buy_sub_upgrade`, `buy_station_upgrade`, `buy_conveyor_upgrade`, `buy_helper_upgrade`, `buy_decor`).
 - Hold stops cleanly when cash runs out, when the pad is locked (`not is_soft_gate_met()`), when the player leaves the pad (`_reset_hold_state()`), or when the active entry hits max (`_hold_wait_for_exit` prevents buying the next entry in the same cluster until the player steps off and back on or `focus_entry()` is called).
+- All non-ground clusters (`service`, `player`, `sub_menu`, `helpers`, `decor`, `extras_west` + `extras_east`) are shown in `UpgradesDrawer` (`scripts/ui/upgrades_drawer.gd`).
 
 ## requires[] gating
 

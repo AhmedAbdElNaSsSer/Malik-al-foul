@@ -14,6 +14,8 @@ This document describes the data-driven economy configuration in `data/economy.j
 | `base_player_speed` | `float` | Base player movement speed (`4.2`). |
 | `base_collect_radius` | `float` | Base cash pickup radius (`2.0`). |
 | `base_tool_power` | `float` | Base tool speed factor (`1.0`). |
+| `ground_pad_clusters` | `Array<String>` | Cluster IDs placed as in-world ground upgrade pads (`["bakery", "taameya", "cart"]`). |
+| `upgrade_pads` | `Array<Dictionary>` | Catalog of all ~398 upgrade/station/sub-upgrade/conveyor/helper/decor entries grouped by `cluster`. |
 | `economy_tuning_placeholders` | `Dictionary` | Central drop-in tuning block for 50h+ / 6-generation / 16-stage balance. |
 | `prestige_generations` | `Array<Dictionary>` | Metadata (generation index, Arabic title, description) for Prestige Generations 1..6. |
 | `items` | `Dictionary` | Item IDs (`bread`, `taameya`, `sandwich`, `potato`, `egg`, `pickles`, `platter`) with Arabic labels and base values. |

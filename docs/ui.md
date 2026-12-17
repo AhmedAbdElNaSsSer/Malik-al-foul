@@ -6,9 +6,9 @@ All UI scripts are in `scripts/ui/`. Shared palette, fonts and StyleBox builders
 
 - Top banner `StageProgressPanel`: full-width stage progress bar (`StageProgressBar`), percentage (`StageProgressPctLabel`), and Arabic status/missing line (`StageProgressMissingLabel`, «ناقص: ...» or «جاهز: افتح المرحلة الجديدة»), driven by `Game.get_stage_progress_info()` and throttled at `PROGRESS_REFRESH_INTERVAL = 0.20` s.
 - Top-left `StageTag` (stage name + number), top-right `Wallet` (cash, `Game.format_number`), top-center `StackBadge` (carried count / capacity).
-- There is no HUD upgrades button or upgrades drawer; all upgrades, stations, conveyors, helpers and decor are bought on ground upgrade pads (`unlock_pad.gd`).
+- Core station clusters (`Game.get_ground_pad_clusters()`: `bakery`, `taameya`, `cart`) are bought on ground upgrade pads (`unlock_pad.gd`); all other upgrades, stations, conveyors, helpers and decor are bought in `UpgradesDrawer` (`upgrades_drawer.gd`).
 - `FloatingLayer`: pooled floating cash labels (`FLOAT_POOL_SIZE = 6`).
-- Right side: ☰ `MenuButton` (`menu_icon.gd`) opening the pause sheet; below it `SideMenu` with `daily_goals` «مهام», `branches` «فروع», `character` «شخصيتي».
+- Right side: ☰ `MenuButton` (`menu_icon.gd`) opening the pause sheet; below it `SideMenu` with `upgrades` «ترقيات» (`UpgradesBtn`), `daily_goals` «مهام», `branches` «فروع», `character` «شخصيتي».
 - Player name plaque (`_setup_player_name_plaque`), rush hour banner (`_setup_rush_banner`), zoom buttons (`_setup_zoom_controls`).
 - HUD refresh is throttled (`UI_REFRESH_INTERVAL = 0.12`).
 - Modal drawers are registered with `register_modal_drawer()`; `close_all_modals()` and `is_any_modal_open()` manage them. Drawers use `SmoothScrollContainer` for touch scrolling.
@@ -18,6 +18,7 @@ All UI scripts are in `scripts/ui/`. Shared palette, fonts and StyleBox builders
 
 | Drawer | Script | Content |
 | --- | --- | --- |
+| Upgrades «ترقيات» | `upgrades_drawer.gd` | Top «المرحلة الجاية» card (`get_stage_progress_info`), 6 non-ground tabs (`الخدمة`, `أنا`, `المنيو`, `المساعدين`, `الديكور`, `إضافات`), row cap + «عرض المزيد», live 0.12 s refresh |
 | Missions & daily goals «مهام» | `daily_goals_drawer.gd` | Two tabs: Stage missions («مهام المرحلة») and Daily goals («المهام اليومية»), streak, decor tokens, manual rush hour |
 | Branch map «فروع» | `branch_map_drawer.gd` | 16 stages, travel with `switch_stage`, branch passive cash, prestige and star perks, generation title |
 | Character «شخصيتي» | `character_drawer.gd` | Name, character, skin, outfit |

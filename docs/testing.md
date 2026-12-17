@@ -12,7 +12,7 @@ Run them from the repository root with the Godot 4.8 console executable (called 
 | --- | --- | --- | --- | --- |
 | `flowtest.gd` | headless | End-to-end gameplay flow with simulated touch events | `godot --headless --path . --script tests/flowtest.gd` | `FLOWTEST_SUMMARY passed=.. failed=.. total=..` |
 | `touchtest.gd` | headless | Joystick, multi-touch, pinch zoom, scroll, using only `InputEventScreenTouch` / `InputEventScreenDrag` | `godot --headless --path . --script tests/touchtest.gd` | `TOUCHTEST_SUMMARY ...` |
-| `upgrade_audit.gd` | headless | Every upgrade, station axis, sub-upgrade, conveyor, helper, specialty and decor purchase path | `godot --headless --path . --script tests/upgrade_audit.gd` | `UPGRADE_AUDIT_SUMMARY ...` |
+| `upgrade_audit.gd` | headless | Every upgrade, station axis, sub-upgrade, conveyor, helper, specialty and decor purchase path (core ground pads + Upgrades drawer), 16-stage pad cluster check | `godot --headless --path . --script tests/upgrade_audit.gd` | `UPGRADE_AUDIT_SUMMARY ...` |
 | `feature_audit.gd` | headless | Feature checks incl. save version, migration, prestige, conveyors | `godot --headless --path . --script tests/feature_audit.gd` | `FEATURE_AUDIT_SUMMARY ...` |
 | `menu_test.gd` | headless | Main menu, continue/new game, reset confirm, pause sheet, settings, credits, offline timing, corrupt save backup | `godot --headless --path . --script tests/menu_test.gd` | `MENU_TEST_SUMMARY ...` |
 | `economy_sim.gd` | headless | Simulates active play across 6 prestige generations and 16 stages using live `Game` and `data/economy.json` | `godot --headless --path . --script tests/economy_sim.gd` | `MALIK EL FOUL - ECONOMY SIMULATION REPORT`, one line per generation |

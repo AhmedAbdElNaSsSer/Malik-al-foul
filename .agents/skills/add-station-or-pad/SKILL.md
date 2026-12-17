@@ -21,10 +21,11 @@ Files:
 2. `pad_manager.gd` shows 4 pads per stage from `layout.pad_positions`; a stage with more than 4 pads needs the pool and positions extended.
 3. If it is a final pad, set `is_final_pad` and include the stage's other pads plus `station_upgrades_share`.
 
-## Add a ground upgrade pad entry or cluster
+## Add an upgrade entry or ground pad cluster
 
 1. Add an entry to `upgrade_pads` in `data/economy.json` with `id`, `cluster`, `target_type` (`upgrade`, `sub_upgrade`, `station`, `conveyor`, `helper`, `decor`), `target_id` (plus `axis` for `station`), and optional `priority` / `is_minor`.
-2. If adding a new cluster, add its id to `PadManager.CLUSTER_ORDER` in `scripts/pads/pad_manager.gd` and a collision-free slot in `StageLayouts.get_upgrade_pad_slots()` in `scripts/world/stage_layouts.gd`, then validate all 16 stages with `StageLayouts.validate_pad_layout()`.
+2. By default, new entries appear in the Upgrades panel (`scripts/ui/upgrades_drawer.gd`) under the tab matching their `cluster`. Only clusters listed in `ground_pad_clusters` in `data/economy.json` (`Game.get_ground_pad_clusters()`, currently `bakery`, `taameya`, `cart`) appear as ground upgrade pads.
+3. If adding a new ground-pad cluster, add its id to `ground_pad_clusters` in `data/economy.json` and a collision-free slot in `StageLayouts.get_upgrade_pad_slots()` in `scripts/world/stage_layouts.gd`, then validate all 16 stages with `StageLayouts.validate_pad_layout()`. If adding a new non-ground cluster tab, see `add-upgrades-panel-tab`.
 
 ## Add a station
 

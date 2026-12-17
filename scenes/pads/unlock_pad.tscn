@@ -49,7 +49,7 @@ theme_override_constants/separation = 0
 alignment = 1
 
 [node name="CostChip" type="PanelContainer" parent="ChipLayer/ChipRoot"]
-custom_minimum_size = Vector2(108, 48)
+custom_minimum_size = Vector2(136, 60)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
@@ -57,10 +57,10 @@ mouse_filter = 2
 [node name="Margin" type="MarginContainer" parent="ChipLayer/ChipRoot/CostChip"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 6
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 8
 
 [node name="VBox" type="VBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin"]
 layout_mode = 2
@@ -71,11 +71,11 @@ alignment = 1
 [node name="HBox" type="HBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="CoinIcon" type="Control" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox"]
-custom_minimum_size = Vector2(28, 28)
+custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -89,7 +89,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="PadLabel" type="Label" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox"]
-custom_minimum_size = Vector2(156, 0)
+custom_minimum_size = Vector2(190, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2

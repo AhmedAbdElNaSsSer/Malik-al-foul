@@ -6,10 +6,10 @@ extends Area3D
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 
-const CHIP_TILE_FILL_RATIO: float = 0.80
+const CHIP_TILE_FILL_RATIO: float = 0.88
 const CHIP_SCALE_MIN: float = 0.35
 const CHIP_SCALE_MAX: float = 1.0
-const PAD_LABEL_MAX_WIDTH: float = 156.0
+const PAD_LABEL_MAX_WIDTH: float = 190.0
 
 enum State {
 	LOCKED = 0,
@@ -232,11 +232,11 @@ func _setup_chip_ui() -> void:
 	var cairo: Font = _fonts.get("cairo")
 	var inter: Font = _fonts.get("inter")
 
-	_chip_style_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 20, 3, 1, 2)
-	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 20, 3, 1, 2)
+	_chip_style_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 24, 3, 1, 2)
+	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 24, 3, 1, 2)
 
-	UIStyle.style_label(_cost_label, inter, 22, UIStyle.INK, false)
-	UIStyle.style_label(_pad_label, cairo, 18, UIStyle.INK, false)
+	UIStyle.style_label(_cost_label, inter, 28, UIStyle.INK, false)
+	UIStyle.style_label(_pad_label, cairo, 22, UIStyle.INK, false)
 	_pad_label.add_theme_constant_override("line_spacing", -4)
 	_pad_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pad_label.max_lines_visible = 2

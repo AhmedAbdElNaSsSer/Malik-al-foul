@@ -6,7 +6,7 @@ Test suites are tracked GDScript `SceneTree` scripts in `tests/`. `logs/` remain
 
 Run them from the repository root with the Godot 4.8 console executable (called `godot` below):
 - **Headless suites** (`--headless`): `upgrade_audit.gd`, `feature_audit.gd`, `economy_sim.gd` (drive `Game` and scene nodes directly).
-- **Headless UI suites** (`--headless`): `flowtest.gd`, `touchtest.gd`, `menu_test.gd`, `profile_upgraded.gd`. These used to be run in a window; they also run headless. `profile_upgraded.gd` frame-time and draw-call numbers then come from the headless dummy renderer, so compare them only with other headless runs.
+- **Headless UI suites** (`--headless`): `flowtest.gd`, `touchtest.gd`, `menu_test.gd`, `lifecycle_test.gd`, `profile_upgraded.gd`. These used to be run in a window; they also run headless. `profile_upgraded.gd` frame-time and draw-call numbers then come from the headless dummy renderer, so compare them only with other headless runs.
 
 | Suite | Mode | What it checks | Command | Summary line |
 | --- | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Run them from the repository root with the Godot 4.8 console executable (called 
 | `upgrade_audit.gd` | headless | Every upgrade, station axis, sub-upgrade, conveyor, helper, specialty and decor purchase path (core ground pads + Upgrades drawer), 16-stage pad cluster check | `godot --headless --path . --script tests/upgrade_audit.gd` | `UPGRADE_AUDIT_SUMMARY ...` |
 | `feature_audit.gd` | headless | Feature checks incl. save version, migration, prestige, conveyors | `godot --headless --path . --script tests/feature_audit.gd` | `FEATURE_AUDIT_SUMMARY ...` |
 | `menu_test.gd` | headless | Main menu, continue/new game, reset confirm, pause sheet, settings, credits, offline timing, corrupt save backup | `godot --headless --path . --script tests/menu_test.gd` | `MENU_TEST_SUMMARY ...` |
+| `lifecycle_test.gd` | headless | App pause/focus-out auto-pause & immediate save, joystick release, resume & offline-on-resume capping/dedup, close save, Android back, legacy save load, `quit_on_go_back=false` | `godot --headless --path . --script tests/lifecycle_test.gd` | `LIFECYCLE_TEST_SUMMARY passed=.. failed=.. total=..` |
 | `economy_sim.gd` | headless | Simulates active play across 6 prestige generations and 16 stages using live `Game` and `data/economy.json` | `godot --headless --path . --script tests/economy_sim.gd` | `MALIK EL FOUL - ECONOMY SIMULATION REPORT`, one line per generation |
 | `profile_upgraded.gd` | headless (dummy renderer) | Frame time profile on stage 10 with everything upgraded | `godot --headless --path . --script tests/profile_upgraded.gd` | `PROFILE_RESULT avg_ms=.. p95_ms=.. worst_ms=.. draw_calls=..` |
 | `import_pipeline_test.gd` | headless | Shared palette atlas, shared materials, post-import swap, runtime swap, MultiMesh batching | `godot --headless --path . --script tests/import_pipeline_test.gd` | `IMPORT_PIPELINE_SUMMARY passed=.. failed=.. total=..` |

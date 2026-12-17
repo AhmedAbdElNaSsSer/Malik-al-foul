@@ -12,7 +12,8 @@ All UI scripts are in `scripts/ui/`. Shared palette, fonts and StyleBox builders
 - Player name plaque (`_setup_player_name_plaque`), rush hour banner (`_setup_rush_banner`), zoom buttons (`_setup_zoom_controls`).
 - HUD refresh is throttled (`UI_REFRESH_INTERVAL = 0.12`).
 - Modal drawers are registered with `register_modal_drawer()`; `close_all_modals()` and `is_any_modal_open()` manage them. Drawers use `SmoothScrollContainer` for touch scrolling.
-- Android back (`NOTIFICATION_WM_GO_BACK_REQUEST`): closes an open drawer, otherwise opens the pause sheet.
+- Android back (`NOTIFICATION_WM_GO_BACK_REQUEST`, with `application/config/quit_on_go_back=false` in `project.godot`): routed from `AppLifecycle` (`scripts/core/app_lifecycle.gd`) to `HUD.handle_back_request()`. Priority order: closes `CreditsOverlay` if open; ignores while `MainMenuOverlay` is open (its own dialog handler closes confirm/settings popups); resumes gameplay if `PauseSheet` is open; closes any open modal drawer; otherwise writes `Game.save_game()` immediately and opens `PauseSheet`.
+- Leaving the app (`NOTIFICATION_APPLICATION_PAUSED` / `NOTIFICATION_APPLICATION_FOCUS_OUT`): `AppLifecycle` saves immediately, releases joystick drag input (`DragJoystick` also resets on both `PAUSED` and `FOCUS_OUT`), pauses the scene tree, and opens `PauseSheet` unless already open or in the main menu. On return (`RESUMED` / `FOCUS_IN`), the game stays paused on `PauseSheet` until the player taps «كمّل اللعب»; if offline earnings were awarded for a >= 60 s gap, `OfflineModal` is shown underneath and revealed on resume.
 
 ## Drawers
 

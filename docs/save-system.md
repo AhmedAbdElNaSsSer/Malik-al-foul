@@ -19,9 +19,21 @@ Implemented in `scripts/autoload/game.gd`.
 
 - State changes call `mark_dirty()` instead of writing immediately.
 - `Game._process` flushes a dirty save every `SAVE_FLUSH_INTERVAL_SEC` (6 s).
-- `flush_save_if_dirty()` runs on `NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_WM_CLOSE_REQUEST` and `NOTIFICATION_PREDELETE` (unless the main menu is showing).
-- Immediate writes: `claim_offline_earnings`, `buy_prestige_perk`, `do_prestige`, «القائمة الرئيسية» in the pause sheet (`save_game()` before returning to the menu), `start_new_game(true)`.
+- `Game._notification` runs `flush_save_if_dirty()` on `NOTIFICATION_PREDELETE` (unless the main menu is showing).
+- Immediate writes: `claim_offline_earnings`, `buy_prestige_perk`, `do_prestige`, «القائمة الرئيسية» in the pause sheet (`save_game()` before returning to the menu), `start_new_game(true)`, and app lifecycle events (`on_app_backgrounded`, `on_app_resumed` on >= 60 s gaps, `on_app_close_requested`, and Android Back when it opens the pause sheet).
 - `get_save_write_count()` counts writes (used by tests).
+
+## App lifecycle (pause, save, resume, offline-on-resume)
+
+Handled centrally by `scripts/core/app_lifecycle.gd` (`AppLifecycle`, child of `Main`, `PROCESS_MODE_ALWAYS`) calling public methods on `Game` and `HUD`:
+
+- **Leaving the app** (`NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_APPLICATION_FOCUS_OUT`): when active gameplay is running (not in the main menu), `Game.on_app_backgrounded()` writes `save_game()` immediately (even if not dirty) and records the background start Unix timestamp once. Repeated `FOCUS_OUT` + `PAUSED` notifications before returning are idempotent and do not overwrite the timestamp or double-save. The joystick input is released, the scene tree pauses (`get_tree().paused = true`), and the pause sheet opens unless already visible.
+- **Returning to the app** (`NOTIFICATION_APPLICATION_RESUMED`, `NOTIFICATION_APPLICATION_FOCUS_IN`): gameplay stays paused on the pause sheet until the player taps «كمّل اللعب». `Game.on_app_resumed()` clears the background state once and checks elapsed time against `OFFLINE_MIN_SECONDS` (60 s):
+  - No recorded background start or gap < 60 s: does nothing.
+  - Gap >= 60 s: computes earnings once with `_calculate_offline_earnings_bn`, adds to any existing pending offline earnings clamped to `_get_offline_cap_seconds()`, writes `save_game()` so `last_save_unix_time` is refreshed (preventing a subsequent cold `load_game()` from counting the same gap again), and emits `offline_earnings_ready` for `OfflineModal`.
+  - Repeated `RESUMED` + `FOCUS_IN` counts the gap once. While in the main menu, nothing is saved or awarded on resume (`load_game()` handles cold loads as usual).
+- **Close request** (`NOTIFICATION_WM_CLOSE_REQUEST`): calls `Game.on_app_close_requested()`, which writes `save_game()` immediately when not in the main menu.
+- **Save compatibility**: no new keys are required and `SAVE_VERSION` stays `2`; old saves load unchanged.
 
 ## Load and migration
 

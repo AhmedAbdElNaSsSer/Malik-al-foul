@@ -14,7 +14,7 @@ Godot 4.8 Android idle tycoon, portrait 1080x1920, mobile renderer. Entry scene 
 
 | Area | Files |
 | --- | --- |
-| State, economy, save | `scripts/autoload/game.gd` (large: grep for the function), `scripts/core/big_number.gd`, `scripts/core/upgrade_entry.gd`, `data/economy.json`, `docs/economy_schema.md` |
+| State, economy, save | `scripts/autoload/game.gd` (large: grep for the function), `scripts/core/big_number.gd`, `scripts/core/upgrade_entry.gd`, `scripts/core/app_lifecycle.gd`, `data/economy.json`, `docs/economy_schema.md` |
 | Stages / world | `scripts/world/stage1_world.gd` (large: grep), `scripts/world/stage_layouts.gd`, `scripts/world/camera_rig.gd`, `scripts/world/lowpoly_builder.gd` |
 | Loop / stations | `scripts/loop/loop.gd`, `bakery_station.gd`, `taameya_station.gd`, `cooking_station.gd`, `extra_station.gd`, `delivery_station.gd`, `cash_manager.gd`, `trash_bin.gd`, `guide_arrow.gd` |
 | Customers | `scripts/loop/customer.gd`, `scripts/loop/customer_manager.gd` |
@@ -24,7 +24,7 @@ Godot 4.8 Android idle tycoon, portrait 1080x1920, mobile renderer. Entry scene 
 | Input | `scripts/ui/drag_joystick.gd` |
 | HUD / menus | `scripts/ui/hud.gd` (includes top progress bar), `scenes/ui/hud.tscn`, `main_menu_overlay.gd`, `pause_sheet.gd`, `credits_overlay.gd` |
 | Drawers | `upgrades_drawer.gd`, `daily_goals_drawer.gd` (missions + daily goals), `branch_map_drawer.gd`, `character_drawer.gd`, `offline_modal.gd`, `smooth_scroll_container.gd`, `ui_style.gd` |
-| Tests | `tests/flowtest.gd`, `tests/touchtest.gd`, `tests/upgrade_audit.gd`, `tests/feature_audit.gd`, `tests/menu_test.gd`, `tests/economy_sim.gd`, `tests/profile_upgraded.gd` |
+| Tests | `tests/flowtest.gd`, `tests/touchtest.gd`, `tests/upgrade_audit.gd`, `tests/feature_audit.gd`, `tests/menu_test.gd`, `tests/lifecycle_test.gd`, `tests/economy_sim.gd`, `tests/profile_upgraded.gd` |
 
 ## Skills
 
@@ -44,6 +44,7 @@ Workspace skills live in `.agents/skills/<name>/SKILL.md`:
 | Dress a stage with imported CC0 props | `dress-stage` |
 | Export and install the APK | `export-and-install-apk` |
 | Export, install and editor deploy on Android | `android-export-install` |
+| Handle or extend app lifecycle (pause/resume/back/save) | `app-lifecycle` |
 
 ## Conventions
 

@@ -36,13 +36,13 @@ The HUD builds more nodes at runtime in code: the ☰ `MenuButton`, the `SideMen
 
 `Loop` also creates the extra stations (`potato`, `egg`, `pickles`, `platter`) and the delivery station on demand (`_ensure_extra_stations()`, `_ensure_delivery_station()`).
 
-`scripts/main.gd` only sets `Engine.max_fps = 120` and keeps the screen on.
+`scripts/main.gd` sets `Engine.max_fps = 120`, keeps the screen on, and attaches `AppLifecycle` (`scripts/core/app_lifecycle.gd`, `PROCESS_MODE_ALWAYS`, group `"app_lifecycle"`), which centralizes Android/desktop lifecycle notifications (pause/focus-out, resume/focus-in, close request, and Android back).
 
 ## Module responsibilities
 
 | Area | Files |
 | --- | --- |
-| Global state, economy, save | `scripts/autoload/game.gd` (autoload `Game`), `scripts/core/big_number.gd`, `data/economy.json` |
+| Global state, economy, save | `scripts/autoload/game.gd` (autoload `Game`), `scripts/core/big_number.gd`, `scripts/core/app_lifecycle.gd`, `data/economy.json` |
 | Player | `scripts/player/player.gd` (movement, carry stack, character appearance) |
 | Core loop | `scripts/loop/loop.gd` (zone arbitration, stage layout application), `bakery_station.gd`, `taameya_station.gd`, `cooking_station.gd`, `extra_station.gd`, `delivery_station.gd`, `cash_manager.gd`, `trash_bin.gd`, `guide_arrow.gd`, `loop_meshes.gd` |
 | Customers | `scripts/loop/customer.gd`, `scripts/loop/customer_manager.gd` |

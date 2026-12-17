@@ -36,6 +36,7 @@ const SAVE_BAK_PATH := "user://save.bak.json"
 const SETTINGS_PATH := "user://settings.json"
 const SAVE_VERSION := 2
 const SAVE_FLUSH_INTERVAL_SEC := 6.0
+const OFFLINE_MIN_SECONDS := 60
 
 const CORE_STATIONS := ["bakery", "taameya", "assembly", "counter", "tables"]
 const PLAYER_TRACK_IDS := ["capacity", "bakery_speed", "production_speed", "speed", "collect_radius", "more_customers", "tool_power"]
@@ -197,6 +198,8 @@ var _last_stack_count: int = 0
 var _save_dirty: bool = false
 var _save_accum: float = 0.0
 var _save_write_count: int = 0
+var _app_backgrounded: bool = false
+var _background_start_unix: int = 0
 
 var sound_enabled: bool = true
 var music_enabled: bool = true
@@ -247,7 +250,7 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_PREDELETE:
 		if not _in_main_menu:
 			flush_save_if_dirty()
 
@@ -277,6 +280,9 @@ func is_in_main_menu() -> bool:
 
 func set_in_main_menu(in_menu: bool) -> void:
 	_in_main_menu = in_menu
+	if in_menu:
+		_app_backgrounded = false
+		_background_start_unix = 0
 
 
 func is_sound_enabled() -> bool:
@@ -422,6 +428,8 @@ func flush_pending_offline_earnings() -> void:
 
 func notify_gameplay_entered(from_continue: bool) -> void:
 	_in_main_menu = false
+	_app_backgrounded = false
+	_background_start_unix = 0
 	gameplay_entered.emit(from_continue)
 	if from_continue:
 		call_deferred("flush_pending_offline_earnings")
@@ -448,6 +456,65 @@ func get_save_write_count() -> int:
 func flush_save_if_dirty() -> void:
 	if _save_dirty:
 		save_game()
+
+
+func is_app_backgrounded() -> bool:
+	return _app_backgrounded
+
+
+func get_background_start_unix() -> int:
+	return _background_start_unix
+
+
+func debug_set_background_start_unix(unix_ts: int) -> void:
+	_background_start_unix = unix_ts
+
+
+func on_app_backgrounded() -> bool:
+	if _in_main_menu:
+		return false
+	if _app_backgrounded:
+		return false
+	_app_backgrounded = true
+	_background_start_unix = int(Time.get_unix_time_from_system())
+	save_game()
+	return true
+
+
+func on_app_resumed() -> int:
+	if _in_main_menu:
+		_app_backgrounded = false
+		_background_start_unix = 0
+		return 0
+	if not _app_backgrounded or _background_start_unix <= 0:
+		_app_backgrounded = false
+		_background_start_unix = 0
+		return 0
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var elapsed: int = maxi(0, now_ts - _background_start_unix)
+	_app_backgrounded = false
+	_background_start_unix = 0
+	if elapsed < OFFLINE_MIN_SECONDS:
+		return 0
+	var cap_sec: int = _get_offline_cap_seconds()
+	var remaining_cap: int = maxi(0, cap_sec - _pending_offline_elapsed)
+	var added_sec: int = mini(elapsed, remaining_cap)
+	var added_bn: BigNumberScript = _calculate_offline_earnings_bn(added_sec) if added_sec > 0 else BigNumberScript.zero()
+	if added_bn.is_positive():
+		_pending_offline_cash_bn = _pending_offline_cash_bn.add(added_bn)
+		_pending_offline_cash = _pending_offline_cash_bn.to_int()
+		_pending_offline_elapsed = mini(cap_sec, _pending_offline_elapsed + added_sec)
+		save_game()
+		offline_earnings_ready.emit(_pending_offline_cash, _pending_offline_elapsed)
+		return added_bn.to_int()
+	save_game()
+	return 0
+
+
+func on_app_close_requested() -> bool:
+	if _in_main_menu:
+		return false
+	return save_game()
 
 
 func _sync_cash_int() -> void:
@@ -1879,6 +1946,8 @@ func load_game(defer_offline_popup: bool = false) -> bool:
 	_pending_offline_cash = 0
 	_pending_offline_cash_bn = BigNumberScript.zero()
 	_pending_offline_elapsed = 0
+	_app_backgrounded = false
+	_background_start_unix = 0
 	_rush_active = false
 	_rush_remaining = 0.0
 	_rush_mult = 1.0
@@ -2055,7 +2124,7 @@ func load_game(defer_offline_popup: bool = false) -> bool:
 		var last_ts: int = int(data["last_save_unix_time"])
 		var now_ts: int = int(Time.get_unix_time_from_system())
 		var elapsed: int = maxi(0, now_ts - last_ts)
-		if elapsed >= 60:
+		if elapsed >= OFFLINE_MIN_SECONDS:
 			var amount_bn := _calculate_offline_earnings_bn(elapsed)
 			if amount_bn.is_positive():
 				_pending_offline_cash_bn = amount_bn
@@ -2094,6 +2163,8 @@ func reset_save() -> void:
 	_pending_offline_cash = 0
 	_pending_offline_cash_bn = BigNumberScript.zero()
 	_pending_offline_elapsed = 0
+	_app_backgrounded = false
+	_background_start_unix = 0
 	_rush_active = false
 	_rush_remaining = 0.0
 	_rush_mult = 1.0

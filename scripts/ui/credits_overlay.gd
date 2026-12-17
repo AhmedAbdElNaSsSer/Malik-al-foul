@@ -58,11 +58,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		close_credits()
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible:
-		close_credits()
-
-
 func _build_ui() -> void:
 	var shell := UIStyle.build_modal_shell(self, "الحقوق", _fonts, close_credits)
 	_panel = shell["panel"]

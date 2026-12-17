@@ -98,6 +98,7 @@ var _credits_overlay: Control
 var _player_name_plaque: PanelContainer
 var _player_name_label: Label
 var _branch_badge_accum: float = 0.0
+var _reopen_offline_on_resume: bool = false
 
 
 func _ready() -> void:
@@ -334,6 +335,7 @@ func get_credits_overlay() -> Control:
 
 
 func open_main_menu() -> void:
+	_reopen_offline_on_resume = false
 	close_all_modals()
 	if _joystick != null and _joystick.has_method("set_input_blocked"):
 		_joystick.call("set_input_blocked", true)
@@ -354,6 +356,11 @@ func open_main_menu() -> void:
 func open_pause_sheet() -> void:
 	if _main_menu != null and _main_menu.visible:
 		return
+	if _pause_sheet != null and _pause_sheet.visible:
+		if get_tree() != null:
+			get_tree().paused = true
+		return
+	_reopen_offline_on_resume = (_offline_modal != null and _offline_modal.visible)
 	close_all_modals()
 	if _joystick != null and _joystick.has_method("set_input_blocked"):
 		_joystick.call("set_input_blocked", true)
@@ -372,6 +379,10 @@ func resume_gameplay() -> void:
 		get_tree().paused = false
 	if _joystick != null and _joystick.has_method("set_input_blocked"):
 		_joystick.call("set_input_blocked", false)
+	if _reopen_offline_on_resume:
+		_reopen_offline_on_resume = false
+		if _offline_modal != null and not _offline_modal.visible and Game.get_pending_offline_cash_bn().is_positive():
+			_offline_modal.call("open_drawer")
 
 
 func open_credits() -> void:
@@ -379,18 +390,20 @@ func open_credits() -> void:
 		_credits_overlay.call("open_credits")
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _credits_overlay != null and _credits_overlay.visible:
-			return
-		if _main_menu != null and _main_menu.visible:
-			return
-		if _pause_sheet != null and _pause_sheet.visible:
-			return
-		if is_any_modal_open():
-			close_all_modals()
-		else:
-			open_pause_sheet()
+func handle_back_request() -> void:
+	if _credits_overlay != null and _credits_overlay.visible:
+		_credits_overlay.call("close_credits")
+		return
+	if _main_menu != null and _main_menu.visible:
+		return
+	if _pause_sheet != null and _pause_sheet.visible:
+		resume_gameplay()
+		return
+	if is_any_modal_open():
+		close_all_modals()
+		return
+	Game.save_game()
+	open_pause_sheet()
 
 
 func _connect_world_signals() -> void:

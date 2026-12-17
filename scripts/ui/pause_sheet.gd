@@ -83,11 +83,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_resume_pressed()
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and visible:
-		_on_resume_pressed()
-
-
 func _init_styleboxes() -> void:
 	_sb_toggle_on = UIStyle.make_plaque_style(UIStyle.TEAL, UIStyle.INK, 18, 3, 0, 3)
 	_sb_toggle_on_pressed = UIStyle.make_plaque_style(UIStyle.DARK_GREEN, UIStyle.INK, 18, 3, 0, 1)

@@ -183,9 +183,16 @@ func _process(_delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	# Only true application pause ends an active drag (NOT transient WM_WINDOW_FOCUS_OUT on Android).
+	# True application pause or app focus loss ends an active drag (NOT transient WM_WINDOW_FOCUS_OUT on Android).
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		_reset_all_touch_state("app_paused")
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_reset_all_touch_state("app_focus_out")
+
+
+func release_all_input(reason: String = "release") -> void:
+	if _active or _pinch_active or _cancel_grace_active or not _touches.is_empty() or not _blocked_touches.is_empty() or not _multitouch_down_buttons.is_empty() or _vector != Vector2.ZERO:
+		_reset_all_touch_state(reason)
 
 
 func register_modal(modal: CanvasItem) -> void:

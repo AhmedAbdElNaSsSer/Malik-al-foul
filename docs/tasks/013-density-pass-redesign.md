@@ -71,6 +71,12 @@ world so the screen is full without changing gameplay.
   wall, plaques, planted boxes, jars and the checkered zone; pads, queue rug and HUD
   are unchanged and readable.
 
+## APK note
+
+`logs/captures/` (29 MB of PNG screenshots) was being pulled into the debug APK
+(all_resources export), which pushed it from ~32 MB to 56 MB. `export_presets.cfg`
+now has `exclude_filter="logs/*"` (plus a local `logs/.gdignore`), APK back to 32.4 MB.
+
 ## Not done yet
 
 - Stages 4, 6, 7 and 10 still need an individual visual pass (they share the code paths of

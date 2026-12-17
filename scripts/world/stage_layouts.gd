@@ -32,6 +32,63 @@ static func tier_for_stage(s: int) -> int:
 	return 5
 
 
+static func fit_ortho_camera(half_w: float, z_back: float, z_front: float, wall_h: float = 2.2) -> Dictionary:
+	# Safe box at 540x960: x in [14..526], y in [110..868] (aspect 9:16 = 0.5625).
+	const ASPECT: float = 9.0 / 16.0
+	const SAFE_W_FRAC: float = (526.0 - 14.0) / 540.0
+	const SAFE_H_FRAC: float = (868.0 - 110.0) / 960.0
+	const SAFE_V_MID_NORM: float = 0.5 - ((110.0 + 868.0) * 0.5) / 960.0
+
+	var elev: float = deg_to_rad(54.0)
+	var az: float = deg_to_rad(-10.0)
+	var cos_e: float = cos(elev)
+	var sin_e: float = sin(elev)
+	var cos_a: float = cos(az)
+	var sin_a: float = sin(az)
+
+	# Camera forward = (-cos_e*sin_a, -sin_e, -cos_e*cos_a)
+	var forward := Vector3(-cos_e * sin_a, -sin_e, -cos_e * cos_a).normalized()
+	var cam_right := forward.cross(Vector3.UP).normalized()
+	var cam_up := cam_right.cross(forward).normalized()
+
+	var x_pad: float = 0.16
+	var z_min: float = z_back - 0.12
+	var z_max: float = z_front + 0.28
+	var u_min: float = INF
+	var u_max: float = -INF
+	var v_min: float = INF
+	var v_max: float = -INF
+
+	for sx: float in [-half_w - x_pad, half_w + x_pad]:
+		for sy: float in [0.0, wall_h]:
+			for sz: float in [z_min, z_max]:
+				var p := Vector3(sx, sy, sz)
+				var u: float = cam_right.dot(p)
+				var v: float = cam_up.dot(p)
+				u_min = minf(u_min, u)
+				u_max = maxf(u_max, u)
+				v_min = minf(v_min, v)
+				v_max = maxf(v_max, v)
+
+	var req_size_x: float = (u_max - u_min) / (SAFE_W_FRAC * ASPECT)
+	var req_size_y: float = (v_max - v_min) / SAFE_H_FRAC
+	var ortho_size: float = maxf(req_size_x, req_size_y)
+
+	var u_target: float = (u_min + u_max) * 0.5
+	var v_target: float = (v_min + v_max) * 0.5 - SAFE_V_MID_NORM * ortho_size
+
+	# Solve for ground target (tx, 0, tz) where cam_right.dot = u_target, cam_up.dot = v_target.
+	var rhs_u: float = u_target
+	var rhs_v: float = -v_target / sin_e
+	var tx: float = cos_a * rhs_u + sin_a * rhs_v
+	var tz: float = -sin_a * rhs_u + cos_a * rhs_v
+
+	return {
+		"ortho_size": ortho_size,
+		"target_xz": Vector2(tx, tz),
+	}
+
+
 static func get_tier_spec(tier: int) -> Dictionary:
 	match tier:
 		2:
@@ -217,6 +274,7 @@ static func _get_tier_shop_layout(s: int, tier: int, signs: Dictionary) -> Dicti
 	var taameya_standing := Vector3(corridor_half + 0.72, 0.0, z_r2)
 
 	var platter_x: float = -minf(half_w - 0.85, 3.85)
+	var deliv_x: float = minf(half_w - 0.85, 3.45)
 	var extra_stations: Dictionary = {
 		"egg": {
 			"pos": Vector3(-half_w + 0.72, 0.12, z_r1),
@@ -239,9 +297,9 @@ static func _get_tier_shop_layout(s: int, tier: int, signs: Dictionary) -> Dicti
 			"rot_y": 0.0,
 		},
 		"delivery": {
-			"pos": Vector3(2.35, 0.0, z_front + 0.75),
-			"standing": Vector3(1.15, 0.0, z_front + 0.75),
-			"rot_y": -PI * 0.5,
+			"pos": Vector3(deliv_x, 0.0, z_front + 0.95),
+			"standing": Vector3(deliv_x - 1.00, 0.0, z_front + 0.95),
+			"rot_y": 0.0,
 		},
 	}
 
@@ -263,11 +321,19 @@ static func _get_tier_shop_layout(s: int, tier: int, signs: Dictionary) -> Dicti
 		"branch_manager": Vector3(2.45, 0.0, zd + 1.85),
 	}
 
+	var fit: Dictionary = fit_ortho_camera(half_w, z_back, z_front, 2.2)
+	var fit_target: Vector2 = fit["target_xz"]
+	var center_z: float = (z_back + z_front) * 0.5
+
 	return {
 		"stage": s,
 		"tier": tier,
 		"camera_distance": float(spec["camera_distance"]),
-		"camera_bias_xz": spec["camera_bias_xz"],
+		"camera_ortho_size": float(fit["ortho_size"]),
+		"camera_elevation_deg": 54.0,
+		"camera_azimuth_deg": -10.0,
+		"camera_target_y": 0.0,
+		"camera_bias_xz": fit_target - Vector2(0.0, center_z),
 		"bounds_min_xz": Vector2(-half_w, z_back),
 		"bounds_max_xz": Vector2(half_w, z_front),
 		"player_spawn": Vector3(0.95, 0.0, zd + 0.85),

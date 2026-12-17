@@ -11,6 +11,7 @@ const BELT_HALF_W: float = 0.22
 
 var _active: bool = false
 var _level: int = 0
+var _tier: int = 1
 
 var _lane1_root: Node3D
 var _lane1_matte: MeshInstance3D
@@ -105,11 +106,13 @@ func _build_nodes() -> void:
 
 func configure_for_stage(_stage_num: int, layout: Dictionary) -> void:
 	_refresh_loop_refs()
+	_tier = int(layout.get("tier", 1))
 	var bakery_pos: Vector3 = layout.get("bakery_pos", Vector3(-5.2, 0.12, -5.5))
 	var cooking_pos: Vector3 = layout.get("cart_pos", layout.get("cooking_pos", Vector3(-1.6, 0.12, -5.6)))
 	var taameya_pos: Vector3 = layout.get("taameya_pos", Vector3(1.85, 0.12, -5.2))
 
-	if int(layout.get("tier", 1)) >= 2:
+	if _tier >= 2:
+		# Keep transfer endpoints valid while hiding the diagonal corridor belt meshes in Tiers 2-5.
 		_lane1_start = bakery_pos + Vector3(-0.55, 0.92, -0.15)
 		_lane1_end = cooking_pos + Vector3(0.75, 1.12, 0.15)
 		_lane2_start = taameya_pos + Vector3(-0.45, 0.96, -0.15)
@@ -122,6 +125,20 @@ func configure_for_stage(_stage_num: int, layout: Dictionary) -> void:
 
 	_rebuild_lane_meshes(_lane1_start, _lane1_end, _lane1_matte, _lane1_metal, LoopMeshes.COL_CART_TEAL)
 	_rebuild_lane_meshes(_lane2_start, _lane2_end, _lane2_matte, _lane2_metal, LoopMeshes.COL_COPPER)
+	_sync_visual_visibility()
+
+
+func _sync_visual_visibility() -> void:
+	var show_meshes: bool = _active and _tier < 2
+	var has_lane2: bool = show_meshes and _level >= 2
+	if _lane1_root != null:
+		_lane1_root.visible = show_meshes
+	if _bread_mmi != null:
+		_bread_mmi.visible = show_meshes
+	if _lane2_root != null:
+		_lane2_root.visible = has_lane2
+	if _taameya_mmi != null:
+		_taameya_mmi.visible = has_lane2
 
 
 func set_active(active: bool, helper_level: int = 1) -> void:
@@ -135,22 +152,15 @@ func set_active(active: bool, helper_level: int = 1) -> void:
 		_lane1_spawn_timer = 0.0
 		_lane2_spawn_timer = 0.0
 		_refresh_multimeshes()
+		_sync_visual_visibility()
 		return
 
-	var has_lane2 := _level >= 2
-	if _lane2_root != null:
-		_lane2_root.visible = has_lane2
-	if _taameya_mmi != null:
-		_taameya_mmi.visible = has_lane2
+	_sync_visual_visibility()
 
 
 func update_level(helper_level: int) -> void:
 	_level = maxi(1, helper_level)
-	var has_lane2 := _active and _level >= 2
-	if _lane2_root != null:
-		_lane2_root.visible = has_lane2
-	if _taameya_mmi != null:
-		_taameya_mmi.visible = has_lane2
+	_sync_visual_visibility()
 
 
 func is_active() -> bool:

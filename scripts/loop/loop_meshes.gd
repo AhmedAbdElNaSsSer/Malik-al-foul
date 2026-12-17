@@ -589,40 +589,30 @@ static func build_extra_station_mesh(station_kind: String) -> ArrayMesh:
 	return finish_surface(st, get_matte_material())
 
 
-## Builds the Stage 6+ Delivery Point counter with red/cream striped awning, order clipboard, and packing mat.
+## Builds the Stage 6+ Delivery Point stand as a neat compact counter with green/cream canopy, clipboard, and packing tray.
 static func build_delivery_station_mesh() -> ArrayMesh:
 	var st := begin_surface()
-	# Teal counter base + red front accent band + cream slab top
-	add_box(st, Vector3(1.24, 0.80, 0.96), COL_CART_TEAL_DARK, Vector3(0, 0.40, 0))
-	add_box(st, Vector3(1.28, 0.14, 1.00), COL_CART_RED, Vector3(0, 0.68, 0))
-	add_box(st, Vector3(1.34, 0.08, 1.06), COL_CART_CREAM, Vector3(0, 0.84, 0))
+	# Neat compact wood/teal counter base + brass band + cream marble top
+	add_box(st, Vector3(0.86, 0.74, 0.66), COL_CART_TEAL_DARK, Vector3(0, 0.37, 0))
+	add_box(st, Vector3(0.90, 0.09, 0.70), COL_GOLD, Vector3(0, 0.64, 0))
+	add_box(st, Vector3(0.94, 0.07, 0.74), COL_CART_CREAM, Vector3(0, 0.77, 0))
 
-	# Four corner awning posts
-	for sx in [-0.56, 0.56]:
-		for sz in [-0.42, 0.42]:
-			add_box(st, Vector3(0.07, 1.08, 0.07), COL_STEEL_DARK, Vector3(sx, 1.38, sz))
+	# Slim corner posts + compact green/cream awning (matches shop facade palette)
+	for sx in [-0.39, 0.39]:
+		for sz in [-0.29, 0.29]:
+			add_box(st, Vector3(0.05, 0.72, 0.05), COL_STEEL_DARK, Vector3(sx, 1.14, sz))
 
-	# Red/cream striped delivery awning slanted gently toward standing side (-X)
-	var awning_tilt := Vector3(0.0, 0.0, 0.16)
-	add_box(st, Vector3(1.42, 0.06, 1.12), COL_CART_TEAL_DARK, Vector3(-0.04, 1.92, 0.0), awning_tilt)
+	var awning_tilt := Vector3(0.0, 0.0, 0.14)
+	add_box(st, Vector3(0.98, 0.045, 0.78), COL_CART_TEAL_DARK, Vector3(-0.02, 1.50, 0.0), awning_tilt)
 	for i in 5:
-		var z_off := -0.44 + float(i) * 0.22
-		var stripe_col := COL_CART_RED if (i % 2 == 0) else COL_CART_CREAM
-		add_box(st, Vector3(1.46, 0.07, 0.21), stripe_col, Vector3(-0.04, 1.96, z_off), awning_tilt)
-	# Small delivery box rooftop emblem
-	add_box(st, Vector3(0.32, 0.22, 0.32), COL_CART_RED, Vector3(0.0, 2.13, 0.0), awning_tilt)
-	add_box(st, Vector3(0.34, 0.06, 0.34), COL_CART_CREAM, Vector3(0.0, 2.24, 0.0), awning_tilt)
-	add_box(st, Vector3(0.08, 0.24, 0.35), COL_GOLD, Vector3(0.0, 2.14, 0.0), awning_tilt)
+		var z_off := -0.30 + float(i) * 0.15
+		var stripe_col := COL_CART_TEAL if (i % 2 == 0) else COL_CART_CREAM
+		add_box(st, Vector3(1.02, 0.05, 0.14), stripe_col, Vector3(-0.02, 1.53, z_off), awning_tilt)
 
-	# Order clipboard on left-back of counter
-	add_box(st, Vector3(0.28, 0.03, 0.36), COL_WOOD, Vector3(-0.34, 0.90, -0.20), Vector3(0.0, 0.14, 0.0))
-	add_box(st, Vector3(0.22, 0.036, 0.29), COL_CART_CREAM, Vector3(-0.34, 0.905, -0.19), Vector3(0.0, 0.14, 0.0))
-	add_box(st, Vector3(0.11, 0.045, 0.06), COL_COPPER, Vector3(-0.36, 0.915, -0.34), Vector3(0.0, 0.14, 0.0))
-	add_box(st, Vector3(0.15, 0.04, 0.025), COL_CART_RED, Vector3(-0.34, 0.91, -0.22), Vector3(0.0, 0.14, 0.0))
-	add_box(st, Vector3(0.15, 0.04, 0.025), COL_CART_RED, Vector3(-0.33, 0.91, -0.14), Vector3(0.0, 0.14, 0.0))
-
-	# Wooden packing tray mat on counter right-front
-	add_box(st, Vector3(0.58, 0.03, 0.58), COL_WOOD, Vector3(0.22, 0.895, 0.08))
+	# Order clipboard & packing tray mat on counter top
+	add_box(st, Vector3(0.24, 0.025, 0.30), COL_WOOD, Vector3(-0.22, 0.82, -0.14), Vector3(0.0, 0.14, 0.0))
+	add_box(st, Vector3(0.18, 0.03, 0.24), COL_CART_CREAM, Vector3(-0.22, 0.825, -0.13), Vector3(0.0, 0.14, 0.0))
+	add_box(st, Vector3(0.42, 0.025, 0.42), COL_WOOD, Vector3(0.16, 0.82, 0.06))
 	return finish_surface(st, get_matte_material())
 
 

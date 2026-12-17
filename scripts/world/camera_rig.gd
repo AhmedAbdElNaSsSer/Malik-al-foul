@@ -50,6 +50,8 @@ var _pan_target: Vector3 = Vector3.ZERO
 var _pan_blend: float = 0.0
 
 var _base_distance: float = 24.0
+var _base_ortho_size: float = 22.0
+var _use_ortho: bool = false
 var _target_zoom: float = 1.0
 var _current_zoom: float = 1.0
 var _layout_bounds_min: Vector2 = Vector2(-6.5, -7.2)
@@ -76,6 +78,13 @@ func _ready() -> void:
 		if game.has_method("get_stage_number"):
 			var s: int = clampi(int(game.call("get_stage_number")), 1, 16)
 			var layout: Dictionary = StageLayoutsScript.get_layout(s)
+			# Tier 1 keeps perspective alley framing; Tiers 2-5 use the orthographic fitter (pitch -54, yaw -10).
+			var tier: int = int(layout.get("tier", 1))
+			_use_ortho = tier >= 2
+			_base_ortho_size = float(layout.get("camera_ortho_size", 22.0))
+			elevation_deg = float(layout.get("camera_elevation_deg", 50.0))
+			azimuth_deg = float(layout.get("camera_azimuth_deg", 22.0))
+			target_y = float(layout.get("camera_target_y", 0.6))
 			_base_distance = float(layout["camera_distance"])
 			target_bias_xz = layout.get("camera_bias_xz", target_bias_xz)
 			_layout_bounds_min = layout["bounds_min_xz"]
@@ -85,6 +94,7 @@ func _ready() -> void:
 			_target_zoom = 1.0
 			_current_zoom = 1.0
 			distance = _base_distance
+			_apply_camera_offset()
 		if game.has_signal("stage_changed"):
 			game.connect("stage_changed", Callable(self, "_on_stage_changed"))
 
@@ -108,6 +118,10 @@ func _process(delta: float) -> void:
 	var desired_dist: float = _base_distance * _current_zoom
 	if absf(distance - desired_dist) > 0.0005:
 		distance = desired_dist
+	if _use_ortho and _camera != null:
+		var desired_size: float = _base_ortho_size * _current_zoom
+		if absf(_camera.size - desired_size) > 0.0005:
+			_camera.size = desired_size
 
 	if _target == null or not is_instance_valid(_target):
 		_resolve_target()
@@ -183,6 +197,13 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 	if not is_inside_tree():
 		return
 	var layout: Dictionary = StageLayoutsScript.get_layout(stage_number)
+	var tier: int = int(layout.get("tier", 1))
+	var was_ortho: bool = _use_ortho
+	_use_ortho = tier >= 2
+	var target_ortho: float = float(layout.get("camera_ortho_size", 22.0))
+	var target_elev: float = float(layout.get("camera_elevation_deg", 50.0))
+	var target_az: float = float(layout.get("camera_azimuth_deg", 22.0))
+	var target_ty: float = float(layout.get("camera_target_y", 0.6))
 	var target_dist: float = float(layout["camera_distance"])
 	var target_bias: Vector2 = layout.get("camera_bias_xz", Vector2(1.0, 2.75))
 	var target_min: Vector2 = _rig_min_from_layout(layout)
@@ -192,8 +213,29 @@ func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformatio
 
 	if _stage_tween != null and _stage_tween.is_valid():
 		_stage_tween.kill()
+	if was_ortho != _use_ortho:
+		# Switching between Tier 1 perspective and Tier 2+ orthographic: snap projection/angle cleanly.
+		_base_ortho_size = target_ortho
+		elevation_deg = target_elev
+		azimuth_deg = target_az
+		target_y = target_ty
+		_base_distance = target_dist
+		target_bias_xz = target_bias
+		clamp_min_xz = target_min
+		clamp_max_xz = target_max
+		distance = _base_distance * _current_zoom
+		_apply_camera_offset()
+		return
 	_stage_tween = create_tween()
 	_stage_tween.set_parallel(true)
+	_stage_tween.tween_property(self, "_base_ortho_size", target_ortho, 0.8) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_stage_tween.tween_property(self, "elevation_deg", target_elev, 0.8) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_stage_tween.tween_property(self, "azimuth_deg", target_az, 0.8) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_stage_tween.tween_property(self, "target_y", target_ty, 0.8) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_stage_tween.tween_property(self, "_base_distance", target_dist, 0.8) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_stage_tween.tween_property(self, "target_bias_xz", target_bias, 0.8) \
@@ -240,6 +282,7 @@ func _resolve_target() -> void:
 func _desired_rig_position(world_pos: Vector3) -> Vector3:
 	var x: float = world_pos.x
 	var z: float = world_pos.z
+	var bias: Vector2 = target_bias_xz
 	if clamp_to_alley:
 		var min_x: float = clamp_min_xz.x
 		var min_z: float = clamp_min_xz.y
@@ -247,15 +290,18 @@ func _desired_rig_position(world_pos: Vector3) -> Vector3:
 		var max_z: float = clamp_max_xz.y
 		if _current_zoom < 1.0:
 			# Relax edge inset when zoomed in so the player stays well-framed near stations/walls.
-			var relax: float = clampf((1.0 - _current_zoom) / (1.0 - MIN_ZOOM_FACTOR), 0.0, 1.0) * 0.75
+			var zoom_frac: float = clampf((1.0 - _current_zoom) / (1.0 - MIN_ZOOM_FACTOR), 0.0, 1.0)
+			var relax: float = zoom_frac * 0.75
 			min_x = lerpf(min_x, _layout_bounds_min.x, relax)
 			min_z = lerpf(min_z, _layout_bounds_min.y, relax)
 			max_x = lerpf(max_x, _layout_bounds_max.x, relax)
 			max_z = lerpf(max_z, _layout_bounds_max.y, relax)
+			if _use_ortho:
+				bias = bias.lerp(Vector2.ZERO, zoom_frac)
 		x = clampf(x, min_x, max_x)
 		z = clampf(z, min_z, max_z)
-	x += target_bias_xz.x
-	z += target_bias_xz.y
+	x += bias.x
+	z += bias.y
 	return Vector3(x, target_y, z)
 
 
@@ -272,7 +318,12 @@ func _apply_camera_offset() -> void:
 		distance * sin(elev),
 		distance * cos_e * cos(az)
 	)
-	_camera.fov = fov_deg
+	if _use_ortho:
+		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		_camera.size = _base_ortho_size * _current_zoom
+	else:
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_camera.fov = fov_deg
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.near = 0.5
 	_camera.far = 140.0

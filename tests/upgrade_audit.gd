@@ -98,6 +98,66 @@ func _reset_clean() -> void:
 	await _advance_physics_frames(3)
 
 
+func _buy_via_upgrades_panel(target_type: String, target_id: String, axis: String = "") -> bool:
+	_last_mission_reward_bn = BigNumberScript.zero()
+	if _hud == null or not _hud.has_method("get_upgrades_drawer"):
+		return false
+	var drawer: Control = _hud.call("get_upgrades_drawer") as Control
+	if drawer == null:
+		return false
+	var catalog: Array = _game.call("get_upgrade_pads_catalog")
+	var entry_id: String = ""
+	var cluster_id: String = ""
+	for e_var in catalog:
+		if e_var is Dictionary:
+			var e: Dictionary = e_var
+			if str(e.get("target_type", "")) == target_type and str(e.get("target_id", "")) == target_id and str(e.get("axis", "")) == axis:
+				entry_id = str(e.get("id", ""))
+				cluster_id = str(e.get("cluster", ""))
+				break
+	if entry_id.is_empty():
+		return false
+	var on_m := func(mid: String) -> void:
+		var mcfg: Dictionary = _game.call("get_mission_config", mid)
+		var rew_bn := BigNumberScript.from_variant(mcfg.get("reward_cash", 0))
+		if rew_bn.is_positive():
+			_last_mission_reward_bn = _last_mission_reward_bn.add(rew_bn)
+	if _game.has_signal("mission_completed"):
+		_game.connect("mission_completed", on_m)
+	_hud.call("open_upgrades_drawer", cluster_id)
+	await _advance_process_frames(2)
+	var rows_box: VBoxContainer = drawer.get("_rows_box") as VBoxContainer
+	var row: Node = rows_box.get_node_or_null("UpgradeRow_%s" % entry_id) if rows_box != null else null
+	var guard: int = 0
+	while row == null and rows_box != null and guard < 10:
+		var more_btn := rows_box.get_node_or_null("ShowMoreBtn") as Button
+		if more_btn == null:
+			break
+		more_btn.pressed.emit()
+		await _advance_process_frames(2)
+		row = rows_box.get_node_or_null("UpgradeRow_%s" % entry_id)
+		guard += 1
+	var bought := false
+	if row != null:
+		var buy_btn := row.find_child("BuyBtn", true, false) as Button
+		if buy_btn != null and not buy_btn.disabled:
+			buy_btn.pressed.emit()
+			await _advance_process_frames(2)
+			bought = true
+	if drawer.visible:
+		drawer.call("close_drawer")
+	if _game.has_signal("mission_completed") and _game.is_connected("mission_completed", on_m):
+		_game.disconnect("mission_completed", on_m)
+	return bought
+
+
+func _buy_via_entry_path(target_type: String, target_id: String, axis: String = "") -> bool:
+	var pad: Area3D = _pads.call("find_upgrade_pad_for", target_type, target_id, axis, true) as Area3D
+	if pad != null and pad.visible:
+		return await _buy_via_ground_pad(target_type, target_id, axis)
+	return await _buy_via_upgrades_panel(target_type, target_id, axis)
+
+
 func _buy_via_ground_pad(target_type: String, target_id: String, axis: String = "") -> bool:
 	_last_mission_reward_bn = BigNumberScript.zero()
 	var pad: Area3D = _pads.call("find_upgrade_pad_for", target_type, target_id, axis, true) as Area3D
@@ -156,13 +216,12 @@ func _finish() -> void:
 # 0. HUD has NO Upgrades button or UpgradesDrawer (ground-pad-only decision)
 # ---------------------------------------------------------------------------
 func _test_no_hud_upgrades_drawer_or_button() -> void:
-	var no_side_btn: bool = _hud.get_node_or_null("Root/SideMenu/SideBtn_upgrades") == null
-	var no_up_btn: bool = _hud.get_node_or_null("Root/UpgradeButton") == null
-	var no_drawer: bool = _hud.find_child("UpgradesDrawer", true, false) == null and not _hud.has_method("get_upgrades_drawer")
+	var has_side_btn: bool = _hud.get_node_or_null("Root/SideMenu/UpgradesBtn") != null
+	var has_drawer: bool = _hud.find_child("UpgradesDrawer", true, false) != null and _hud.has_method("get_upgrades_drawer")
 	_check(
-		"HUD has NO upgrades button or UpgradesDrawer (ground-pad-only)",
-		no_side_btn and no_up_btn and no_drawer,
-		"no_side=%s no_up_btn=%s no_drawer=%s" % [str(no_side_btn), str(no_up_btn), str(no_drawer)]
+		"HUD has UpgradesBtn and UpgradesDrawer (non-core upgrades)",
+		has_side_btn and has_drawer,
+		"side=%s drawer=%s" % [str(has_side_btn), str(has_drawer)]
 	)
 
 
@@ -183,7 +242,7 @@ func _test_player_track_upgrades() -> void:
 	var cost_bn: BigNumberScript = _game.call("upgrade_cost_bn", "capacity")
 	var cap_before: int = int(_game.get("carry_capacity"))
 	var p_cap_before: int = int(_player.call("get_carry_capacity"))
-	var ok: bool = await _buy_via_ground_pad("upgrade", "capacity")
+	var ok: bool = await _buy_via_entry_path("upgrade", "capacity")
 	var after_bn: BigNumberScript = (_game.get("cash_bn") as BigNumberScript)
 	_check(
 		"Ground Pad Player [capacity] deduction & stat",
@@ -195,7 +254,7 @@ func _test_player_track_upgrades() -> void:
 	before_bn = (_game.get("cash_bn") as BigNumberScript).clone()
 	cost_bn = _game.call("upgrade_cost_bn", "bakery_speed")
 	var bi_before: float = float(bakery.call("get_bake_interval"))
-	ok = await _buy_via_ground_pad("upgrade", "bakery_speed")
+	ok = await _buy_via_entry_path("upgrade", "bakery_speed")
 	after_bn = _game.get("cash_bn") as BigNumberScript
 	var bi_after: float = float(bakery.call("get_bake_interval"))
 	_check(
@@ -209,7 +268,7 @@ func _test_player_track_upgrades() -> void:
 	cost_bn = _game.call("upgrade_cost_bn", "production_speed")
 	var asm_before: float = float(_game.get("assembly_time"))
 	var taa_before: float = float(_game.get("taameya_interval"))
-	ok = await _buy_via_ground_pad("upgrade", "production_speed")
+	ok = await _buy_via_entry_path("upgrade", "production_speed")
 	after_bn = _game.get("cash_bn") as BigNumberScript
 	_check(
 		"Ground Pad Player [production_speed] deduction & assembly/taameya times",
@@ -221,7 +280,7 @@ func _test_player_track_upgrades() -> void:
 	before_bn = (_game.get("cash_bn") as BigNumberScript).clone()
 	cost_bn = _game.call("upgrade_cost_bn", "speed")
 	var spd_before: float = float(_game.get("player_speed"))
-	ok = await _buy_via_ground_pad("upgrade", "speed")
+	ok = await _buy_via_entry_path("upgrade", "speed")
 	after_bn = _game.get("cash_bn") as BigNumberScript
 	_check(
 		"Ground Pad Player [speed] deduction & player_speed",
@@ -233,7 +292,7 @@ func _test_player_track_upgrades() -> void:
 	before_bn = (_game.get("cash_bn") as BigNumberScript).clone()
 	cost_bn = _game.call("upgrade_cost_bn", "collect_radius")
 	var rad_before: float = float(_game.get("collect_radius"))
-	ok = await _buy_via_ground_pad("upgrade", "collect_radius")
+	ok = await _buy_via_entry_path("upgrade", "collect_radius")
 	after_bn = _game.get("cash_bn") as BigNumberScript
 	_check(
 		"Ground Pad Player [collect_radius] deduction & collect_radius",
@@ -253,7 +312,7 @@ func _test_player_track_upgrades() -> void:
 		var b_bn: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 		var c_bn: BigNumberScript = _game.call("upgrade_cost_bn", "more_customers")
 		mc_costs.append(c_bn.to_int())
-		if not await _buy_via_ground_pad("upgrade", "more_customers"):
+		if not await _buy_via_entry_path("upgrade", "more_customers"):
 			mc_deduct_ok = false
 		if not b_bn.sub(c_bn).eq(_game.get("cash_bn") as BigNumberScript):
 			mc_deduct_ok = false
@@ -265,27 +324,35 @@ func _test_player_track_upgrades() -> void:
 		"costs=%s spawn=%.3f->%.3f conc=%d->%d" % [str(mc_costs), spawn_int_before, spawn_int_after, conc_before, conc_after]
 	)
 
-	# tool_power (requires sub_copper_ladle & sub_sharp_spatula — all bought via ground pads!)
+	# tool_power (requires sub_copper_ladle & sub_sharp_spatula — all bought via Upgrades panel!)
 	await _reset_clean()
 	_game.call("debug_jump_to_stage", 3, 1000000)
 	await _advance_physics_frames(2)
 	var tp_pad: Area3D = _pads.call("find_upgrade_pad_for", "upgrade", "tool_power", "", true) as Area3D
-	var tp_locked_ui: bool = tp_pad != null and bool(tp_pad.call("is_lock_icon_visible")) and str(tp_pad.call("get_displayed_label_text")).contains("يتطلب:")
-	var refused_tp: bool = await _buy_via_ground_pad("upgrade", "tool_power")
+	var tp_drawer: Control = _hud.call("get_upgrades_drawer") as Control
+	_hud.call("open_upgrades_drawer", "player")
+	await _advance_process_frames(2)
+	var tp_row: Node = (tp_drawer.get("_rows_box") as VBoxContainer).get_node_or_null("UpgradeRow_upad_up_tool_power") if tp_drawer != null else null
+	var tp_status_lbl := tp_row.find_child("StatusLabel", true, false) as Label if tp_row != null else null
+	var tp_buy_btn := tp_row.find_child("BuyBtn", true, false) as Button if tp_row != null else null
+	var tp_locked_ui: bool = tp_pad == null and tp_row != null and tp_buy_btn != null and tp_buy_btn.disabled and tp_status_lbl != null and tp_status_lbl.text.contains("يتطلب:")
+	if tp_drawer != null and tp_drawer.visible:
+		tp_drawer.call("close_drawer")
+	var refused_tp: bool = await _buy_via_entry_path("upgrade", "tool_power")
 
 	var sub1_b: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 	var sub1_c: BigNumberScript = _game.call("sub_upgrade_cost_bn", "sub_copper_ladle")
-	var sub1_ok: bool = (await _buy_via_ground_pad("sub_upgrade", "sub_copper_ladle")) and sub1_b.sub(sub1_c).eq(_game.get("cash_bn") as BigNumberScript)
+	var sub1_ok: bool = (await _buy_via_entry_path("sub_upgrade", "sub_copper_ladle")) and sub1_b.sub(sub1_c).eq(_game.get("cash_bn") as BigNumberScript)
 
 	var sub2_b: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 	var sub2_c: BigNumberScript = _game.call("sub_upgrade_cost_bn", "sub_sharp_spatula")
-	var sub2_ok: bool = (await _buy_via_ground_pad("sub_upgrade", "sub_sharp_spatula")) and sub2_b.sub(sub2_c).eq(_game.get("cash_bn") as BigNumberScript)
+	var sub2_ok: bool = (await _buy_via_entry_path("sub_upgrade", "sub_sharp_spatula")) and sub2_b.sub(sub2_c).eq(_game.get("cash_bn") as BigNumberScript)
 
 	before_bn = (_game.get("cash_bn") as BigNumberScript).clone()
 	cost_bn = _game.call("upgrade_cost_bn", "tool_power")
 	var tp_before: float = float(_game.get("tool_power"))
 	var xfer_before: float = float(cooking.call("_get_transfer_interval"))
-	ok = await _buy_via_ground_pad("upgrade", "tool_power")
+	ok = await _buy_via_entry_path("upgrade", "tool_power")
 	after_bn = _game.get("cash_bn") as BigNumberScript
 	var xfer_after: float = float(cooking.call("_get_transfer_interval"))
 	_check(
@@ -307,7 +374,7 @@ func _test_station_upgrades() -> void:
 	var conc_before: int = int(cust_mgr.call("get_max_concurrent_customers"))
 	var cc_b: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 	var cc_c: BigNumberScript = _game.call("station_upgrade_cost_bn", "counter", "capacity")
-	var cc_ok: bool = await _buy_via_ground_pad("station", "counter", "capacity")
+	var cc_ok: bool = await _buy_via_entry_path("station", "counter", "capacity")
 	_check(
 		"Ground Pad Station [counter:capacity] Stage 1 deduction & concurrent capacity",
 		cc_ok and cc_b.sub(cc_c).eq(_game.get("cash_bn") as BigNumberScript) and int(cust_mgr.call("get_max_customer_capacity")) > max_cust_before and int(cust_mgr.call("get_max_concurrent_customers")) > conc_before,
@@ -335,7 +402,7 @@ func _test_station_upgrades() -> void:
 			var lvl_before: int = int(_game.call("station_level", st_id, axis))
 			var metric_before: float = _measure_station_metric(st_id, axis, bakery, taameya, cooking, cust_mgr, delivery, sample_cust)
 
-			var ok: bool = await _buy_via_ground_pad("station", st_id, axis)
+			var ok: bool = await _buy_via_entry_path("station", st_id, axis)
 			var after_bn: BigNumberScript = _game.get("cash_bn") as BigNumberScript
 			var lvl_after: int = int(_game.call("station_level", st_id, axis))
 			var metric_after: float = _measure_station_metric(st_id, axis, bakery, taameya, cooking, cust_mgr, delivery, sample_cust)
@@ -419,8 +486,8 @@ func _test_conveyor_upgrades() -> void:
 	await _reset_clean()
 	_game.call("debug_jump_to_stage", 6, "1e15")
 	await _advance_physics_frames(2)
-	await _buy_via_ground_pad("station", "bakery", "speed")
-	await _buy_via_ground_pad("station", "taameya", "speed")
+	await _buy_via_entry_path("station", "bakery", "speed")
+	await _buy_via_entry_path("station", "taameya", "speed")
 
 	var conv: Node3D = _helpers.call("get_helper", "conveyor") as Node3D
 	var conv_list := [
@@ -438,7 +505,7 @@ func _test_conveyor_upgrades() -> void:
 		var before_bn: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 		var cost_bn: BigNumberScript = _game.call("conveyor_upgrade_cost_bn", cid)
 		var vis_before: bool = conv != null and bool(conv.call("is_machine_belt_visible", mid))
-		var ok: bool = await _buy_via_ground_pad("conveyor", cid)
+		var ok: bool = await _buy_via_entry_path("conveyor", cid)
 		var after_bn: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 		var dup_ok: bool = not bool(_game.call("buy_conveyor_upgrade", cid))
 		var vis_after: bool = conv != null and bool(conv.call("is_machine_belt_visible", mid)) and bool(conv.call("is_machine_linked", mid))
@@ -487,7 +554,7 @@ func _test_helper_upgrades() -> void:
 		var pat_before: float = float(_game.call("get_patience_mult"))
 		var cash_srv_before: float = float(_game.call("get_cashier_serve_mult"))
 
-		var ok: bool = await _buy_via_ground_pad("helper", h_id)
+		var ok: bool = await _buy_via_entry_path("helper", h_id)
 		var after_bn: BigNumberScript = _game.get("cash_bn") as BigNumberScript
 		var lvl_after: int = int(_game.call("helper_level", h_id))
 		var h_node: Node = _helpers.call("get_helper", h_id)
@@ -580,12 +647,12 @@ func _test_specialty_menu_upgrades() -> void:
 			if r_var is Dictionary and str((r_var as Dictionary).get("type", "")) == "sub_upgrade":
 				var sub_id: String = str((r_var as Dictionary).get("id", ""))
 				if not bool(_game.call("is_sub_upgrade_completed", sub_id)):
-					await _buy_via_ground_pad("sub_upgrade", sub_id)
+					await _buy_via_entry_path("sub_upgrade", sub_id)
 
 		var before_bn: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 		var cost_bn: BigNumberScript = _game.call("upgrade_cost_bn", up_id)
 		var price_before: BigNumberScript = _game.call("get_item_price_bn", "sandwich")
-		var ok: bool = await _buy_via_ground_pad("upgrade", up_id)
+		var ok: bool = await _buy_via_entry_path("upgrade", up_id)
 		var after_bn: BigNumberScript = _game.get("cash_bn") as BigNumberScript
 		var price_after: BigNumberScript = _game.call("get_item_price_bn", "sandwich")
 		_check(
@@ -616,7 +683,7 @@ func _test_decor_sets() -> void:
 		var decor_node: Node3D = art_root.get_node_or_null("Decor_" + d_id) as Node3D
 		var vis_before: bool = decor_node != null and decor_node.visible
 
-		var ok: bool = await _buy_via_ground_pad("decor", d_id)
+		var ok: bool = await _buy_via_entry_path("decor", d_id)
 		var after_bn: BigNumberScript = _game.get("cash_bn") as BigNumberScript
 		var tok_after: int = int(_game.get("decor_tokens"))
 		var mult_after: float = float(_game.call("get_decor_bonus_mult"))
@@ -779,14 +846,43 @@ func _test_level_gating_and_ground_pads() -> void:
 	_game.set("decor_tokens", 100)
 	await _advance_physics_frames(2)
 
-	# Standing on locked ground pads at Level 1 refuses purchase (0 cash spent) & shows LockIcon + "يفتح في لفل N"
+	# (a) On all 16 stages, exactly ground_pad_clusters have visible ground upgrade pads and non-core clusters have none
+	var core_clusters: Array = _game.call("get_ground_pad_clusters")
+	var non_core_clusters: Array[String] = ["service", "player", "sub_menu", "helpers", "decor", "extras_west", "extras_east"]
+	var stage_pads_ok: bool = core_clusters.size() == 3
+	var layout_script := load("res://scripts/world/stage_layouts.gd")
+	for s_idx in range(1, 17):
+		_game.call("debug_jump_to_stage", s_idx, 1000)
+		await _advance_physics_frames(2)
+		var visible_cnt: int = 0
+		for up in _pads.call("get_upgrade_pads"):
+			if up is Area3D and (up as Area3D).visible:
+				visible_cnt += 1
+		if visible_cnt != core_clusters.size():
+			stage_pads_ok = false
+		for cid in core_clusters:
+			var cp: Area3D = _pads.call("get_upgrade_pad_for_cluster", str(cid)) as Area3D
+			if cp == null or not cp.visible:
+				stage_pads_ok = false
+		for ncid in non_core_clusters:
+			var ncp: Area3D = _pads.call("get_upgrade_pad_for_cluster", ncid) as Area3D
+			if ncp != null:
+				stage_pads_ok = false
+		var val_res: Dictionary = layout_script.call("validate_pad_layout", s_idx)
+		if not bool(val_res.get("ok", false)):
+			stage_pads_ok = false
+	_check("All 16 stages have visible ground pads ONLY for ground_pad_clusters and valid layouts", stage_pads_ok)
+
+	await _reset_clean()
+	_game.call("add_cash", 10000000)
+	_game.set("decor_tokens", 100)
+	await _advance_physics_frames(2)
+
+	# Standing on locked core ground pad at Level 1 refuses purchase (0 cash spent) & shows LockIcon + "يفتح في لفل N"
 	var cash_before: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
 	var locked_checks := [
-		["upgrade", "speed", "", "يفتح في لفل 2"],
-		["upgrade", "tool_power", "", "يفتح في لفل 3"],
 		["conveyor", "conveyor_bakery", "", "يفتح في لفل 3"],
-		["helper", "shop_boy", "", "يفتح في لفل 2"],
-		["decor", "plants", "", "يفتح في لفل 2"],
+		["conveyor", "conveyor_taameya", "", "يفتح في لفل 3"],
 	]
 	for lc in locked_checks:
 		var pad: Area3D = _pads.call("find_upgrade_pad_for", lc[0], lc[1], lc[2], true) as Area3D
@@ -802,19 +898,101 @@ func _test_level_gating_and_ground_pads() -> void:
 	var zero_spent: bool = cash_before.eq(_game.get("cash_bn") as BigNumberScript)
 	_check("Standing on locked ground pads spends 0 cash", zero_spent)
 
-	# Hold-to-upgrade on ground pad: standing on capacity pad buys >= 3 levels fast and stops on leave
-	var cap_pad: Area3D = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
-	var lvl0: int = int(_game.call("upgrade_level", "capacity"))
-	_player.global_position = cap_pad.global_position
+	# Hold-to-upgrade on core ground pad: standing on bakery:speed pad buys >= 3 levels fast and stops on leave
+	var bak_pad: Area3D = _pads.call("find_upgrade_pad_for", "station", "bakery", "speed", true) as Area3D
+	var lvl0: int = int(_game.call("station_level", "bakery", "speed"))
+	_player.global_position = bak_pad.global_position
 	await _advance_physics_frames(45) # ~0.75s -> first buy (0.12s) + 3 repeats (0.16s each)
-	var lvl_during: int = int(_game.call("upgrade_level", "capacity"))
+	var lvl_during: int = int(_game.call("station_level", "bakery", "speed"))
 	_player.global_position = Vector3(-0.3, 0.0, -1.6)
 	await _advance_physics_frames(20)
-	var lvl_after_leave: int = int(_game.call("upgrade_level", "capacity"))
+	var lvl_after_leave: int = int(_game.call("station_level", "bakery", "speed"))
 	_check(
 		"Ground Pad Hold-to-Upgrade buys >=3 levels while standing & stops on leave",
 		(lvl_during - lvl0) >= 3 and lvl_after_leave == lvl_during,
 		"lvl=%d->%d->%d" % [lvl0, lvl_during, lvl_after_leave]
+	)
+
+	# (b)-(e) Upgrades Panel checks: open from HUD button, tabs, purchase, states, next-stage card, modal close, Latin digits
+	await _reset_clean()
+	_game.call("add_cash", 500)
+	await _advance_physics_frames(2)
+	var up_btn := _hud.get_node_or_null("Root/SideMenu/UpgradesBtn") as Button
+	var drawer: Control = _hud.call("get_upgrades_drawer") as Control
+	if up_btn != null:
+		up_btn.pressed.emit()
+	await _advance_process_frames(2)
+	var open_ok: bool = drawer != null and drawer.visible and bool(_hud.call("is_any_modal_open"))
+	var tab_ids: Array = drawer.call("get_tab_ids") if drawer != null else []
+	var tabs_count_ok: bool = tab_ids.size() == 6
+
+	# Check NextStageCard matches Game.get_stage_progress_info()
+	var pinfo: Dictionary = _game.call("get_stage_progress_info", -1)
+	var pct_lbl := drawer.find_child("NextStagePctLabel", true, false) as Label if drawer != null else null
+	var miss_lbl := drawer.find_child("NextStageMissingLabel", true, false) as Label if drawer != null else null
+	var card_matches_info: bool = (
+		pct_lbl != null and pct_lbl.text == ("%s%%" % _game.call("format_number", int(pinfo.get("percent", 0))))
+		and miss_lbl != null and not miss_lbl.text.is_empty()
+	)
+
+	# Switch to "player" tab, buy capacity via panel, check locked ("speed" at Lv1 -> "يفتح في لفل 2"), unaffordable, maxed
+	drawer.call("open_drawer", "player")
+	await _advance_process_frames(2)
+	var rows_box := drawer.get("_rows_box") as VBoxContainer
+	var cap_row := rows_box.get_node_or_null("UpgradeRow_upad_up_capacity")
+	var cap_buy := cap_row.find_child("BuyBtn", true, false) as Button if cap_row != null else null
+	var cap_lvl_b: int = int(_game.call("upgrade_level", "capacity"))
+	var cash_b: BigNumberScript = (_game.get("cash_bn") as BigNumberScript).clone()
+	var cap_cost: BigNumberScript = _game.call("upgrade_cost_bn", "capacity")
+	if cap_buy != null and not cap_buy.disabled:
+		cap_buy.pressed.emit()
+	await _advance_process_frames(2)
+	var cap_bought_ok: bool = int(_game.call("upgrade_level", "capacity")) == cap_lvl_b + 1 and cash_b.sub(cap_cost).eq(_game.get("cash_bn") as BigNumberScript)
+
+	var spd_row := rows_box.get_node_or_null("UpgradeRow_upad_up_speed")
+	var spd_btn := spd_row.find_child("BuyBtn", true, false) as Button if spd_row != null else null
+	var spd_status := spd_row.find_child("StatusLabel", true, false) as Label if spd_row != null else null
+	var locked_state_ok: bool = spd_btn != null and spd_btn.disabled and spd_status != null and spd_status.text == "يفتح في لفل 2"
+
+	# Unaffordable state
+	_game.set("cash_bn", BigNumberScript.zero())
+	_game.emit_signal("cash_changed", 0)
+	await _advance_physics_frames(12)
+	cap_row = rows_box.get_node_or_null("UpgradeRow_upad_up_capacity")
+	cap_buy = cap_row.find_child("BuyBtn", true, false) as Button if cap_row != null else null
+	var unaffordable_ok: bool = cap_buy != null and cap_buy.disabled
+
+	# Maxed state + Ready next-stage card state
+	_game.call("add_cash", "1e20")
+	while not bool(_game.call("is_upgrade_maxed", "capacity")):
+		_game.call("buy_upgrade", "capacity")
+	await _advance_physics_frames(12)
+	cap_row = rows_box.get_node_or_null("UpgradeRow_upad_up_capacity")
+	var cap_btn_lbl := cap_row.find_child("BuyLabel", true, false) as Label if cap_row != null else null
+	var maxed_state_ok: bool = cap_btn_lbl != null and cap_btn_lbl.text == "مكتمل"
+
+	# Latin digits check across all visible labels in drawer
+	var non_latin := false
+	var stack_nodes: Array[Node] = [drawer]
+	while not stack_nodes.is_empty():
+		var n: Node = stack_nodes.pop_back()
+		if n is Label and (n as Label).is_visible_in_tree():
+			var txt: String = (n as Label).text
+			for cp in range(0x0660, 0x066A):
+				if txt.contains(String.chr(cp)):
+					non_latin = true
+		for ch in n.get_children():
+			stack_nodes.append(ch)
+
+	# Close with close_all_modals()
+	_hud.call("close_all_modals")
+	await _advance_process_frames(2)
+	var modal_closed_ok: bool = not drawer.visible and not bool(_hud.call("is_any_modal_open"))
+
+	_check(
+		"Upgrades Panel: HUD open, 6 tabs, purchase, locked/unaffordable/maxed, NextStageCard, modal close, Latin digits",
+		open_ok and tabs_count_ok and card_matches_info and cap_bought_ok and locked_state_ok and unaffordable_ok and maxed_state_ok and (not non_latin) and modal_closed_ok,
+		"open=%s tabs=%d card=%s buy=%s lock=%s poor=%s max=%s latin=%s close=%s" % [str(open_ok), tab_ids.size(), str(card_matches_info), str(cap_bought_ok), str(locked_state_ok), str(unaffordable_ok), str(maxed_state_ok), str(not non_latin), str(modal_closed_ok)]
 	)
 
 
@@ -826,14 +1004,14 @@ func _test_save_and_reload_persistence() -> void:
 	_game.call("debug_jump_to_stage", 5, "987654321")
 	_game.set("decor_tokens", 25)
 	await _advance_physics_frames(2)
-	await _buy_via_ground_pad("upgrade", "capacity")
-	await _buy_via_ground_pad("upgrade", "speed")
-	await _buy_via_ground_pad("sub_upgrade", "sub_copper_ladle")
-	await _buy_via_ground_pad("station", "bakery", "speed")
-	await _buy_via_ground_pad("conveyor", "conveyor_bakery")
-	await _buy_via_ground_pad("helper", "cook")
-	await _buy_via_ground_pad("helper", "tea_boy")
-	await _buy_via_ground_pad("decor", "lights")
+	await _buy_via_entry_path("upgrade", "capacity")
+	await _buy_via_entry_path("upgrade", "speed")
+	await _buy_via_entry_path("sub_upgrade", "sub_copper_ladle")
+	await _buy_via_entry_path("station", "bakery", "speed")
+	await _buy_via_entry_path("conveyor", "conveyor_bakery")
+	await _buy_via_entry_path("helper", "cook")
+	await _buy_via_entry_path("helper", "tea_boy")
+	await _buy_via_entry_path("decor", "lights")
 	_game.call("set_player_name", "المعلم اختبار")
 
 	var exp_cash: String = (_game.get("cash_bn") as BigNumberScript).to_save_string()

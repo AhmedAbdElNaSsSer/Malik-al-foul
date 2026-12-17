@@ -453,10 +453,9 @@ func _run_suite() -> void:
 	br_drawer.call("close_drawer")
 	await process_frame
 	await process_frame
-	var no_upgrades_hud: bool = (
-		_ui.get_node_or_null("Root/SideMenu/SideBtn_upgrades") == null
-		and _ui.get_node_or_null("Root/UpgradeButton") == null
-		and _ui.find_child("UpgradesDrawer", true, false) == null
+	var has_upgrades_hud: bool = (
+		_ui.get_node_or_null("Root/SideMenu/UpgradesBtn") != null
+		and _ui.find_child("UpgradesDrawer", true, false) != null
 	)
 	var daily_side_btn := _ui.get_node_or_null("Root/SideMenu/SideBtn_daily_goals") as Button
 	await _tap_control(daily_side_btn, 0)
@@ -480,10 +479,10 @@ func _run_suite() -> void:
 	_send_touch(0, bp, false)
 	await _wait_frames(4)
 	var dg_scroll_after := dg_scroll.scroll_vertical
-	var c18_ok := no_upgrades_hud and dg_drawer != null and dg_drawer.visible and goals_box != null and goals_box.get_child_count() >= 3 and dg_scroll_after >= dg_scroll_before
-	_report(18, "No HUD upgrades UI; Missions drawer drag scrolls cleanly", c18_ok,
-		"no_up_hud=%s vis=%s cards=%d scroll=%d->%d" % [
-			str(no_upgrades_hud),
+	var c18_ok := has_upgrades_hud and dg_drawer != null and dg_drawer.visible and goals_box != null and goals_box.get_child_count() >= 3 and dg_scroll_after >= dg_scroll_before
+	_report(18, "HUD UpgradesBtn+Drawer exist; Missions drawer drag scrolls cleanly", c18_ok,
+		"up_hud=%s vis=%s cards=%d scroll=%d->%d" % [
+			str(has_upgrades_hud),
 			str(dg_drawer.visible if dg_drawer else false),
 			goals_box.get_child_count() if goals_box else -1,
 			dg_scroll_before, dg_scroll_after
@@ -714,8 +713,8 @@ func _run_suite() -> void:
 	# 26 (h). Ground-pad hold-to-upgrade while joystick active + 2nd finger taps ZoomInBtn + debug ring
 	_game.call("add_cash", 10000000)
 	var pads_node := _main.get_node_or_null("Pads")
-	var cap_pad := pads_node.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D if pads_node != null else null
-	var lvl_before26 := int(_game.call("upgrade_level", "capacity"))
+	var cap_pad := pads_node.call("find_upgrade_pad_for", "station", "bakery", "speed", true) as Area3D if pads_node != null else null
+	var lvl_before26 := int(_game.call("station_level", "bakery", "speed"))
 	var zin_pos26 := _control_center_canvas(zoom_in_btn)
 	var dropped26 := false
 	_send_touch(0, fp24, false)
@@ -739,7 +738,7 @@ func _run_suite() -> void:
 	await _wait_frames(3)
 	_send_touch(0, fp26, false)
 	await _wait_frames(2)
-	var lvl_after26 := int(_game.call("upgrade_level", "capacity"))
+	var lvl_after26 := int(_game.call("station_level", "bakery", "speed"))
 	var dbg_cnt26 := int(_joystick.call("get_debug_ring_count"))
 	_report(26, "Ground pad hold-to-upgrade + 2nd finger HUD tap + debug ring", (not dropped26) and (lvl_after26 - lvl_before26) >= 2 and dbg_cnt26 > 0,
 		"dropped=%s cap_lvl=%d->%d dbg_ring=%d" % [str(dropped26), lvl_before26, lvl_after26, dbg_cnt26])

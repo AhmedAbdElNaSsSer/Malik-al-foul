@@ -622,16 +622,28 @@ func _run_suite() -> void:
 	_report(25, "Stage 10 Nile flagship + VIP + layout", c25_ok,
 		"name='%s' tables=%d cam=%.1f vip=%s" % [str(_game.call("get_stage_name")), int(layout10.get("tables", []).size()), float(layout10.get("camera_distance", 0.0)), str(found_vip)])
 
-	# 26. NO HUD Upgrades button/drawer; Missions/Daily Goals Drawer & Top Progress Bar use Latin digits only
-	var no_upgrades_ui: bool = (
-		_ui.get_node_or_null("Root/SideMenu/SideBtn_upgrades") == null
-		and _ui.get_node_or_null("Root/UpgradeButton") == null
-		and _ui.find_child("UpgradesDrawer", true, false) == null
-	)
+	# 26. Upgrades Drawer & Missions/Daily Goals Drawer open, use Latin digits only, and ground pads = core clusters
+	var up_btn := _ui.get_node_or_null("Root/SideMenu/UpgradesBtn") as Button
+	var up_drawer := _ui.call("get_upgrades_drawer") as Control if _ui.has_method("get_upgrades_drawer") else null
+	var upgrades_ui_ok: bool = up_btn != null and up_drawer != null
+	if upgrades_ui_ok:
+		await _tap_control(up_btn)
+		upgrades_ui_ok = up_drawer.visible and (up_drawer.call("get_rendered_row_count") as int) > 0
+		if upgrades_ui_ok:
+			var up_labels: Array[Label] = []
+			_collect_labels(up_drawer, up_labels)
+			for lbl in up_labels:
+				if lbl.is_visible_in_tree() and _has_non_latin_digits(lbl.text):
+					upgrades_ui_ok = false
+					break
+		_ui.call("close_all_modals")
+		await _wait_frames(2)
+		if up_drawer.visible:
+			upgrades_ui_ok = false
 	var daily_btn := _ui.get_node_or_null("Root/SideMenu/SideBtn_daily_goals") as Button
 	await _tap_control(daily_btn)
 	var dg_drawer := _ui.call("get_daily_goals_drawer") as Control
-	var tabs_ok := no_upgrades_ui and dg_drawer != null and dg_drawer.visible
+	var tabs_ok := upgrades_ui_ok and dg_drawer != null and dg_drawer.visible
 	var non_latin_found := ""
 	var total_cards := 0
 	if tabs_ok:
@@ -656,8 +668,9 @@ func _run_suite() -> void:
 		dg_drawer.call("close_drawer")
 		await _wait_frames(2)
 	var up_pads_cnt: int = (_pads.call("get_upgrade_pads") as Array).size()
-	_report(26, "No HUD upgrades UI; Ground pads & Missions Drawer Latin digits only", tabs_ok and up_pads_cnt >= 8 and non_latin_found.is_empty(),
-		"no_up_ui=%s up_pads=%d total_cards=%d non_latin='%s'" % [str(no_upgrades_ui), up_pads_cnt, total_cards, non_latin_found])
+	var core_cnt: int = (_game.call("get_ground_pad_clusters") as Array).size() if _game.has_method("get_ground_pad_clusters") else 3
+	_report(26, "Upgrades Drawer, Ground pads (%d core) & Missions Drawer Latin digits only" % core_cnt, tabs_ok and up_pads_cnt == core_cnt and non_latin_found.is_empty(),
+		"up_ui=%s up_pads=%d core=%d total_cards=%d non_latin='%s'" % [str(upgrades_ui_ok), up_pads_cnt, core_cnt, total_cards, non_latin_found])
 
 	# 27. Branch Map Drawer + Prestige UI + Offline Earnings modal open & claim cleanly
 	var branches_btn := _ui.get_node_or_null("Root/SideMenu/BranchesBtn") as Button

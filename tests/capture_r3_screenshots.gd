@@ -74,7 +74,7 @@ func _process(_delta: float) -> bool:
 			# 3. r3_ground_pad.png — Ground upgrade pad with readable price/level chip
 			_game.call("reset_save")
 			_game.call("add_cash", 500)
-			var cap_pad: Area3D = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
+			var cap_pad: Area3D = _pads.call("find_upgrade_pad_for", "station", "bakery", "speed", true) as Area3D
 			if cap_pad != null:
 				_player.global_position = cap_pad.global_position + Vector3(1.15, 0.0, 0.25)
 			if _cam_rig != null and _cam_rig.has_method("set_zoom_factor"):
@@ -91,8 +91,8 @@ func _process(_delta: float) -> bool:
 				if p is Area3D and str(p.get("pad_id")) == "stage_1_transform":
 					t_pad = p as Area3D
 					break
-			# Also focus locked level-gated entry on nearby player pad if visible
-			_pads.call("find_upgrade_pad_for", "upgrade", "speed", "", true)
+			# Also focus locked level-gated entry on nearby bakery pad if visible
+			_pads.call("find_upgrade_pad_for", "conveyor", "conveyor_bakery", "", true)
 			if t_pad != null:
 				_player.global_position = t_pad.global_position + Vector3(0.0, 0.0, -1.9)
 			if _cam_rig != null and _cam_rig.has_method("set_zoom_factor"):

@@ -639,62 +639,61 @@ func _test_feature_7_hold_to_upgrade() -> void:
 	_game.call("add_cash", "1e12")
 	await _advance_process_frames(3)
 
-	# 1. Verify HUD has NO upgrades button or UpgradesDrawer
-	var no_hud_upgrades: bool = (
-		_hud.get_node_or_null("Root/UpgradeButton") == null
-		and _hud.get_node_or_null("Root/SideMenu/SideBtn_upgrades") == null
-		and _hud.find_child("UpgradesDrawer", true, false) == null
-		and not _hud.has_method("get_upgrades_drawer")
+	# 1. HUD has UpgradesBtn + UpgradesDrawer (non-core upgrades) & ground pads = 3 core clusters
+	var has_hud_upgrades: bool = (
+		_hud.get_node_or_null("Root/SideMenu/UpgradesBtn") != null
+		and _hud.find_child("UpgradesDrawer", true, false) != null
+		and _hud.has_method("get_upgrades_drawer")
+		and (_pads.call("get_upgrade_pads") as Array).size() == (_game.call("get_ground_pad_clusters") as Array).size()
 	)
-	_check("Feature 7: HUD has NO upgrades button or UpgradesDrawer (ground-pad-only)", no_hud_upgrades)
+	_check("Feature 7: HUD has UpgradesBtn + UpgradesDrawer & ground pads limited to core clusters", has_hud_upgrades)
 
-	# 2. Ground pad hold-to-upgrade repeats fast (>=3 levels) & stops immediately when leaving pad
-	var cap_pad: Area3D = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
-	var lvl_before: int = int(_game.call("upgrade_level", "capacity"))
-	if cap_pad != null:
-		_player.global_position = cap_pad.global_position
+	# 2. Ground pad hold-to-upgrade repeats fast (>=3 levels) & stops immediately when leaving pad (core bakery cluster)
+	var bak_pad: Area3D = _pads.call("find_upgrade_pad_for", "station", "bakery", "speed", true) as Area3D
+	var lvl_before: int = int(_game.call("station_level", "bakery", "speed"))
+	if bak_pad != null:
+		_player.global_position = bak_pad.global_position
 	await _advance_physics_frames(46) # ~0.76s -> 1st buy (0.12s) + 3-4 repeats (0.16s)
-	var lvl_during: int = int(_game.call("upgrade_level", "capacity"))
+	var lvl_during: int = int(_game.call("station_level", "bakery", "speed"))
 	_player.global_position = Vector3(-0.3, 0.0, -1.6)
 	await _advance_physics_frames(20)
-	var lvl_after_leave: int = int(_game.call("upgrade_level", "capacity"))
+	var lvl_after_leave: int = int(_game.call("station_level", "bakery", "speed"))
 	_check(
 		"Feature 7: Ground pad hold-to-upgrade repeats (>=3 levels) & stops when leaving pad",
-		cap_pad != null and (lvl_during - lvl_before) >= 3 and lvl_after_leave == lvl_during,
+		bak_pad != null and (lvl_during - lvl_before) >= 3 and lvl_after_leave == lvl_during,
 		"levels=%d->%d->%d" % [lvl_before, lvl_during, lvl_after_leave]
 	)
 
 	# 3. Ground pad hold stops when cash runs out and stops when maxed
 	await _reset_clean()
-	cap_pad = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
-	var c1: BigNumberScript = _game.call("upgrade_cost_bn", "capacity")
-	var c2: BigNumberScript = c1.mul_float(1.45).round5()
-	_game.call("add_cash_bn", c1.add(c2))
-	var cap_lvl1: int = int(_game.call("upgrade_level", "capacity"))
-	_player.global_position = cap_pad.global_position
+	bak_pad = _pads.call("find_upgrade_pad_for", "station", "bakery", "speed", true) as Area3D
+	var c1: BigNumberScript = _game.call("station_upgrade_cost_bn", "bakery", "speed")
+	_game.call("add_cash_bn", c1)
+	var bak_lvl1: int = int(_game.call("station_level", "bakery", "speed"))
+	_player.global_position = bak_pad.global_position
 	await _advance_physics_frames(45)
-	var hold_poor_ok: bool = (int(_game.call("upgrade_level", "capacity")) == cap_lvl1 + 2) and (not bool(cap_pad.call("is_hold_repeating")))
+	var hold_poor_ok: bool = (int(_game.call("station_level", "bakery", "speed")) == bak_lvl1 + 1) and (not bool(bak_pad.call("is_hold_repeating")))
 	_player.global_position = Vector3(-0.3, 0.0, -1.6)
 	await _advance_physics_frames(3)
 
 	# Maxed stop check on ground pad
 	_game.call("add_cash", "1e20")
-	cap_pad = _pads.call("find_upgrade_pad_for", "upgrade", "capacity", "", true) as Area3D
-	_player.global_position = cap_pad.global_position
+	bak_pad = _pads.call("find_upgrade_pad_for", "station", "bakery", "speed", true) as Area3D
+	_player.global_position = bak_pad.global_position
 	var guard_f: int = 0
-	while not bool(_game.call("is_upgrade_maxed", "capacity")) and guard_f < 480:
+	while not bool(_game.call("is_station_upgrade_maxed", "bakery", "speed")) and guard_f < 480:
 		await _advance_physics_frames(3)
 		guard_f += 3
 	await _advance_physics_frames(6)
 	_player.global_position = Vector3(-0.3, 0.0, -1.6)
-	var maxed_ok: bool = bool(_game.call("is_upgrade_maxed", "capacity")) and (not bool(cap_pad.call("is_hold_repeating")))
-	_check("Feature 7: Ground pad hold stops when cash runs out & when maxed", hold_poor_ok and maxed_ok, "poor=%s maxed=%s lvl=%d" % [str(hold_poor_ok), str(maxed_ok), int(_game.call("upgrade_level", "capacity"))])
+	var maxed_ok: bool = bool(_game.call("is_station_upgrade_maxed", "bakery", "speed")) and (not bool(bak_pad.call("is_hold_repeating")))
+	_check("Feature 7: Ground pad hold stops when cash runs out & when maxed", hold_poor_ok and maxed_ok, "poor=%s maxed=%s lvl=%d" % [str(hold_poor_ok), str(maxed_ok), int(_game.call("station_level", "bakery", "speed"))])
 
 	# Locked stop check on ground pad (level/req gated entry refuses hold)
 	await _reset_clean()
 	_game.call("add_cash", "1e12")
-	var locked_pad: Area3D = _pads.call("find_upgrade_pad_for", "upgrade", "speed", "", true) as Area3D
-	var spd_lvl0: int = int(_game.call("upgrade_level", "speed"))
+	var locked_pad: Area3D = _pads.call("find_upgrade_pad_for", "conveyor", "conveyor_bakery", "", true) as Area3D
+	var conv_before: bool = bool(_game.call("is_conveyor_unlocked", "conveyor_bakery"))
 	if locked_pad != null:
 		_player.global_position = locked_pad.global_position
 	await _advance_physics_frames(30)
@@ -702,10 +701,38 @@ func _test_feature_7_hold_to_upgrade() -> void:
 		locked_pad != null
 		and bool(locked_pad.call("is_locked_display"))
 		and (not bool(locked_pad.call("is_hold_repeating")))
-		and int(_game.call("upgrade_level", "speed")) == spd_lvl0
+		and bool(_game.call("is_conveyor_unlocked", "conveyor_bakery")) == conv_before
 	)
 	_player.global_position = Vector3(-0.3, 0.0, -1.6)
-	_check("Feature 7: Ground pad hold stops when locked", locked_ok, "locked_disp=%s hold=%s lvl=%d" % [str(locked_pad.call("is_locked_display") if locked_pad else false), str(locked_pad.call("is_hold_repeating") if locked_pad else false), int(_game.call("upgrade_level", "speed"))])
+	_check("Feature 7: Ground pad hold stops when locked", locked_ok, "locked_disp=%s hold=%s conv=%s" % [str(locked_pad.call("is_locked_display") if locked_pad else false), str(locked_pad.call("is_hold_repeating") if locked_pad else false), str(_game.call("is_conveyor_unlocked", "conveyor_bakery"))])
+
+	# 4. UpgradesDrawer NextStageCard ready state matches Game.get_stage_progress_info()
+	var up_drawer: Control = _hud.call("get_upgrades_drawer") as Control
+	if up_drawer != null:
+		for st_id in ["bakery", "taameya", "assembly", "counter", "tables"]:
+			for ax in ["speed", "capacity", "quality"]:
+				while not bool(_game.call("is_station_upgrade_maxed", st_id, ax)):
+					_game.call("buy_station_upgrade", st_id, ax)
+		for sp_var in _game.call("get_stage_pads", 1):
+			if sp_var is Dictionary and not bool((sp_var as Dictionary).get("is_final_pad", false)):
+				_game.call("complete_pad", str((sp_var as Dictionary).get("id", "")))
+		var m_list: Array = _game.call("get_missions_for_stage", 1, true)
+		for m_var in m_list:
+			if m_var is Dictionary:
+				var mid: String = str((m_var as Dictionary).get("id", ""))
+				(_game.get("_completed_missions") as Dictionary)[mid] = true
+		_hud.call("open_upgrades_drawer", "")
+		await _advance_process_frames(10)
+		var pinfo: Dictionary = _game.call("get_stage_progress_info", -1)
+		var pct_lbl := up_drawer.find_child("NextStagePctLabel", true, false) as Label
+		var miss_lbl := up_drawer.find_child("NextStageMissingLabel", true, false) as Label
+		var ready_card_ok: bool = (
+			bool(pinfo.get("ready", false))
+			and pct_lbl != null and pct_lbl.text == "100%"
+			and miss_lbl != null and miss_lbl.text == "جاهز: افتح المرحلة الجديدة"
+		)
+		_hud.call("close_all_modals")
+		_check("Feature 7: UpgradesDrawer NextStageCard shows ready state at 100%", ready_card_ok)
 
 
 func _sum_player_track_levels() -> int:

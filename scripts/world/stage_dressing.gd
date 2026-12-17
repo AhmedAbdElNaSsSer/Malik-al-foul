@@ -207,11 +207,11 @@ static func _floor_art(world: Node, root: Node3D, layout: Dictionary, s: int, th
 	var bmin: Vector2 = layout["bounds_min_xz"]
 	var bmax: Vector2 = layout["bounds_max_xz"]
 	var base_y: float = 0.0045
-	if s <= 2:
+	if s <= 4:
 		# Checkered tile zones in the two front corners (visual zones, fully walkable)
 		var zr_tex: Texture2D = world._get_tile_tex("dz_%s_%s_%s" % [th["zone_a"].to_html(false), th["zone_b"].to_html(false), th["zone_c"].to_html(false)], th["zone_a"], th["zone_b"], th["zone_c"], 8)
-		_floor_quad(root, Vector3(bmax.x - 1.95, 0.0, 3.75), Vector2(2.35, 3.9), 0.0, zr_tex, Vector2(1.1, 1.85), 0.0052)
-		_floor_quad(root, Vector3(bmin.x + 1.30, 0.0, 3.75), Vector2(2.35, 3.9), 0.0, zr_tex, Vector2(1.1, 1.85), 0.0052)
+		_floor_quad(root, Vector3(bmax.x - 2.00, 0.0, 3.75), Vector2(2.40, 3.9), 0.0, zr_tex, Vector2(1.1, 1.85), 0.0052)
+		_floor_quad(root, Vector3(bmin.x + 1.35, 0.0, 3.75), Vector2(2.30, 3.9), 0.0, zr_tex, Vector2(1.05, 1.85), 0.0052)
 		# warm lane strip from the street gate toward the pads (subtle cream paving)
 		var lane_tex: Texture2D = world._get_pave_tex("lane_%s" % C_TILE_CREAM.to_html(false), C_TILE_CREAM, C_GROUT)
 		_floor_quad(root, Vector3(bmax.x - 1.30, 0.0, 2.05), Vector2(3.15, 1.45), 0.0, lane_tex, Vector2(2.0, 0.95), 0.0044)

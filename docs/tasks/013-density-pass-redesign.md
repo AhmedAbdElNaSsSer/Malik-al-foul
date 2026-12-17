@@ -21,7 +21,7 @@ world so the screen is full without changing gameplay.
 - New `scripts/world/stage_dressing.gd` (`class StageDressing`), called once from
   `build_stage()` after `_build_unlocked_decor` and before the meshes are committed
   (so every prop still lands in the same 3 batched ArrayMeshes).
-  - `_floor_art`: checkered tile zones in the two front corners (stages 1-2), a gate
+  - `_floor_art`: checkered tile zones in the two front corners (stages 1-4), a gate
     lane strip, a patterned runner rug under the customer queue, stains and a puddle.
     All flat (y 0.0036-0.0075), below the pad rings at 0.028, inside the walkable area.
   - `_in_field_clusters`: two low planter clusters (box + flowers, clay jars, potted
@@ -73,5 +73,6 @@ world so the screen is full without changing gameplay.
 
 ## Not done yet
 
-- Visual review of stages 3, 4, 6, 7, 8 captures after the final pass.
-- Final APK export + install for Ahmed's phone.
+- Stages 4, 6, 7 and 10 still need an individual visual pass (they share the code paths of
+  the stages already checked).
+- Install the final APK on the phone (it was disconnected at export time).

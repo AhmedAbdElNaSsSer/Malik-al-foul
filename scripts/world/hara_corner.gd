@@ -289,7 +289,7 @@ func _bakery() -> void:
 			var p := Vector3(-1.27 if side < 0 else 1.17, 0.146 + i * 0.29, 0.31 if side < 0 else -0.14)
 			matte.add_sphere(0.5, 8, 5, Color("#ead2ab" if i % 2 else "#cab191"), Vector3(0.94, 0.36, 0.82), frame * Transform3D(Basis(Vector3.UP, sin(i) * 0.2), p))
 			_face(p + Vector3(0, 0, 0.39), 0.52, 0.022, Color("#94724f"))
-	_sign(Vector3(2.94, 2.15, 0.14), 2.12, 1.96, "صباح\nالفل", "#204c63", "#e4c698")
+	_sign(Vector3(2.94, 2.15, 0.14), 2.12, 1.96, "الطعمية\nمية مية", "#204c63", "#e4c698")
 	_flower(Vector3(3.61, 1.86, 0.29))
 	_box(Vector3(4.59, 1.32, 0.04), Vector3(1.17, 2.64, 0.1), "#34261f")
 	for i in 5:

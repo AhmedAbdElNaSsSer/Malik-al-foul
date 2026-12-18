@@ -24,3 +24,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 018 | Stage 1 spacing between the bread counter, foul cart, and taameya fryer | [018-stage1-spacing.md](018-stage1-spacing.md) | (this commit) |
 | 019 | Stage 1 cart beside the bread and fryer in front of the pole | [019-stage1-cart-and-fryer.md](019-stage1-cart-and-fryer.md) | (this commit) |
 | 020 | Stage 1 cart in front of the taameya wall sign | [020-stage1-cart-sign.md](020-stage1-cart-sign.md) | (this commit) |
+| 021 | Stage 1 cart in front of the laundry shop | [021-stage1-cart-in-front-of-shop.md](021-stage1-cart-in-front-of-shop.md) | (this commit) |

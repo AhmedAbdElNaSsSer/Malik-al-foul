@@ -185,10 +185,12 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 
 static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
+	# Queue filed on the inward sidewalk line, front nearest the cart.
+	# The old row sat across the cart front, street-side of the stall.
 	var counter_slots: Array[Vector3] = [
-		Vector3(-1.15, 0, 2.42),
-		Vector3(-0.26, 0, 3.45),
-		Vector3(0.65, 0, 4.46),
+		Vector3(-1.61, 0, 0.44),
+		Vector3(-3.62, 0, 0.86),
+		Vector3(-5.62, 0, 1.29),
 	]
 	# Bakery on the lower-left sidewalk. Capacity, then the stage transform, share the
 	# right curb diamond. Taameya has its own sidewalk pad beside the tuk-tuk.
@@ -245,21 +247,29 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"taameya_standing": Vector3(0.55, 0, 5.40),
 		"trash_pos": Vector3(-5.79, 0, -1.65),
 		"counter_slots": counter_slots,
-		"counter_serve_spot": Vector3(-1.65, 0, 2.22),
+		"counter_serve_spot": Vector3(-1.20, 0, 1.58),
 		"counter_serve_radius": 1.35,
-		"counter_yaw": -2.84,
-		"waiting_area_center": counter_slots[1],
+		"counter_yaw": 2.36,
+		"waiting_area_center": counter_slots[0],
 		"table_approach": Vector3(-2.4, 0, 2.75),
 		"table_wait_spot": Vector3(-2.5, 0, 3.5),
 		"tables": [],
-		"standing_spots": [
-			Vector3(-3.6, 0, 2.58), Vector3(-4.5, 0, 2.25), Vector3(-5.45, 0, 1.88),
-			Vector3(-4.0, 0, 3.5), Vector3(-0.7, 0, 4.9), Vector3(-1.35, 0, 5.72),
+		"entry_path": [
+			Vector3(-6.05, 0, 1.38),
 		],
+		"exit_path": [
+			Vector3(-0.90, 0, 2.20),
+			Vector3(-2.40, 0, 2.98),
+			Vector3(-3.55, 0, 3.35),
+			Vector3(-4.65, 0, 3.58),
+			Vector3(-6.75, 0, 4.12),
+			Vector3(-8.70, 0, 4.72),
+		],
+		"sidewalk_payment": Vector3(-4.65, 0.14, 3.58),
 		"extra_stations": extra_stations,
 		"pad_positions": pad_positions,
-		"street_entry": Vector3(2.65, 0, 7.0),
-		"street_exit": Vector3(-9.4, 0, -0.15),
+		"street_entry": Vector3(-6.60, 0, 1.50),
+		"street_exit": Vector3(-8.70, 0, 4.72),
 		"sign_cart": str(signs["cart"]),
 		"sign_street": str(signs["street"]),
 		"sign_sub": str(signs["sub"]),

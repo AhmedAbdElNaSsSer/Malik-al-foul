@@ -52,7 +52,7 @@ func _run() -> void:
 	await _wait_frames(180)
 	_check(player.global_position.is_equal_approx(layout.player_spawn), "player spawn")
 	_check(customers.get_active_customer_count() == 3, "three customers in service")
-	_check(customers.get_total_stool_count() == 6 and layout.tables.is_empty(), "standing capacity, no tables")
+	_check(customers.get_total_stool_count() == 0 and layout.tables.is_empty(), "queue only, no eat stools")
 	_check(pads[0].visible and pads[1].visible and pads[2].visible and not pads[3].visible, "three sidewalk pads")
 	var cam := root.get_camera_3d()
 	_check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.size, 22.6), "orthographic framing")
@@ -74,9 +74,11 @@ func _run() -> void:
 	_check(front.get_remaining_qty() == 0, "front order served")
 	await _wait_frames(260)
 	_check(customers.get_front_customer() != front, "queue advances")
-	player.global_position = layout.standing_spots[0]
+	_check(front.get_state_name() != "SITTING_EATING", "served customer does not stop to eat")
+	var pay: Vector3 = layout.sidewalk_payment
+	player.global_position = Vector3(pay.x, 0.0, pay.z)
 	await _wait_frames(20)
-	_check(game.cash > 0, "street payment collected")
+	_check(game.cash > 0, "sidewalk payment collected")
 	game.add_cash(1000)
 	var configs: Array = game.get_stage_pads(1)
 	for i in 4:

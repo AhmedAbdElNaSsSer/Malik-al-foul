@@ -2,7 +2,8 @@ extends Node3D
 ## Manages pooled customers across stages 1..10:
 ## - Always registers "counter_serve" zone with Loop (Task 0 Radius Fix)
 ## - Supports 7 Egyptian character variants & multi-item orders (Stage 4+ unlocked stations)
-## - Stage 1 has standing customers; later stages have seated dining.
+## - Stage 1 customers stand in the sidewalk queue, pay on the way out, and do not sit.
+## - Later stages have seated dining.
 
 const CustomerScene := preload("res://scenes/loop/customer.tscn")
 const CustomerScript := preload("res://scripts/loop/customer.gd")
@@ -43,6 +44,9 @@ var _counter_serve_radius: float = COUNTER_SERVE_RADIUS
 var _counter_yaw: float = DEFAULT_COUNTER_YAW
 var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
+var _entry_path: Array[Vector3] = []
+var _exit_path: Array[Vector3] = []
+var _sidewalk_payment: Vector3 = Vector3(-4.65, 0.14, 3.58)
 var _table_wait_spot: Vector3 = DEFAULT_TABLE_WAIT_SPOT
 var _table_approach: Vector3 = DEFAULT_TABLE_APPROACH
 
@@ -229,6 +233,9 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_counter_yaw = float(layout.get("counter_yaw", DEFAULT_COUNTER_YAW))
 	_street_entry = layout.get("street_entry", DEFAULT_STREET_ENTRY)
 	_street_exit = layout.get("street_exit", DEFAULT_STREET_EXIT)
+	_entry_path = _copy_points(layout.get("entry_path", []))
+	_exit_path = _copy_points(layout.get("exit_path", []))
+	_sidewalk_payment = layout.get("sidewalk_payment", _sidewalk_payment)
 	_table_approach = layout.get("table_approach", DEFAULT_TABLE_APPROACH)
 	_table_wait_spot = layout.get("table_wait_spot", DEFAULT_TABLE_WAIT_SPOT)
 
@@ -249,14 +256,8 @@ func _rebuild_tables(layout: Dictionary) -> void:
 	_stool_table_indices.clear()
 	_stool_occupants.clear()
 
-	# Reuse the six service slots and payment lifecycle without seating on air.
-	if _stage_num == 1 and layout.has("standing_spots"):
-		for spot: Vector3 in layout["standing_spots"]:
-			_stool_positions.append(spot)
-			_stool_cash_positions.append(spot + Vector3.UP * 0.08)
-			_stool_table_centers.append(_table_approach)
-			_stool_table_indices.append(-1)
-			_stool_occupants.append(null)
+	# Stage 1 buys from the queue and leaves. There is no eat stop and no stool.
+	if _stage_num == 1:
 		return
 
 	var tables_data: Array = []
@@ -420,6 +421,8 @@ func _enqueue_customer(c: CustomerScript, immediate: bool, start_pos: Vector3, i
 	c.set_character_type(char_type)
 	c.set_street_service(_stage_num == 1)
 	c.start_at_counter(idx, _counter_slots[idx], _counter_yaw, immediate, start_pos, item_kind)
+	if _stage_num == 1 and not immediate:
+		c.set_approach_path(_stage1_approach(_counter_slots[idx]))
 
 
 func _pick_character_type(is_initial_front: bool) -> String:
@@ -474,6 +477,41 @@ func _find_free_stool() -> int:
 	return -1
 
 
+func _copy_points(raw: Variant) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if raw is Array:
+		for pt in raw:
+			if pt is Vector3:
+				out.append(pt)
+	return out
+
+
+func _stage1_approach(slot_pos: Vector3) -> Array[Vector3]:
+	var path: Array[Vector3] = []
+	var front := _counter_slots[0]
+	var slot_d := slot_pos.distance_squared_to(front)
+	for pt in _entry_path:
+		if pt.distance_squared_to(front) > slot_d + 0.2:
+			path.append(pt)
+	path.append(slot_pos)
+	return path
+
+
+func _stage1_exit_path() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for pt in _exit_path:
+		out.append(pt)
+	if out.is_empty():
+		out.append(_sidewalk_payment)
+		out.append(_street_exit)
+	return out
+
+
+func _stage1_cash_pos() -> Vector3:
+	var n := _total_spawned_count % 3
+	return _sidewalk_payment + Vector3(0.22 * float(n - 1), 0.0, 0.14 * float((n + 1) % 3 - 1))
+
+
 func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
 	var stool_pos := _stool_positions[stool_idx]
 	var center := _stool_table_centers[stool_idx]
@@ -514,6 +552,10 @@ func _on_customer_order_served(customer: Node3D, _amount: int) -> void:
 	if q_idx >= 0:
 		_counter_queue.remove_at(q_idx)
 		_refresh_counter_queue()
+
+	if _stage_num == 1:
+		c.leave_dropping_cash(_stage1_exit_path(), _stage1_cash_pos())
+		return
 
 	var free_stool := _find_free_stool()
 	if free_stool >= 0:

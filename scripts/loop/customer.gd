@@ -7,6 +7,8 @@ extends Node3D
 ## 3. Walks to assigned table stool (or waits near table if all stools are busy).
 ## 4. Lowers body to sit on stool, eats for ~2.5s (no countdown UI, no fail).
 ## 5. Pays by dropping cash on table, records service in Game, stands up, frees stool, walks out.
+## Street service (Stage 1) skips the stool and the eat pause: after the sale the
+## customer walks out, drops cash on the sidewalk, and keeps going.
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 
@@ -68,6 +70,8 @@ var _target_yaw: float = -2.35
 
 var _waypoints: Array[Vector3] = []
 var _waypoint_idx: int = 0
+var _drop_on_exit := false
+var _exit_paid := false
 var _cash_drop_pos: Vector3 = Vector3(4.05, 0.78, -3.95)
 var _counter_pos: Vector3 = Vector3(0.35, 0.0, -4.25)
 
@@ -181,6 +185,8 @@ func start_at_counter(
 	_pending_payment = _compute_payment()
 	_serve_timer = 0.0
 	_eat_timer = 0.0
+	_drop_on_exit = false
+	_exit_paid = false
 	_walk_phase = 0.0
 	_idle_phase = 0.0
 	_counter_pos = slot_pos
@@ -205,6 +211,21 @@ func start_at_counter(
 	_update_bubble()
 	if _queue_index == 0:
 		_notify_order_changed(_remaining_qty)
+
+
+func set_approach_path(points: Array[Vector3]) -> void:
+	if _state != State.WALKING_TO_COUNTER or points.is_empty():
+		return
+	_waypoints = points.duplicate()
+	_waypoint_idx = 0
+
+
+func leave_dropping_cash(exit_path: Array[Vector3], cash_pos: Vector3) -> void:
+	_cash_drop_pos = cash_pos
+	_drop_on_exit = true
+	_exit_paid = false
+	send_to_exit(exit_path)
+	_set_held_item_visible(true)
 
 
 func set_counter_slot(slot_idx: int, slot_pos: Vector3, face_yaw: float) -> void:
@@ -399,7 +420,9 @@ func _physics_process(delta: float) -> void:
 		State.SITTING_EATING:
 			_process_sitting_eating(delta)
 		State.WALKING_OUT:
+			_maybe_drop_exit_payment()
 			if _follow_waypoints(delta):
+				_maybe_drop_exit_payment()
 				exited_street.emit(self)
 
 
@@ -499,6 +522,19 @@ func _apply_served_count(removed: int) -> void:
 		_pending_payment = _compute_payment()
 		_update_bubble()
 		order_served.emit(self, _pending_payment)
+
+
+func _maybe_drop_exit_payment() -> void:
+	if not _drop_on_exit or _exit_paid:
+		return
+	var dx := global_position.x - _cash_drop_pos.x
+	var dz := global_position.z - _cash_drop_pos.z
+	if dx * dx + dz * dz > 0.45 * 0.45:
+		return
+	_exit_paid = true
+	_record_service_in_game()
+	payment_dropped.emit(_pending_payment, _cash_drop_pos)
+	_set_held_item_visible(false)
 
 
 func _process_sitting_eating(delta: float) -> void:

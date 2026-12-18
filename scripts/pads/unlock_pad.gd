@@ -26,6 +26,7 @@ enum State {
 @onready var _chip_layer: CanvasLayer = $ChipLayer
 @onready var _chip_root: Control = $ChipLayer/ChipRoot
 @onready var _cost_chip: PanelContainer = $ChipLayer/ChipRoot/CostChip
+@onready var _chip_margin: MarginContainer = $ChipLayer/ChipRoot/CostChip/Margin
 @onready var _coin_icon: CoinIcon = $ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox/CoinIcon
 @onready var _cost_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox/CostLabel
 @onready var _pad_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/VBox/PadLabel
@@ -42,6 +43,7 @@ var _fonts: Dictionary = {}
 
 var _chip_style_affordable: StyleBoxFlat
 var _chip_style_poor: StyleBoxFlat
+var _chip_fill: float = CHIP_TILE_FILL_RATIO
 
 
 func _ready() -> void:
@@ -84,6 +86,7 @@ func reconfigure(new_pad_id: String) -> void:
 		_paid = clampi(Game.get_pad_paid(pad_id), 0, _total_cost)
 		_state = State.FILLING if _paid > 0 else State.LOCKED
 
+	_apply_label_metrics()
 	_refresh_label_text()
 	_update_visuals()
 
@@ -207,7 +210,7 @@ func _process(_delta: float) -> void:
 			var b_norm := (absf(u.y) * half_block.x + absf(u.x) * half_block.y) / abs_det
 			var max_norm := maxf(a_norm, b_norm)
 			if max_norm > 0.0001:
-				fit_scale = clampf(CHIP_TILE_FILL_RATIO / max_norm, CHIP_SCALE_MIN, CHIP_SCALE_MAX)
+				fit_scale = clampf(_chip_fill / max_norm, CHIP_SCALE_MIN, CHIP_SCALE_MAX)
 		else:
 			fit_scale = CHIP_SCALE_MIN
 
@@ -229,19 +232,56 @@ func _setup_material() -> void:
 func _setup_chip_ui() -> void:
 	_chip_layer.layer = 0
 	_chip_root.layout_direction = Control.LAYOUT_DIRECTION_LTR
-	var cairo: Font = _fonts.get("cairo")
-	var inter: Font = _fonts.get("inter")
 
 	_chip_style_affordable = UIStyle.make_plaque_style(UIStyle.CREAM, UIStyle.INK, 24, 3, 1, 2)
 	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 24, 3, 1, 2)
 
-	UIStyle.style_label(_cost_label, inter, 28, UIStyle.INK, false)
-	UIStyle.style_label(_pad_label, cairo, 22, UIStyle.INK, false)
-	_pad_label.add_theme_constant_override("line_spacing", -4)
+	_apply_label_metrics()
 	_pad_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pad_label.max_lines_visible = 2
 	_pad_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_refresh_label_text()
+
+
+func _is_stage1_sidewalk_pad() -> bool:
+	return (
+		pad_id == "upgrade_bakery_speed"
+		or pad_id == "upgrade_production_speed"
+		or pad_id == "upgrade_capacity"
+	)
+
+
+func _apply_label_metrics() -> void:
+	if _pad_label == null or _fonts.is_empty():
+		return
+	var big := _is_stage1_sidewalk_pad()
+	var cairo: Font = _fonts.get("cairo")
+	var inter: Font = _fonts.get("inter")
+	var name_size := 34 if big else 22
+	var cost_size := 30 if big else 28
+	var margin_x := 4 if big else 15
+	var margin_y := 2 if big else 8
+	UIStyle.style_label(_cost_label, inter, cost_size, UIStyle.INK, false)
+	UIStyle.style_label(_pad_label, cairo, name_size, UIStyle.INK, false)
+	_pad_label.add_theme_constant_override("line_spacing", -6 if big else -4)
+	_pad_label.autowrap_mode = TextServer.AUTOWRAP_OFF if big else TextServer.AUTOWRAP_WORD_SMART
+	_pad_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if big else TextServer.OVERRUN_TRIM_ELLIPSIS
+	_pad_label.max_lines_visible = 2
+	_chip_margin.add_theme_constant_override("margin_left", margin_x)
+	_chip_margin.add_theme_constant_override("margin_right", margin_x)
+	_chip_margin.add_theme_constant_override("margin_top", margin_y)
+	_chip_margin.add_theme_constant_override("margin_bottom", margin_y)
+	_coin_icon.custom_minimum_size = Vector2(22, 22) if big else Vector2(34, 34)
+	_chip_fill = 0.97 if big else CHIP_TILE_FILL_RATIO
+
+
+func _display_label(label_text: String) -> String:
+	if not _is_stage1_sidewalk_pad() or label_text.contains("\n") or label_text.contains("("):
+		return label_text
+	var parts := label_text.split(" ", false)
+	if parts.size() == 2:
+		return "%s\n%s" % [parts[0], parts[1]]
+	return label_text
 
 
 func _refresh_label_text() -> void:
@@ -249,21 +289,20 @@ func _refresh_label_text() -> void:
 	var req_text: String = Game.get_pad_requirement_text(pad_id)
 	if not req_text.is_empty():
 		label_text = "%s (%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
+	label_text = _display_label(label_text)
 	_pad_label.text = label_text
 	var has_text: bool = not label_text.is_empty()
 	_pad_label.visible = has_text
 	if has_text:
-		var target_w: float = PAD_LABEL_MAX_WIDTH
+		var width_cap := 260.0 if _is_stage1_sidewalk_pad() else PAD_LABEL_MAX_WIDTH
+		var target_w: float = width_cap
 		var font: Font = _pad_label.get_theme_font("font")
 		if font != null:
 			var font_size: int = _pad_label.get_theme_font_size("font_size")
-			var line_w: float = font.get_string_size(
-				label_text,
-				HORIZONTAL_ALIGNMENT_CENTER,
-				-1.0,
-				font_size
-			).x
-			target_w = clampf(ceilf(line_w + 12.0), 1.0, PAD_LABEL_MAX_WIDTH)
+			var line_w := 0.0
+			for line in label_text.split("\n", false):
+				line_w = maxf(line_w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_CENTER, -1.0, font_size).x)
+			target_w = clampf(ceilf(line_w + 6.0), 1.0, width_cap)
 		_pad_label.custom_minimum_size.x = target_w
 	_chip_root.reset_size()
 

@@ -2,7 +2,7 @@ extends Node3D
 ## Manages pooled customers across stages 1..10:
 ## - Always registers "counter_serve" zone with Loop (Task 0 Radius Fix)
 ## - Supports 7 Egyptian character variants & multi-item orders (Stage 4+ unlocked stations)
-## - Stage 1 customers stand in the sidewalk queue, pay on the way out, and do not sit.
+## - Stage 1 customers walk in from the bottom curb, stand in the sidewalk queue, pay on the way out, and do not sit.
 ## - Later stages have seated dining.
 
 const CustomerScene := preload("res://scenes/loop/customer.tscn")
@@ -176,8 +176,13 @@ func _spawn_one_from_pool() -> void:
 			c.visible = true
 			c.set_physics_process(true)
 			_active_customers.append(c)
-			var offset := Vector3(_rng.randf_range(-0.4, 0.4), 0.0, _rng.randf_range(-0.3, 0.3))
-			_enqueue_customer(c, false, _street_entry + offset, false)
+			var start := _street_entry
+			if _stage_num == 1:
+				# Stay on the inward arrow. A sideways offset reads as a side entrance.
+				start += _stage1_entry_back(_rng.randf_range(0.0, 0.55))
+			else:
+				start += Vector3(_rng.randf_range(-0.4, 0.4), 0.0, _rng.randf_range(-0.3, 0.3))
+			_enqueue_customer(c, false, start, false)
 			return
 
 
@@ -349,11 +354,14 @@ func _reset_active_customers() -> void:
 
 	for i in _active_customers.size():
 		var c := _active_customers[i]
-		if i == 0:
+		if _stage_num == 1:
+			# The opening customers walk up from the bottom curb. None starts on a queue slot.
+			var back := 0.0 if i == 0 else 0.75
+			_enqueue_customer(c, false, _street_entry + _stage1_entry_back(back), i == 0)
+		elif i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
 		else:
-			var start_p: Vector3 = _street_entry if _stage_num == 1 else Vector3(3.2, 0.0, -0.4)
-			_enqueue_customer(c, false, start_p, false)
+			_enqueue_customer(c, false, Vector3(3.2, 0.0, -0.4), false)
 
 
 func get_front_customer() -> CustomerScript:
@@ -484,6 +492,12 @@ func _copy_points(raw: Variant) -> Array[Vector3]:
 			if pt is Vector3:
 				out.append(pt)
 	return out
+
+
+func _stage1_entry_back(meters: float) -> Vector3:
+	# Stage 1 camera azimuth is -45°, so the street lies at the bottom of the view.
+	# Stepping back along that axis keeps the file on the arrow instead of the left curb.
+	return Vector3(-0.7071, 0.0, 0.7071) * meters
 
 
 func _stage1_approach(slot_pos: Vector3) -> Array[Vector3]:

@@ -186,7 +186,7 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 	# Customers buy while standing on the sidewalk directly in front of the cart.
-	# They still walk in from the lower-left curb and leave along the outward sidewalk.
+	# They walk in from the bottom-left curb corner and leave along the outward sidewalk.
 	var counter_slots: Array[Vector3] = [
 		Vector3(-1.15, 0, 2.42),
 		Vector3(-0.26, 0, 3.45),
@@ -255,7 +255,8 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"table_wait_spot": Vector3(-2.5, 0, 3.5),
 		"tables": [],
 		"entry_path": [
-			Vector3(-6.05, 0, 1.38),
+			Vector3(-6.88, 0, 4.52),
+			Vector3(-4.59, 0, 3.68),
 		],
 		"exit_path": [
 			Vector3(-0.90, 0, 2.20),
@@ -268,7 +269,7 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"sidewalk_payment": Vector3(-4.65, 0.14, 3.58),
 		"extra_stations": extra_stations,
 		"pad_positions": pad_positions,
-		"street_entry": Vector3(-6.60, 0, 1.50),
+		"street_entry": Vector3(-6.88, 0, 4.52),
 		"street_exit": Vector3(-8.70, 0, 4.72),
 		"sign_cart": str(signs["cart"]),
 		"sign_street": str(signs["street"]),

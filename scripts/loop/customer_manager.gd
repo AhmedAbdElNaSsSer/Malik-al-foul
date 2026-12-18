@@ -2,7 +2,7 @@ extends Node3D
 ## Manages pooled customers across stages 1..10:
 ## - Always registers "counter_serve" zone with Loop (Task 0 Radius Fix)
 ## - Supports 7 Egyptian character variants & multi-item orders (Stage 4+ unlocked stations)
-## - Stage 1 customers walk in from the bottom curb, stand in the sidewalk queue, pay on the way out, and do not sit.
+## - Stage 1 customers walk in from the bottom curb facing the cart, stand at the end of that arrow, leave the money there, and walk back out. They do not sit.
 ## - Later stages have seated dining.
 
 const CustomerScene := preload("res://scenes/loop/customer.tscn")
@@ -42,11 +42,13 @@ var _counter_slots: Array[Vector3] = DEFAULT_COUNTER_SLOTS.duplicate()
 var _counter_serve_spot: Vector3 = DEFAULT_COUNTER_SERVE_SPOT
 var _counter_serve_radius: float = COUNTER_SERVE_RADIUS
 var _counter_yaw: float = DEFAULT_COUNTER_YAW
+var _cart_pos: Vector3 = Vector3.ZERO
+var _face_cart: bool = false
 var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
 var _entry_path: Array[Vector3] = []
 var _exit_path: Array[Vector3] = []
-var _sidewalk_payment: Vector3 = Vector3(-4.65, 0.14, 3.58)
+var _sidewalk_payment: Vector3 = Vector3(-1.15, 0.14, 2.42)
 var _table_wait_spot: Vector3 = DEFAULT_TABLE_WAIT_SPOT
 var _table_approach: Vector3 = DEFAULT_TABLE_APPROACH
 
@@ -236,6 +238,8 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_counter_serve_spot = layout.get("counter_serve_spot", layout.get("counter_serve_pos", DEFAULT_COUNTER_SERVE_SPOT))
 	_counter_serve_radius = float(layout.get("counter_serve_radius", COUNTER_SERVE_RADIUS))
 	_counter_yaw = float(layout.get("counter_yaw", DEFAULT_COUNTER_YAW))
+	_cart_pos = layout.get("cart_pos", Vector3.ZERO)
+	_face_cart = _stage_num == 1 and layout.get("cart_pos", null) is Vector3
 	_street_entry = layout.get("street_entry", DEFAULT_STREET_ENTRY)
 	_street_exit = layout.get("street_exit", DEFAULT_STREET_EXIT)
 	_entry_path = _copy_points(layout.get("entry_path", []))
@@ -428,9 +432,12 @@ func _enqueue_customer(c: CustomerScript, immediate: bool, start_pos: Vector3, i
 	var item_kind := _pick_ordered_item(is_initial_front, char_type)
 	c.set_character_type(char_type)
 	c.set_street_service(_stage_num == 1)
-	c.start_at_counter(idx, _counter_slots[idx], _counter_yaw, immediate, start_pos, item_kind)
+	var slot_pos := _counter_slots[idx]
+	c.start_at_counter(idx, slot_pos, _slot_yaw(slot_pos), immediate, start_pos, item_kind)
+	if _face_cart:
+		c.set_face_anchor(_cart_pos)
 	if _stage_num == 1 and not immediate:
-		c.set_approach_path(_stage1_approach(_counter_slots[idx]))
+		c.set_approach_path(_stage1_approach(slot_pos))
 
 
 func _pick_character_type(is_initial_front: bool) -> String:
@@ -475,7 +482,8 @@ func _pick_ordered_item(is_initial_front: bool, char_type: String = "") -> Strin
 func _refresh_counter_queue() -> void:
 	for i in _counter_queue.size():
 		var slot := mini(i, _counter_slots.size() - 1)
-		_counter_queue[i].set_counter_slot(slot, _counter_slots[slot], _counter_yaw)
+		var slot_pos := _counter_slots[slot]
+		_counter_queue[i].set_counter_slot(slot, slot_pos, _slot_yaw(slot_pos))
 
 
 func _find_free_stool() -> int:
@@ -521,9 +529,24 @@ func _stage1_exit_path() -> Array[Vector3]:
 	return out
 
 
-func _stage1_cash_pos() -> Vector3:
-	var n := _total_spawned_count % 3
-	return _sidewalk_payment + Vector3(0.22 * float(n - 1), 0.0, 0.14 * float((n + 1) % 3 - 1))
+func _slot_yaw(slot_pos: Vector3) -> float:
+	if not _face_cart:
+		return _counter_yaw
+	return atan2(_cart_pos.x - slot_pos.x, _cart_pos.z - slot_pos.z)
+
+
+func _stage1_cash_pos_for(c: CustomerScript) -> Vector3:
+	# Notes stay on the sidewalk in front of the cart, on the tile where this
+	# customer stood. A short step toward the cart keeps the stack off their
+	# feet and off the next person in line.
+	var p := c.global_position
+	var to_cart := Vector3(_cart_pos.x - p.x, 0.0, _cart_pos.z - p.z)
+	if to_cart.length_squared() < 0.01:
+		to_cart = Vector3(1.0, 0.0, 0.0)
+	else:
+		to_cart = to_cart.normalized()
+	var drop := p + to_cart * 0.48
+	return Vector3(drop.x, 0.14, drop.z)
 
 
 func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
@@ -568,7 +591,7 @@ func _on_customer_order_served(customer: Node3D, _amount: int) -> void:
 		_refresh_counter_queue()
 
 	if _stage_num == 1:
-		c.leave_dropping_cash(_stage1_exit_path(), _stage1_cash_pos())
+		c.leave_dropping_cash(_stage1_exit_path(), _stage1_cash_pos_for(c))
 		return
 
 	var free_stool := _find_free_stool()

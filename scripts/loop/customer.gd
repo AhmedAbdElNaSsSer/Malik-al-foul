@@ -7,8 +7,9 @@ extends Node3D
 ## 3. Walks to assigned table stool (or waits near table if all stools are busy).
 ## 4. Lowers body to sit on stool, eats for ~2.5s (no countdown UI, no fail).
 ## 5. Pays by dropping cash on table, records service in Game, stands up, frees stool, walks out.
-## Street service (Stage 1) skips the stool and the eat pause: after the sale the
-## customer walks out, drops cash on the sidewalk, and keeps going.
+## Street service (Stage 1) skips the stool and the eat pause. The customer faces
+## the cart while walking in and while waiting, then walks back outside and leaves
+## the cash on the sidewalk tile where they stood.
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 
@@ -74,6 +75,8 @@ var _drop_on_exit := false
 var _exit_paid := false
 var _cash_drop_pos: Vector3 = Vector3(4.05, 0.78, -3.95)
 var _counter_pos: Vector3 = Vector3(0.35, 0.0, -4.25)
+var _face_anchor: Vector3 = Vector3.ZERO
+var _face_anchor_set: bool = false
 
 var _player: Node3D
 var _loop: Node
@@ -191,6 +194,7 @@ func start_at_counter(
 	_idle_phase = 0.0
 	_counter_pos = slot_pos
 	_target_yaw = face_yaw
+	_face_anchor_set = false
 	if _held_item != null:
 		_held_item.mesh = LoopMeshes.get_item_mesh(_ordered_item, 0.55)
 	_set_standing_pose()
@@ -204,6 +208,7 @@ func start_at_counter(
 		_state = State.WAITING_AT_COUNTER
 	else:
 		global_position = start_pos
+		rotation.y = face_yaw
 		_waypoints = [slot_pos]
 		_waypoint_idx = 0
 		_state = State.WALKING_TO_COUNTER
@@ -211,6 +216,13 @@ func start_at_counter(
 	_update_bubble()
 	if _queue_index == 0:
 		_notify_order_changed(_remaining_qty)
+
+
+func set_face_anchor(world_pos: Vector3) -> void:
+	_face_anchor = world_pos
+	_face_anchor_set = true
+	if _state == State.WALKING_TO_COUNTER:
+		rotation.y = _yaw_toward(_face_anchor)
 
 
 func set_approach_path(points: Array[Vector3]) -> void:
@@ -445,6 +457,9 @@ func _follow_waypoints(delta: float) -> bool:
 	var step := minf(walk_speed * rush_walk_mult * delta, dist)
 	global_position += dir * step
 	var yaw := atan2(dir.x, dir.z)
+	# Stage 1 looks at the cart on the way in, instead of turning toward the camera.
+	if _face_anchor_set and _state == State.WALKING_TO_COUNTER:
+		yaw = _yaw_toward(_face_anchor)
 	rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, delta * 12.0))
 
 	_walk_phase += delta * 11.0 * rush_walk_mult
@@ -459,6 +474,10 @@ func _follow_waypoints(delta: float) -> bool:
 		_arm_r.rotation.x = swing * 0.8
 	_body_pivot.position.y = STAND_HIP_Y + absf(sin(_walk_phase)) * 0.025
 	return false
+
+
+func _yaw_toward(world_pos: Vector3) -> float:
+	return atan2(world_pos.x - global_position.x, world_pos.z - global_position.z)
 
 
 func _process_waiting_at_counter(delta: float) -> void:

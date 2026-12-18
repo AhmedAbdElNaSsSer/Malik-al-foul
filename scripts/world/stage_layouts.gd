@@ -185,13 +185,15 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 
 static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
-	# Customers buy while standing on the sidewalk directly in front of the cart.
-	# They walk in from the bottom-left curb corner and leave along the outward sidewalk.
+	# Customers buy while standing at the end of the inward arrow, on the sidewalk
+	# in front of the cart. They walk in from the bottom-left curb and leave along
+	# the outward arrow. Cash stays on the front standing tile, not further down the sidewalk.
 	var counter_slots: Array[Vector3] = [
 		Vector3(-1.15, 0, 2.42),
 		Vector3(-0.26, 0, 3.45),
 		Vector3(0.65, 0, 4.46),
 	]
+	var cart_pos := Vector3(2.45, 0, 0.96)
 	# Bakery on the lower-left sidewalk. Capacity, then the stage transform, share the
 	# right curb diamond. Taameya has its own sidewalk pad beside the tuk-tuk.
 	var left := Vector3(-6.12, 0, 3.78)
@@ -238,7 +240,7 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"player_spawn": Vector3(-3.72, 0, 0.93),
 		"bakery_pos": Vector3(-2.9, 0, -2.25),
 		"bakery_standing": Vector3(-3.22, 0, -1.18),
-		"cart_pos": Vector3(2.45, 0, 0.96),
+		"cart_pos": cart_pos,
 		"cart_yaw": -PI * 0.5,
 		"cook_spot": Vector3(1.15, 0, 0.96),
 		"cart_compact_z": 1.30,
@@ -249,7 +251,8 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"counter_slots": counter_slots,
 		"counter_serve_spot": Vector3(-1.65, 0, 2.22),
 		"counter_serve_radius": 1.35,
-		"counter_yaw": -2.84,
+		# Nose toward the cart. Character faces local +Z.
+		"counter_yaw": atan2(cart_pos.x - counter_slots[0].x, cart_pos.z - counter_slots[0].z),
 		"waiting_area_center": counter_slots[0],
 		"table_approach": Vector3(-2.4, 0, 2.75),
 		"table_wait_spot": Vector3(-2.5, 0, 3.5),
@@ -266,7 +269,7 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 			Vector3(-6.75, 0, 4.12),
 			Vector3(-8.70, 0, 4.72),
 		],
-		"sidewalk_payment": Vector3(-4.65, 0.14, 3.58),
+		"sidewalk_payment": Vector3(counter_slots[0].x, 0.14, counter_slots[0].z),
 		"extra_stations": extra_stations,
 		"pad_positions": pad_positions,
 		"street_entry": Vector3(-6.88, 0, 4.52),

@@ -30,3 +30,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 024 | Stage 1 queue in front of the cart, readable upgrade names | [024-stage1-queue-in-front-and-bigger-names.md](024-stage1-queue-in-front-and-bigger-names.md) | (this commit) |
 | 025 | Stage 1 upgrade names back on the diamonds, larger writing | [025-stage1-ground-upgrade-labels.md](025-stage1-ground-upgrade-labels.md) | (this commit) |
 | 026 | Stage 1 customers enter from the bottom of the sidewalk arrow | [026-stage1-enter-from-bottom-arrow.md](026-stage1-enter-from-bottom-arrow.md) | (this commit) |
+| 027 | Stage 1 customers stand at the arrow end and face the cart | [027-stage1-stand-at-arrow-end-face-cart.md](027-stage1-stand-at-arrow-end-face-cart.md) | (this commit) |

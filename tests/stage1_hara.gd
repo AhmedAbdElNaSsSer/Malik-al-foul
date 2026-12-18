@@ -57,6 +57,10 @@ func _run() -> void:
 	var cam := root.get_camera_3d()
 	_check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.size, 22.6), "orthographic framing")
 	var front: Node = customers.get_front_customer()
+	_check(front != null, "front customer waiting")
+	if front != null:
+		var face := atan2(layout.cart_pos.x - front.global_position.x, layout.cart_pos.z - front.global_position.z)
+		_check(absf(wrapf(front.rotation.y - face, -PI, PI)) < 0.45, "front customer faces the cart")
 	await _visit(loop.get_bakery().get_standing_spot(), "bakery", 110)
 	_check(player.get_stack_count("bread") > 0, "pickup at bakery counter")
 	var aisle := Vector3(-3.24, 0, 0.83)
@@ -75,10 +79,12 @@ func _run() -> void:
 	await _wait_frames(260)
 	_check(customers.get_front_customer() != front, "queue advances")
 	_check(front.get_state_name() != "SITTING_EATING", "served customer does not stop to eat")
-	var pay: Vector3 = layout.sidewalk_payment
-	player.global_position = Vector3(pay.x, 0.0, pay.z)
+	# Money is left on the standing tile in front of the cart. The player is already
+	# beside that tile, so it is collected without walking to the old lower sidewalk point.
+	var stood: Vector3 = layout.sidewalk_payment
+	_check(player.global_position.distance_to(Vector3(stood.x, player.global_position.y, stood.z)) < 1.8, "still beside the standing place")
 	await _wait_frames(20)
-	_check(game.cash > 0, "sidewalk payment collected")
+	_check(game.cash > 0, "payment collected where the customer stood")
 	game.add_cash(1000)
 	var configs: Array = game.get_stage_pads(1)
 	for i in 4:

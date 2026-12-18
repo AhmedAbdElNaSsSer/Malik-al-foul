@@ -79,19 +79,22 @@ func _on_pad_completed(_id: String) -> void:
 func _refresh_insets() -> void:
 	if Game.current_stage != 1:
 		return
+	# Bakery and taameya each stay on their own sidewalk pad.
+	_pad_pool[0].visible = true
+	_pad_pool[2].visible = true
+	# Capacity and the stage transform still share the right curb diamond.
+	var first := _pad_pool[1]
+	var next := _pad_pool[3]
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var waiting := false
-	for i in 2:
-		var first := _pad_pool[i]
-		var next := _pad_pool[i + 2]
-		if not first.visible or not first.call("is_unlocked"):
-			next.visible = not first.visible
-			continue
-		# Never charge the next purchase while still standing on the first.
+	if not first.visible or not first.call("is_unlocked"):
+		next.visible = not first.visible
+	else:
+		# Never charge the transform while still standing on capacity.
 		var radius := float(first.get("interact_radius")) + 0.1
 		first.visible = player != null and player.global_position.distance_to(first.global_position) <= radius
 		next.visible = not first.visible
-		waiting = waiting or first.visible
+		waiting = first.visible
 	set_physics_process(waiting)
 
 

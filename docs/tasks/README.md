@@ -25,3 +25,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 019 | Stage 1 cart beside the bread and fryer in front of the pole | [019-stage1-cart-and-fryer.md](019-stage1-cart-and-fryer.md) | (this commit) |
 | 020 | Stage 1 cart in front of the taameya wall sign | [020-stage1-cart-sign.md](020-stage1-cart-sign.md) | (this commit) |
 | 021 | Stage 1 cart in front of the laundry shop | [021-stage1-cart-in-front-of-shop.md](021-stage1-cart-in-front-of-shop.md) | (this commit) |
+| 022 | Stage 1 wall-sign flower and sidewalk upgrades | [022-stage1-sign-flower-and-sidewalk-upgrades.md](022-stage1-sign-flower-and-sidewalk-upgrades.md) | (this commit) |

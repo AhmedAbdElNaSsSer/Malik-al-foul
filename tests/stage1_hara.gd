@@ -53,7 +53,7 @@ func _run() -> void:
 	_check(player.global_position.is_equal_approx(layout.player_spawn), "player spawn")
 	_check(customers.get_active_customer_count() == 3, "three customers in service")
 	_check(customers.get_total_stool_count() == 6 and layout.tables.is_empty(), "standing capacity, no tables")
-	_check(pads[0].visible and pads[1].visible and not pads[2].visible and not pads[3].visible, "two curb insets")
+	_check(pads[0].visible and pads[1].visible and pads[2].visible and not pads[3].visible, "three sidewalk pads")
 	var cam := root.get_camera_3d()
 	_check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.size, 22.6), "orthographic framing")
 	var front: Node = customers.get_front_customer()

@@ -190,11 +190,13 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		Vector3(-0.26, 0, 3.45),
 		Vector3(0.65, 0, 4.46),
 	]
-	# Bakery / production and capacity / transformation each share a curb inset.
+	# Bakery on the lower-left sidewalk. Capacity, then the stage transform, share the
+	# right curb diamond. Taameya has its own sidewalk pad beside the tuk-tuk.
 	var left := Vector3(-6.12, 0, 3.78)
 	var right := Vector3(-3.78, 0, 6.12)
+	var taameya := Vector3(-2.40, 0, 4.20)
 	var pad_positions: Array[Vector3] = [
-		left, right, left, right,
+		left, right, taameya, right,
 	]
 	var extra_stations: Dictionary = {
 		"potato": {
@@ -252,7 +254,7 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"tables": [],
 		"standing_spots": [
 			Vector3(-3.6, 0, 2.58), Vector3(-4.5, 0, 2.25), Vector3(-5.45, 0, 1.88),
-			Vector3(-2.7, 0, 4.18), Vector3(-2.0, 0, 4.95), Vector3(-1.35, 0, 5.72),
+			Vector3(-4.0, 0, 3.5), Vector3(-0.7, 0, 4.9), Vector3(-1.35, 0, 5.72),
 		],
 		"extra_stations": extra_stations,
 		"pad_positions": pad_positions,

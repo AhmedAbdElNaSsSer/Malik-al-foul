@@ -21,6 +21,7 @@ const TAAMEYA_LAYER_H: float = 0.09
 
 var _qidra_root: Node3D
 var _qidra_lid: MeshInstance3D
+var _second_lid: MeshInstance3D
 var _bread_board_root: Node3D
 var _taameya_board_root: Node3D
 var _tray_root: Node3D
@@ -65,35 +66,45 @@ func _exit_tree() -> void:
 		loop_node.call("unregister_zone", "output_tray")
 
 
-func set_compact_stage1(compact: bool) -> void:
-	if _qidra_root != null:
-		if compact:
-			_qidra_root.position = Vector3(0.66, 1.38, -0.07)
-			_qidra_root.scale = Vector3(1.12, 0.92, 1.12)
-		else:
-			_qidra_root.position = Vector3(-0.70, 1.30, -0.22)
-			_qidra_root.scale = Vector3.ONE
-	if _bread_board_root != null:
-		if compact:
-			_bread_board_root.position = Vector3(-1.04, 1.38, 0.33)
-			_bread_board_root.scale = Vector3.ONE * 0.68
-		else:
-			_bread_board_root.position = Vector3(-1.02, 1.31, 0.30)
-			_bread_board_root.scale = Vector3.ONE
-	if _taameya_board_root != null:
-		if compact:
-			_taameya_board_root.position = Vector3(-0.37, 1.38, 0.33)
-			_taameya_board_root.scale = Vector3.ONE * 0.68
-		else:
-			_taameya_board_root.position = Vector3(-0.14, 1.31, 0.30)
-			_taameya_board_root.scale = Vector3.ONE
-	if _tray_root != null:
-		if compact:
-			_tray_root.position = Vector3(-0.72, 1.38, -0.29)
-			_tray_root.scale = Vector3.ONE * 0.68
-		else:
-			_tray_root.position = Vector3(0.74, 1.31, 0.28)
-			_tray_root.scale = Vector3.ONE
+func set_cart_pots(pots: Array) -> void:
+	if _qidra_root == null:
+		return
+	var compact := not pots.is_empty()
+	var paired := pots.size() == 2
+	_qidra_root.position = pots[0] if compact else Vector3(-0.70, 1.30, -0.22)
+	_qidra_root.scale = Vector3(1.12, 0.92, 1.12) if compact else Vector3.ONE
+	# Both brass shells are batched into the hara. Reuse the lid mesh.
+	if paired:
+		if _second_lid == null:
+			_second_lid = MeshInstance3D.new()
+			_second_lid.name = "SecondQidraLid"
+			_second_lid.mesh = _qidra_lid.mesh
+			add_child(_second_lid)
+		_second_lid.position = pots[1]
+		_second_lid.scale = _qidra_root.scale
+	if _second_lid != null:
+		_second_lid.visible = paired
+
+	var board_scale := Vector3.ONE
+	if paired:
+		# Keep buffered food on the front lip, clear of the second pot.
+		_bread_board_root.position = Vector3(-0.94, 1.38, 0.63)
+		_taameya_board_root.position = Vector3(0, 1.38, 0.63)
+		_tray_root.position = Vector3(0.94, 1.38, 0.63)
+		board_scale *= 0.44
+	elif compact:
+		_bread_board_root.position = Vector3(-1.04, 1.38, 0.33)
+		_taameya_board_root.position = Vector3(-0.37, 1.38, 0.33)
+		_tray_root.position = Vector3(-0.72, 1.38, -0.29)
+		board_scale *= 0.68
+	else:
+		_bread_board_root.position = Vector3(-1.02, 1.31, 0.30)
+		_taameya_board_root.position = Vector3(-0.14, 1.31, 0.30)
+		_tray_root.position = Vector3(0.74, 1.31, 0.28)
+	_bread_board_root.scale = board_scale
+	_taameya_board_root.scale = board_scale
+	_tray_root.scale = board_scale
+	_refresh_all_meshes()
 	var r_scale := Vector3(0.80, 1.0, 0.80) if compact else Vector3.ONE
 	if _bread_ring != null:
 		_bread_ring.scale = r_scale
@@ -542,6 +553,10 @@ func _try_pickup_sandwich(p: Node3D) -> void:
 
 
 func _refresh_all_meshes() -> void:
+	var paired := _second_lid != null and _second_lid.visible
+	_bread_board_root.visible = not paired or _bread_buffer > 0
+	_taameya_board_root.visible = not paired or _taameya_buffer > 0
+	_tray_root.visible = not paired or _output_count > 0
 	for i in _bread_meshes.size():
 		_bread_meshes[i].visible = i < _bread_buffer
 	for i in _taameya_meshes.size():

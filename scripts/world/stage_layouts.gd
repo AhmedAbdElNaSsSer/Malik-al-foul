@@ -2,8 +2,8 @@ class_name StageLayouts
 extends RefCounted
 
 ## Static layout coordinates, 5-tier visual mapping, and stage metadata for stages 1..16.
-## Tier 1: stage 1 («عربية الفول»)
-## Tier 2: stages 2-3 («محل شعبي»)
+## Tier 1: stages 1-2 («عربية الفول»)
+## Tier 2: stage 3 («محل شعبي»)
 ## Tier 3: stages 4-5 («مطعم متوسط»)
 ## Tier 4: stages 6-7 («مطعم كبير»)
 ## Tier 5: stages 8-16 («مطعم فاخر»)
@@ -21,7 +21,7 @@ const KITCHEN_BACK_Z: float = -5.0
 
 
 static func tier_for_stage(s: int) -> int:
-	if s <= 1:
+	if s <= 2:
 		return 1
 	if s <= 3:
 		return 2
@@ -179,12 +179,12 @@ static func get_layout(stage_num: int) -> Dictionary:
 	var signs: Dictionary = _signs_for(s)
 
 	if tier == 1:
-		return _get_stage_1_layout(s, signs)
+		return _get_hara_layout(s, signs)
 
 	return _get_tier_shop_layout(s, tier, signs)
 
 
-static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
+static func _get_hara_layout(s: int, signs: Dictionary) -> Dictionary:
 	# At -45° the screen axes follow x+z (right) and z-x (down).
 	# Keep the queue in single file on the approach, not across it toward the fryer.
 	var curb := Vector3(-7.50, 0, 1.62)
@@ -197,8 +197,14 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 	# Continue beyond the curb until even the customer's head is below the frame.
 	var street_exit := Vector3(-19.5, 0, 13.5)
 	var cart_pos := Vector3(2.45, 0, 0.96)
-	# Bakery on the lower-left sidewalk. Capacity, then the stage transform, share the
-	# right curb diamond. Taameya has its own sidewalk pad beside the tuk-tuk.
+	var serve_spot := Vector3(1.00, 0, 1.39)
+	# Cart-local positions shared by the batched brass shells and the cooking station.
+	var pots: Array[Vector3] = [Vector3(0.66, 1.38, -0.07)]
+	var helper_homes := {}
+	if s == 2:
+		pots = [Vector3(0.61, 1.38, 0.0), Vector3(-0.83, 1.38, 0.0)]
+		helper_homes = {"server": serve_spot, "shop_boy": Vector3(0.85, 0, -1.0)}
+	# Legacy positions for disabled pads. Purchases live in the drawer.
 	var left := Vector3(-6.12, 0, 3.78)
 	var right := Vector3(-3.78, 0, 6.12)
 	var taameya := Vector3(-2.40, 0, 4.20)
@@ -245,6 +251,8 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"bakery_standing": Vector3(-3.22, 0, -1.18),
 		"cart_pos": cart_pos,
 		"cart_yaw": -PI * 0.5,
+		"cart_pots": pots,
+		"helper_homes": helper_homes,
 		"cook_spot": Vector3(1.15, 0, 0.96),
 		"cart_compact_z": 1.30,
 		"cart_zone_spread": 0.86,
@@ -253,7 +261,7 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"trash_pos": Vector3(-5.79, 0, -1.65),
 		"counter_slots": counter_slots,
 		# Retain the small idle focus so empty-handed players can still use the plates.
-		"counter_serve_spot": Vector3(1.00, 0, 1.39),
+		"counter_serve_spot": serve_spot,
 		"counter_serve_radius": 0.46,
 		# With the ordered item, serve across the cart front. In XZ the cart
 		# runs along +Z; the sidewalk edge follows z-x, notching around the queue.
@@ -551,10 +559,8 @@ static func _make_vip_table_6(center: Vector3) -> Dictionary:
 
 static func _signs_for(s: int) -> Dictionary:
 	match s:
-		1:
+		1, 2:
 			return {"cart": "عربية الفول", "street": "فول وطعمية", "sub": "سخن طول اليوم"}
-		2:
-			return {"cart": "الكشك", "street": "ملك الفول", "sub": "فول · طعمية · عيش"}
 		3:
 			return {"cart": "المحل الصغير", "street": "ملك الفول", "sub": "فول · طعمية · عيش"}
 		4:

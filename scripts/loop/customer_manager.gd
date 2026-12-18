@@ -2,7 +2,7 @@ extends Node3D
 ## Manages pooled customers across stages 1..10:
 ## - Always registers "counter_serve" zone with Loop (Task 0 Radius Fix)
 ## - Supports 7 Egyptian character variants & multi-item orders (Stage 4+ unlocked stations)
-## - Stage 1 customers walk in from the bottom curb facing the cart, stand at the end of that arrow, leave the money there, and walk back out. They do not sit.
+## - Hara customers enter from the bottom curb, face the cart, pay where they stand and walk back out.
 ## - Later stages have seated dining.
 
 const CustomerScene := preload("res://scenes/loop/customer.tscn")
@@ -43,6 +43,7 @@ var _counter_serve_spot: Vector3 = DEFAULT_COUNTER_SERVE_SPOT
 var _counter_serve_radius: float = COUNTER_SERVE_RADIUS
 var _counter_yaw: float = DEFAULT_COUNTER_YAW
 var _cart_pos: Vector3 = Vector3.ZERO
+var _street_service: bool = true
 var _face_cart: bool = false
 var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
@@ -151,7 +152,7 @@ func _compute_target_pool_count() -> int:
 		base_cnt = 6
 	elif _stage_num >= 4:
 		base_cnt = 5
-	elif _stage_num >= 2:
+	elif not _street_service:
 		base_cnt = 4
 	var counter_bonus := 0
 	var mc_bonus := 0
@@ -179,7 +180,7 @@ func _spawn_one_from_pool() -> void:
 			c.set_physics_process(true)
 			_active_customers.append(c)
 			var start := _street_entry
-			if _stage_num != 1:
+			if not _street_service:
 				start += Vector3(_rng.randf_range(-0.4, 0.4), 0.0, _rng.randf_range(-0.3, 0.3))
 			_enqueue_customer(c, false, start, false)
 			return
@@ -213,6 +214,7 @@ func update_zones() -> void:
 
 func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_stage_num = maxi(1, stage_num)
+	_street_service = layout.tier == 1 if layout.has("tier") else _stage_num <= 2
 
 	# Counter spots
 	if layout.has("counter_slots") and layout["counter_slots"] is Array and not (layout["counter_slots"] as Array).is_empty():
@@ -236,7 +238,7 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_counter_serve_radius = float(layout.get("counter_serve_radius", COUNTER_SERVE_RADIUS))
 	_counter_yaw = float(layout.get("counter_yaw", DEFAULT_COUNTER_YAW))
 	_cart_pos = layout.get("cart_pos", Vector3.ZERO)
-	_face_cart = _stage_num == 1 and layout.get("cart_pos", null) is Vector3
+	_face_cart = _street_service and layout.get("cart_pos", null) is Vector3
 	_street_entry = layout.get("street_entry", DEFAULT_STREET_ENTRY)
 	_street_exit = layout.get("street_exit", DEFAULT_STREET_EXIT)
 	_entry_path = _copy_points(layout.get("entry_path", []))
@@ -262,8 +264,7 @@ func _rebuild_tables(layout: Dictionary) -> void:
 	_stool_table_indices.clear()
 	_stool_occupants.clear()
 
-	# Stage 1 buys from the queue and leaves. There is no eat stop and no stool.
-	if _stage_num == 1:
+	if _street_service:
 		return
 
 	var tables_data: Array = []
@@ -343,7 +344,7 @@ func _reset_active_customers() -> void:
 		_stool_occupants[i] = null
 
 	var initial_active: int = mini(2, _active_pool_count)
-	if _stage_num == 1:
+	if _street_service:
 		# Space arrivals in time so every buyer starts at the very same curb.
 		initial_active = 1
 		_spawn_timer = 0.5
@@ -359,7 +360,7 @@ func _reset_active_customers() -> void:
 
 	for i in _active_customers.size():
 		var c := _active_customers[i]
-		if _stage_num == 1:
+		if _street_service:
 			_enqueue_customer(c, false, _street_entry, true)
 		elif i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
@@ -430,17 +431,17 @@ func _enqueue_customer(c: CustomerScript, immediate: bool, start_pos: Vector3, i
 	var char_type := _pick_character_type(is_initial_front)
 	var item_kind := _pick_ordered_item(is_initial_front, char_type)
 	c.set_character_type(char_type)
-	c.set_street_service(_stage_num == 1)
+	c.set_street_service(_street_service)
 	var slot_pos := _counter_slots[idx]
 	c.start_at_counter(idx, slot_pos, _slot_yaw(slot_pos), immediate, start_pos, item_kind)
 	if _face_cart:
 		c.set_face_anchor(_cart_pos)
-	if _stage_num == 1 and not immediate:
-		c.set_approach_path(_stage1_approach(slot_pos))
+	if _street_service and not immediate:
+		c.set_approach_path(_street_approach(slot_pos))
 
 
 func _pick_character_type(is_initial_front: bool) -> String:
-	if _stage_num == 1:
+	if _street_service:
 		if is_initial_front:
 			return "elderly_man"
 		const STREET_TYPES := ["grandmother", "tuktuk_driver", "effendi"]
@@ -501,7 +502,7 @@ func _copy_points(raw: Variant) -> Array[Vector3]:
 	return out
 
 
-func _stage1_approach(slot_pos: Vector3) -> Array[Vector3]:
+func _street_approach(slot_pos: Vector3) -> Array[Vector3]:
 	var path: Array[Vector3] = []
 	var front := _counter_slots[0]
 	var slot_d := slot_pos.distance_squared_to(front)
@@ -512,7 +513,7 @@ func _stage1_approach(slot_pos: Vector3) -> Array[Vector3]:
 	return path
 
 
-func _stage1_exit_path() -> Array[Vector3]:
+func _street_exit_path() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for pt in _exit_path:
 		out.append(pt)
@@ -535,8 +536,6 @@ func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
 	if out_dir.length_squared() < 0.01:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
-	if _stage_num == 1:
-		return [_table_approach, stool_pos]
 	return [_table_approach, stool_pos + out_dir * 0.75, stool_pos]
 
 
@@ -549,8 +548,6 @@ func _build_exit_path(stool_idx: int) -> Array[Vector3]:
 	if out_dir.length_squared() < 0.01:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
-	if _stage_num == 1:
-		return [_street_exit]
 	return [stool_pos + out_dir * 0.85, _street_exit]
 
 
@@ -569,8 +566,8 @@ func _on_customer_order_served(customer: Node3D, _amount: int) -> void:
 		_counter_queue.remove_at(q_idx)
 		_refresh_counter_queue()
 
-	if _stage_num == 1:
-		c.leave_dropping_cash(_stage1_exit_path(), _sidewalk_payment)
+	if _street_service:
+		c.leave_dropping_cash(_street_exit_path(), _sidewalk_payment)
 		return
 
 	var free_stool := _find_free_stool()

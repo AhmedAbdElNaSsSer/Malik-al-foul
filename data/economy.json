@@ -90,13 +90,13 @@
           "cost": 240,
           "is_transform": true,
           "next_stage": 2,
-          "label": "الكشك"
+          "label": "عربية الفول"
         }
       ]
     },
     {
       "number": 2,
-      "name": "الكشك",
+      "name": "عربية الفول",
       "target_minutes": 35,
       "income_rate_k": 1.1,
       "growth_g": 1.35,
@@ -836,7 +836,7 @@
     "upgrade_bakery_speed": { "cost": 30, "upgrade_id": "bakery_speed", "label": "فرن أسرع" },
     "upgrade_capacity": { "cost": 60, "upgrade_id": "capacity", "label": "سعة أكبر" },
     "upgrade_production_speed": { "cost": 120, "upgrade_id": "production_speed", "label": "تحضير أسرع" },
-    "stage_1_transform": { "cost": 240, "is_transform": true, "next_stage": 2, "label": "الكشك" },
+    "stage_1_transform": { "cost": 240, "is_transform": true, "next_stage": 2, "label": "عربية الفول" },
     "unlock_shop_boy": { "cost": 75, "helper_id": "shop_boy", "label": "صبي المحل" },
     "unlock_foul_oil": { "cost": 150, "upgrade_id": "foul_oil", "label": "زيت حار" },
     "unlock_server": { "cost": 300, "helper_id": "server", "label": "عامل تقديم" },

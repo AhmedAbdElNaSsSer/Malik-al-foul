@@ -147,20 +147,18 @@ func add_side_menu_button(
 	btn.custom_minimum_size = Vector2(152.0, 64.0)
 	btn.focus_mode = Control.FOCUS_NONE
 
-	var normal_sb := UIStyle.make_plaque_style(bg_color, UIStyle.INK, 18, 3, 2, 4)
-	var pressed_sb := UIStyle.make_plaque_style(bg_color.darkened(0.18), UIStyle.INK, 18, 3, 0, 2)
-	UIStyle.apply_button_styles(btn, normal_sb, pressed_sb)
 	btn.pressed.connect(callback)
 	_side_menu.add_child(btn)
 
 	var lbl := Label.new()
+	lbl.name = "Title"
 	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.text = title_ar
-	UIStyle.style_label(lbl, _fonts.get("cairo"), 26, text_color, true)
 	btn.add_child(lbl)
+	_style_side_button(btn, bg_color, text_color)
 
 	var dot := Panel.new()
 	dot.custom_minimum_size = Vector2(18.0, 18.0)
@@ -183,6 +181,13 @@ func add_side_menu_button(
 				_joystick.blocked_controls.append(rel_path)
 
 	return btn
+
+
+func _style_side_button(btn: Button, bg_color: Color, text_color: Color) -> void:
+	var normal_sb := UIStyle.make_plaque_style(bg_color, UIStyle.INK, 18, 3, 2, 4)
+	var pressed_sb := UIStyle.make_plaque_style(bg_color.darkened(0.18), UIStyle.INK, 18, 3, 0, 2)
+	UIStyle.apply_button_styles(btn, normal_sb, pressed_sb)
+	UIStyle.style_label(btn.get_node("Title"), _fonts.get("cairo"), 26, text_color, true)
 
 
 func set_side_button_badge(id: String, show_badge: bool) -> void:
@@ -496,6 +501,10 @@ func _refresh_stage() -> void:
 	_stage_num_label.text = Game.format_number(Game.get_stage_number())
 	_stage_name_label.text = Game.get_stage_name()
 	_stage_tag.reset_size()
+	if Game.get_stage_number() == 2:
+		_style_side_button(_side_buttons.upgrades, UIStyle.GOLD, UIStyle.INK)
+	else:
+		_style_side_button(_side_buttons.upgrades, UIStyle.DARK_GREEN, UIStyle.SIGN_YELLOW)
 
 
 func _refresh_wallet() -> void:

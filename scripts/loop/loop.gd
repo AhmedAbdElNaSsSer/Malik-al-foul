@@ -254,6 +254,7 @@ func _refresh_station_unlocks() -> void:
 
 func _apply_stage_layout(stage_num: int) -> void:
 	var layout := _fetch_stage_layout(stage_num)
+	var hara: bool = layout.get("tier", 1) == 1
 	_counter_serve_area = layout.get("counter_serve_area", PackedVector2Array())
 
 	if bakery_station != null and layout.has("bakery_pos"):
@@ -261,7 +262,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		var brot: float = float(layout.get("bakery_rot_y", 0.0))
 		bakery_station.rotation.y = brot
 		if bakery_station.has_method("set_compact_stage1"):
-			bakery_station.call("set_compact_stage1", stage_num == 1)
+			bakery_station.call("set_compact_stage1", hara)
 		if bakery_station.has_method("set_standing_offset"):
 			if layout.has("bakery_standing") and layout["bakery_standing"] is Vector3:
 				var world_off: Vector3 = (layout["bakery_standing"] as Vector3) - bakery_station.global_position
@@ -277,7 +278,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		var trot: float = float(layout.get("taameya_rot_y", 0.0))
 		taameya_station.rotation.y = trot
 		if taameya_station.has_method("set_compact_stage1"):
-			taameya_station.call("set_compact_stage1", stage_num == 1)
+			taameya_station.call("set_compact_stage1", hara)
 		if taameya_station.has_method("set_standing_offset"):
 			if layout.has("taameya_standing") and layout["taameya_standing"] is Vector3:
 				var world_off: Vector3 = (layout["taameya_standing"] as Vector3) - taameya_station.global_position
@@ -293,8 +294,8 @@ func _apply_stage_layout(stage_num: int) -> void:
 		if cpos is Vector3:
 			cooking_station.global_position = cpos as Vector3
 		cooking_station.rotation.y = float(layout.get("cart_yaw", 0.0))
-		if cooking_station.has_method("set_compact_stage1"):
-			cooking_station.call("set_compact_stage1", stage_num == 1)
+		if cooking_station.has_method("set_cart_pots"):
+			cooking_station.call("set_cart_pots", layout.get("cart_pots", []))
 		if layout.has("cart_compact_z") and cooking_station.has_method("set_zone_z_offset"):
 			cooking_station.call("set_zone_z_offset", float(layout["cart_compact_z"]), float(layout.get("cart_zone_spread", 0.85)))
 		elif cooking_station.has_method("reset_default_zones"):
@@ -385,8 +386,9 @@ func _get_fallback_layout(stage_num: int) -> Dictionary:
 		"delivery": {"pos": Vector3(6.6, 0.0, 2.2), "standing": Vector3(5.6, 0.0, 2.2)},
 	}
 
-	if stage_num == 1:
+	if stage_num <= 2:
 		return {
+			"tier": 1,
 			"bakery_pos": Vector3(-5.2, 0.12, -5.5),
 			"cooking_pos": Vector3(-1.6, 0.12, -5.6),
 			"taameya_pos": Vector3(1.85, 0.12, -5.2),
@@ -398,6 +400,7 @@ func _get_fallback_layout(stage_num: int) -> Dictionary:
 
 	var x_shift := 0.0 if stage_num <= 3 else (-0.4 if stage_num <= 6 else -0.6)
 	return {
+		"tier": 2,
 		"bakery_pos": Vector3(-5.2 + x_shift, 0.12, -5.6),
 		"cooking_pos": Vector3(-1.6 + x_shift, 0.12, -5.6),
 		"taameya_pos": Vector3(1.85 + x_shift, 0.12, -5.2),

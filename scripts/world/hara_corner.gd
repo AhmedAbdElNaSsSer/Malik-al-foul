@@ -1,5 +1,5 @@
 extends RefCounted
-## Stage 1 only. Local +Z faces out of each shop. All prop transforms are
+## Hara stages. Local +Z faces out of each shop. All prop transforms are
 ## baked once into the world's surface batches, including the two street runs.
 
 const IRON := "#302d2b"
@@ -55,7 +55,7 @@ func build(parent: Node3D, m: LowPolyBuilder, mt: LowPolyBuilder, g: LowPolyBuil
 	frame = Transform3D(Basis.IDENTITY, layout.bakery_pos)
 	_counter()
 	frame = Transform3D(Basis(Vector3.UP, layout.cart_yaw), layout.cart_pos)
-	_cart()
+	_cart(layout.cart_pots)
 	frame = Transform3D(Basis.IDENTITY, layout.taameya_pos)
 	_fryer()
 	frame = Transform3D(Basis(Vector3.UP, -0.22), Vector3(-4.78, 0, 0.66))
@@ -427,7 +427,7 @@ func _counter() -> void:
 			_face(p + Vector3(cos(a) * r, 0.085 - r * r * 0.5, sin(a) * r), 0.054, 0.048, Color("#ab5c23"), true)
 
 
-func _cart() -> void:
+func _cart(pots: Array[Vector3]) -> void:
 	_box(Vector3(0, 0.84, 0), Vector3(2.96, 0.91, 1.27), OAK)
 	for x: float in [-1.45, 1.45]:
 		for z: float in [-0.6, 0.6]:
@@ -436,12 +436,13 @@ func _cart() -> void:
 		for j in 6:
 			_box(Vector3(x, 0.84, (j - 2.5) * 0.181), Vector3(0.092, 0.8, 0.161), "#b17037")
 	_box(Vector3(0, 1.31, 0), Vector3(3.16, 0.14, 1.51), "#85725d", Basis.IDENTITY, true)
-	for x: float in [-1.35, -0.09]:
-		_box(Vector3(x, 1.48, -0.25), Vector3(0.05, 0.2, 0.66), OAK)
-	for i in 5:
-		var p := Vector3(-1.2 + i * 0.237, 1.5, -0.32)
-		matte.add_sphere(0.146, 7, 4, Color("#c68944"), Vector3(0.7, 1.48, 1.08), frame.translated_local(p))
-	_box(Vector3(-0.72, 1.49, 0.014), Vector3(1.28, 0.18, 0.044), OAK)
+	if pots.size() == 1:
+		for x: float in [-1.35, -0.09]:
+			_box(Vector3(x, 1.48, -0.25), Vector3(0.05, 0.2, 0.66), OAK)
+		for i in 5:
+			var p := Vector3(-1.2 + i * 0.237, 1.5, -0.32)
+			matte.add_sphere(0.146, 7, 4, Color("#c68944"), Vector3(0.7, 1.48, 1.08), frame.translated_local(p))
+		_box(Vector3(-0.72, 1.49, 0.014), Vector3(1.28, 0.18, 0.044), OAK)
 	_box(Vector3(0, 0.41, 0), Vector3(3.04, 0.14, 1.36), WOOD)
 	_sign(Vector3(0, 0.86, 0.68), 2.88, 1.06, "عم حسن\nفول وطعمية", "#25140d")
 	for s: int in [-1, 1]:
@@ -451,8 +452,13 @@ func _cart() -> void:
 		for i in 4:
 			_box(hub, Vector3(0.61, 0.05, 0.045), OAK, Basis(Vector3.BACK, i * PI / 4))
 		_disc(hub, 0.109, 0.14, BRASS, Basis(Vector3.RIGHT, PI / 2))
-	# Brass belly around the animated qidra; leave the lid and steam free.
-	var pot := Vector3(0.66, 1.38, -0.07)
+	for pot in pots:
+		_brass_pot(pot)
+	_awning()
+
+
+func _brass_pot(pot: Vector3) -> void:
+	# The cooking station supplies the lid and steam.
 	# Alternate facets suggest polished brass even in the awning's shade.
 	var profile := [Vector2(0.37, 0), Vector2(0.54, 0.13), Vector2(0.58, 0.38),
 			Vector2(0.48, 0.57), Vector2(0.39, 0.67)]
@@ -475,6 +481,9 @@ func _cart() -> void:
 	lights.add_torus(0.449, 0.019, 4, 20, TAU, Color("#ffc457"), frame * Transform3D(Basis(Vector3.RIGHT, PI / 2), pot + Vector3.UP * 0.692))
 	for s: int in [-1, 1]:
 		metal.add_torus(0.127, 0.032, 5, 9, TAU, Color(BRASS), frame * Transform3D(Basis.IDENTITY, pot + Vector3(s * 0.62, 0.43, 0)))
+
+
+func _awning() -> void:
 	for i in 11:
 		var x := (i - 5) * 0.315
 		var col := "#c42b20" if i % 2 == 0 else "#fff2dd"

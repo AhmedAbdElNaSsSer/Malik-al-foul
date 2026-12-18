@@ -2,7 +2,7 @@
 extends Node3D
 
 ## Multi-stage world builder for "ملك الفول" (Stages 1..10).
-## Stage 1 uses the Hara corner; higher stages share the indoor shop plan.
+## Stages 1 and 2 use the Hara corner; higher stages share the indoor shop plan.
 ## Batches static low-poly geometry into 3 ArrayMeshes (WorldMatteMesh, WorldMetalMesh, WorldGlassMesh)
 ## sharing mat_matte, mat_metal, and mat_glass + fast procedural textures + Label3D signs.
 
@@ -150,7 +150,7 @@ func _on_decor_unlocked(stage_num: int, _decor_id: String) -> void:
 
 
 func _on_pad_completed(_pad_id: String = "") -> void:
-	if _current_stage >= 2:
+	if StageLayoutsScript.tier_for_stage(_current_stage) > 1:
 		build_stage(_current_stage, false)
 
 
@@ -200,20 +200,19 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	var metal := LowPolyBuilder.new()
 	var glass := LowPolyBuilder.new()
 
-	if s == 1:
+	var surface: Material = _mat_matte
+	if layout.tier == 1:
 		EnvTiersScript.build_tier_1(root, matte, metal, glass, layout)
+		surface = preload("res://scripts/world/hara_corner.gd").weathered_material()
 	else:
 		EnvTiersScript.build(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal)
 
 	# Commit batched static meshes (strictly 3 ArrayMeshes)
-	var surface: Material = _mat_matte
-	if s == 1:
-		surface = preload("res://scripts/world/hara_corner.gd").weathered_material()
 	_spawn_mesh(root, "WorldMatteMesh", matte.commit(), surface, true)
 	_spawn_mesh(root, "WorldMetalMesh", metal.commit(), _mat_metal, true)
 	_spawn_mesh(root, "WorldGlassMesh", glass.commit(), _mat_glass, false)
 
-	_rebuild_world_collision(layout, s)
+	_rebuild_world_collision(layout)
 	_apply_tier_ambient(int(layout.get("tier", 1)))
 
 	if animate_transform and not Engine.is_editor_hint():
@@ -1070,7 +1069,7 @@ func _build_unlocked_decor(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBu
 # WORLD COLLISION (dynamically matched to StageLayouts)
 # ==============================================================================
 
-func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
+func _rebuild_world_collision(layout: Dictionary) -> void:
 	var wc := get_node_or_null("WorldCollision") as StaticBody3D
 	if wc == null:
 		wc = StaticBody3D.new()
@@ -1083,8 +1082,7 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 		wc.remove_child(child)
 		child.queue_free()
 
-	var stage_num: int = int(layout["stage"])
-	if stage_num >= 2:
+	if layout.tier > 1:
 		_rebuild_tier_shop_collision(wc, layout)
 		return
 

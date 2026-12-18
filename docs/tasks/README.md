@@ -22,3 +22,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 016 | Stage 1 («عربية الفول») focused visual polish pass | [016-stage1-polish.md](016-stage1-polish.md) | (this commit) |
 | 017 | Stage 1 («عربية الفول») Egyptian Hara corner and street service | [017-stage1-hara.md](017-stage1-hara.md) | `d789ea6` |
 | 018 | Stage 1 spacing between the bread counter, foul cart, and taameya fryer | [018-stage1-spacing.md](018-stage1-spacing.md) | (this commit) |
+| 019 | Stage 1 cart beside the bread and fryer in front of the pole | [019-stage1-cart-and-fryer.md](019-stage1-cart-and-fryer.md) | (this commit) |

@@ -67,7 +67,7 @@ func _run() -> void:
 	_check(player.global_position.is_equal_approx(layout.player_spawn), "player spawn")
 	_check(customers.get_active_customer_count() == 3, "three customers in service")
 	_check(customers.get_total_stool_count() == 0 and layout.tables.is_empty(), "queue only, no eat stools")
-	_check(pads[0].visible and pads[1].visible and pads[2].visible and not pads[3].visible, "three sidewalk pads")
+	_check(pads.all(func(p): return not p.visible and not p.monitoring), "no ground upgrade pads in Stage 1")
 	_check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.size, 22.6), "orthographic framing")
 	var front: Node = customers.get_front_customer()
 	_check(front != null, "front customer waiting")
@@ -127,20 +127,32 @@ func _run() -> void:
 	await _check_cart_front_sales(customers, cart, layout)
 	game.add_cash(1000)
 	var configs: Array = game.get_stage_pads(1)
+	# Standing on former ground pad spots must not charge anything.
 	for i in 4:
 		var id: String = configs[i].id
-		_check(pads[i].visible and pads[i].pad_id == id, "available " + id)
-		_check(not player.test_move(player.global_transform, layout.pad_positions[i] - player.global_position), "walk to " + id)
+		_check(not pads[i].visible and not pads[i].monitoring, "ground pad disabled " + id)
 		player.global_position = layout.pad_positions[i]
-		await _wait_frames(135)
-		_check(game.is_pad_completed(id), "completed " + id)
-		if i < 2:
-			_check(game.get_pad_paid(configs[i + 2].id) == 0, "no automatic second payment")
-		if i < 3:
-			player.global_position = layout.player_spawn
-			await _wait_frames(5)
-	_check(game.current_stage == 2, "transformation")
-	_check(pads.all(func(p): return p.visible), "four Stage 2 pads")
+		await _wait_frames(15)
+		_check(not game.is_pad_completed(id) and game.get_pad_paid(id) == 0, "no ground payment on " + id)
+	player.global_position = layout.player_spawn
+	await _wait_frames(5)
+
+	# Buy Stage 1 upgrades and Stage 1 -> 2 transform from the Upgrades drawer.
+	var hud: Node = main.get_node("UI")
+	var drawer: Control = hud.call("get_upgrades_drawer")
+	_check(drawer != null, "upgrades drawer exists")
+	drawer.call("open_drawer", "player")
+	await _wait_frames(2)
+	var next_btn: Button = drawer.find_child("NextStageButton", true, false) as Button
+	_check(next_btn != null and next_btn.visible and not next_btn.disabled, "stage transform buyable in Upgrades tab")
+	var before_bakery: int = game.upgrade_level("bakery_speed")
+	_check(game.buy_upgrade("bakery_speed") and game.upgrade_level("bakery_speed") == before_bakery + 1, "buy bakery_speed in Upgrades tab")
+	_check(game.buy_upgrade("capacity") and game.upgrade_level("capacity") == 2, "buy capacity in Upgrades tab")
+	_check(game.buy_upgrade("production_speed") and game.upgrade_level("production_speed") == 2, "buy production_speed in Upgrades tab")
+	next_btn.pressed.emit()
+	await _wait_frames(60)
+	_check(game.current_stage == 2, "transformation via Upgrades tab")
+	_check(pads.all(func(p): return not p.visible and not p.monitoring), "no ground upgrade pads in Stage 2")
 	_check(cart.rotation.y == 0 and not main.has_node("World/GeneratedArt/Filaments"), "shop art and station restored")
 	_check(is_equal_approx(cam.size, Layouts.get_layout(2).camera_ortho_size), "shop camera restored")
 	if FileAccess.file_exists("user://save.json"):

@@ -34,3 +34,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 028 | Stage 1 bottom entry path and portrait lock | [028-stage1-bottom-entry-path-and-portrait-lock.md](028-stage1-bottom-entry-path-and-portrait-lock.md) | (this commit) |
 | 029 | Stage 1 server on the cart front | [029-stage1-server-on-cart-front.md](029-stage1-server-on-cart-front.md) | (this commit) |
 | 030 | Stage 1 wider serve zone | [030-stage1-wider-serve-zone.md](030-stage1-wider-serve-zone.md) | (this commit) |
+| 031 | Remove ground upgrade pads into the Upgrades tab | [031-remove-ground-upgrades-into-tab.md](031-remove-ground-upgrades-into-tab.md) | (this commit) |

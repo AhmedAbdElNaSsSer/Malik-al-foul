@@ -1,6 +1,6 @@
 extends Control
 
-## Modal drawer for Player, Station, Helper, and Decor upgrades.
+## Modal drawer for Next Stage transform, Player, Station, Menu, Helper, and Decor upgrades.
 ## Styled with tin-plaque palette, RTL Arabic labels, Latin Inter digits, and CoinIcon on every price.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
@@ -10,8 +10,45 @@ const SmoothScrollScript := preload("res://scripts/ui/smooth_scroll_container.gd
 
 const TAB_PLAYER := "player"
 const TAB_STATIONS := "stations"
+const TAB_MENU := "menu"
 const TAB_HELPERS := "helpers"
 const TAB_DECOR := "decor"
+
+const MENU_ORDER := [
+	"foul_oil",
+	"shakshuka_menu",
+	"ghee_foul_menu",
+	"stuffed_taameya_menu",
+	"pastrami_menu",
+	"vip_lounge",
+	"royal_menu",
+	"nile_terrace",
+	"flagship_crown",
+]
+
+const MENU_FALLBACK_LABELS := {
+	"foul_oil": "زيت حار",
+	"shakshuka_menu": "شكشوكة",
+	"ghee_foul_menu": "سمنة بلدي",
+	"stuffed_taameya_menu": "طعمية محشية",
+	"pastrami_menu": "فول بالبسطرمة",
+	"vip_lounge": "ركن كبار الزوار",
+	"royal_menu": "القائمة الملكية",
+	"nile_terrace": "تراس النيل",
+	"flagship_crown": "افتتاح السلسلة",
+}
+
+const MENU_DESCRIPTIONS := {
+	"foul_oil": "خلطة زيت حار ترفع أسعار البيع",
+	"shakshuka_menu": "إضافة شكشوكة للمنيو ترفع الدخل",
+	"ghee_foul_menu": "فول بالسمنة البلدي يرفع الأسعار",
+	"stuffed_taameya_menu": "طعمية محشية فاخرة ترفع الأسعار",
+	"pastrami_menu": "فول بالبسطرمة يرفع أسعار المنيو",
+	"vip_lounge": "ركن خاص لكبار الزوار يرفع الدخل",
+	"royal_menu": "قائمة ملكية خاصة ترفع الأسعار",
+	"nile_terrace": "تراس مطل على النيل يرفع الدخل",
+	"flagship_crown": "تتويج سلسلة ملك الفول",
+}
 
 const STATION_ORDER := [
 	"bakery", "taameya", "assembly", "counter", "tables",
@@ -96,6 +133,11 @@ var _tab_labels: Dictionary = {}
 var _scroll: SmoothScrollScript
 var _list_box: VBoxContainer
 var _decor_banner_lbl: Label
+var _scroll_restore_token: int = 0
+var _stage_card: PanelContainer
+var _stage_title_lbl: Label
+var _stage_sub_lbl: Label
+var _stage_buy_widgets: Dictionary = {}
 var _refresh_callbacks: Array[Callable] = []
 var _unlocked_seen: Dictionary = {}
 var _pending_focus_helper_id: String = ""
@@ -104,6 +146,7 @@ var _sb_tab_active: StyleBoxFlat
 var _sb_tab_idle: StyleBoxFlat
 var _sb_tab_pressed: StyleBoxFlat
 var _sb_card: StyleBoxFlat
+var _sb_stage_card: StyleBoxFlat
 var _sb_btn_gold: StyleBoxFlat
 var _sb_btn_gold_pressed: StyleBoxFlat
 var _sb_btn_grey: StyleBoxFlat
@@ -125,13 +168,14 @@ func _ready() -> void:
 
 
 func open_drawer(tab_id: String = "") -> void:
+	var tab_changed: bool = (not tab_id.is_empty()) and (tab_id != _active_tab)
 	if not tab_id.is_empty():
 		_active_tab = tab_id
 	if not visible:
 		visible = true
 	else:
 		_update_tab_styles()
-		_rebuild_list()
+		_rebuild_list(tab_changed)
 
 
 func open(tab_id: String = "") -> void:
@@ -162,6 +206,7 @@ func _init_styleboxes() -> void:
 	_sb_tab_pressed = UIStyle.make_plaque_style(UIStyle.COIN_RIM, UIStyle.INK, 16, 3, 0, 1)
 
 	_sb_card = UIStyle.make_plaque_style(UIStyle.CART_CREAM, UIStyle.INK, 20, 3, 2, 4)
+	_sb_stage_card = UIStyle.make_plaque_style(Color("#EADBC0"), UIStyle.DARK_GREEN, 20, 3, 2, 4)
 
 	_sb_btn_gold = UIStyle.make_plaque_style(UIStyle.GOLD, UIStyle.INK, 16, 3, 0, 4)
 	_sb_btn_gold_pressed = UIStyle.make_plaque_style(UIStyle.COIN_RIM, UIStyle.INK, 16, 3, 0, 1)
@@ -179,14 +224,17 @@ func _build_ui() -> void:
 
 	var content_box: VBoxContainer = shell["content_box"]
 
-	# 4 tab buttons
+	_build_next_stage_card(content_box)
+
+	# 5 tab buttons
 	var tab_row := HBoxContainer.new()
-	tab_row.add_theme_constant_override("separation", 10)
+	tab_row.add_theme_constant_override("separation", 8)
 	content_box.add_child(tab_row)
 
 	var tabs := [
 		[TAB_PLAYER, "اللاعب"],
 		[TAB_STATIONS, "المحطات"],
+		[TAB_MENU, "المنيو"],
 		[TAB_HELPERS, "المساعدين"],
 		[TAB_DECOR, "ديكور"],
 	]
@@ -210,7 +258,7 @@ func _build_ui() -> void:
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.text = t_label
-		UIStyle.style_label(lbl, _fonts.get("cairo"), 26, UIStyle.INK, true)
+		UIStyle.style_label(lbl, _fonts.get("cairo"), 24, UIStyle.INK, true)
 		btn.add_child(lbl)
 
 		_tab_buttons[t_id] = btn
@@ -241,6 +289,7 @@ func _connect_game_signals() -> void:
 	Game.helper_unlocked.connect(_on_any_progression_changed)
 	Game.decor_unlocked.connect(_on_decor_changed)
 	Game.stage_changed.connect(_on_stage_changed)
+	Game.pad_completed.connect(_on_any_progression_changed)
 	Game.daily_goals_updated.connect(_on_daily_updated)
 
 
@@ -254,6 +303,7 @@ func _on_dim_gui_input(event: InputEvent) -> void:
 func _on_cash_changed(_total: int) -> void:
 	if not visible:
 		return
+	_refresh_next_stage_card()
 	for cb in _refresh_callbacks:
 		if cb.is_valid():
 			cb.call()
@@ -296,6 +346,9 @@ func _update_tab_styles() -> void:
 
 
 func _rebuild_list(reset_scroll_pos: bool = false) -> void:
+	_refresh_next_stage_card()
+	_scroll_restore_token += 1
+	var restore_token: int = _scroll_restore_token
 	var prev_scroll_y: float = _scroll.get_scroll_y() if (_scroll != null and not reset_scroll_pos) else 0.0
 	_refresh_callbacks.clear()
 	_decor_banner_lbl = null
@@ -308,6 +361,8 @@ func _rebuild_list(reset_scroll_pos: bool = false) -> void:
 			_build_player_tab()
 		TAB_STATIONS:
 			_build_stations_tab()
+		TAB_MENU:
+			_build_menu_tab()
 		TAB_HELPERS:
 			_build_helpers_tab()
 		TAB_DECOR:
@@ -318,7 +373,12 @@ func _rebuild_list(reset_scroll_pos: bool = false) -> void:
 		if reset_scroll_pos:
 			_scroll.reset_scroll()
 		else:
-			_scroll.call_deferred("set_scroll_y", prev_scroll_y)
+			call_deferred("_restore_scroll_y_if_current", restore_token, prev_scroll_y)
+
+
+func _restore_scroll_y_if_current(token: int, scroll_y: float) -> void:
+	if token == _scroll_restore_token and _scroll != null:
+		_scroll.set_scroll_y(scroll_y)
 
 
 func _apply_scroll_mouse_filters(node: Node) -> void:
@@ -416,16 +476,50 @@ func _build_stations_tab() -> void:
 
 			if not level_ok:
 				hbox.add_child(_make_lock_pill(req_level))
+				var name_lbl := Label.new()
+				name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				name_lbl.text = st_label
+				UIStyle.style_label(name_lbl, _fonts.get("cairo"), 30, UIStyle.GREY_INK, true)
+				hbox.add_child(name_lbl)
 			else:
-				hbox.add_child(_make_pad_unlock_pill())
+				var unlock_widgets := _make_price_button(Vector2(210.0, 78.0))
+				var unlock_btn: Button = unlock_widgets["button"]
+				unlock_btn.name = "UnlockStation_%s" % st_id
+				unlock_btn.pressed.connect(func() -> void:
+					if _scroll != null and _scroll.should_ignore_button_press():
+						return
+					Game.buy_station_unlock(st_id)
+				)
+				hbox.add_child(unlock_btn)
 
-			var name_lbl := Label.new()
-			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			name_lbl.text = st_label
-			UIStyle.style_label(name_lbl, _fonts.get("cairo"), 30, UIStyle.GREY_INK, true)
-			hbox.add_child(name_lbl)
+				var unlock_updater := func() -> void:
+					var cost: int = Game.get_station_unlock_cost(st_id)
+					var pid: String = Game.get_station_unlock_pad_id(st_id)
+					var gate_ok: bool = pid.is_empty() or Game.is_pad_soft_gate_met(pid)
+					var affordable: bool = gate_ok and Game.cash >= cost
+					_update_price_button(unlock_widgets, false, affordable, cost)
+				unlock_updater.call()
+				_refresh_callbacks.append(unlock_updater)
+
+				var info_box := VBoxContainer.new()
+				info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				info_box.alignment = BoxContainer.ALIGNMENT_CENTER
+				info_box.add_theme_constant_override("separation", 2)
+				hbox.add_child(info_box)
+
+				var name_lbl := Label.new()
+				name_lbl.text = st_label
+				name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				UIStyle.style_label(name_lbl, _fonts.get("cairo"), 30, UIStyle.INK, true)
+				info_box.add_child(name_lbl)
+
+				var sub_lbl := Label.new()
+				sub_lbl.text = "فتح المحطة"
+				sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				UIStyle.style_label(sub_lbl, _fonts.get("cairo"), 20, UIStyle.GREY_INK, true)
+				info_box.add_child(sub_lbl)
 			continue
 
 		_trigger_unlock_feedback_if_new(card, "station:" + st_id, req_level)
@@ -829,20 +923,132 @@ func _make_lock_pill(req_level: int) -> PanelContainer:
 	return lock_pill
 
 
-func _make_pad_unlock_pill() -> PanelContainer:
-	var pill := PanelContainer.new()
-	pill.name = "PadUnlockPill"
-	pill.custom_minimum_size = Vector2(246.0, 74.0)
-	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill.add_theme_stylebox_override("panel", _sb_badge_locked)
+func _build_next_stage_card(parent: VBoxContainer) -> void:
+	_stage_card = PanelContainer.new()
+	_stage_card.name = "NextStageCard"
+	_stage_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage_card.add_theme_stylebox_override("panel", _sb_stage_card)
+	parent.add_child(_stage_card)
 
-	var lbl := Label.new()
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.text = "افتحها من الأرض"
-	UIStyle.style_label(lbl, _fonts.get("cairo"), 22, UIStyle.GREY_INK, true)
-	pill.add_child(lbl)
-	return pill
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 14)
+	_stage_card.add_child(_wrap_card_margin(hbox))
+
+	_stage_buy_widgets = _make_price_button(Vector2(210.0, 76.0))
+	var buy_btn: Button = _stage_buy_widgets["button"]
+	buy_btn.name = "NextStageButton"
+	buy_btn.pressed.connect(func() -> void:
+		if Game.buy_stage_transform():
+			close_drawer()
+	)
+	hbox.add_child(buy_btn)
+
+	var info_box := VBoxContainer.new()
+	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	info_box.add_theme_constant_override("separation", 2)
+	hbox.add_child(info_box)
+
+	_stage_title_lbl = Label.new()
+	_stage_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIStyle.style_label(_stage_title_lbl, _fonts.get("cairo"), 28, UIStyle.INK, true)
+	info_box.add_child(_stage_title_lbl)
+
+	_stage_sub_lbl = Label.new()
+	_stage_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	UIStyle.style_label(_stage_sub_lbl, _fonts.get("cairo"), 20, UIStyle.DARK_GREEN, true)
+	info_box.add_child(_stage_sub_lbl)
+
+
+func _refresh_next_stage_card() -> void:
+	if _stage_card == null:
+		return
+	if not Game.can_buy_stage_transform():
+		_stage_card.visible = false
+		return
+	var pid: String = Game.get_stage_transform_pad_id(Game.current_stage)
+	if pid.is_empty():
+		_stage_card.visible = false
+		return
+	_stage_card.visible = true
+	var pad_cfg: Dictionary = Game._pads_cfg.get(pid, {})
+	var next_stage: int = int(pad_cfg.get("next_stage", Game.current_stage + 1))
+	var stage_label: String = Game.get_pad_label(pid)
+	if stage_label.is_empty():
+		stage_label = str(Game.get_stage_config(next_stage).get("name", ""))
+	_stage_title_lbl.text = "المرحلة الجاية: %s" % stage_label
+	_stage_sub_lbl.text = "فتح المرحلة %s وتطوير المحل" % Game.format_number(next_stage)
+	var cost: int = Game.get_pad_remaining_cost(pid)
+	var affordable: bool = Game.is_pad_soft_gate_met(pid) and (Game.cash >= cost)
+	_update_price_button(_stage_buy_widgets, false, affordable, cost)
+
+
+func _build_menu_tab() -> void:
+	for up_id in MENU_ORDER:
+		var cfg: Dictionary = Game._upgrades_cfg.get(up_id, {})
+		if cfg.is_empty():
+			continue
+		var title_ar: String = str(cfg.get("label", MENU_FALLBACK_LABELS.get(up_id, up_id)))
+		var bonus_pct: int = int(round(float(cfg.get("price_bonus", 0.0)) * 100.0))
+		var base_desc: String = str(MENU_DESCRIPTIONS.get(up_id, ""))
+		var desc_ar: String = "%s (+%s%% لكل مستوى)" % [base_desc, Game.format_number(bonus_pct)] if bonus_pct > 0 else base_desc
+		var req_level: int = Game.get_upgrade_unlock_level(up_id)
+		var max_lvl: int = int(cfg.get("max_level", 5))
+		var unlocked: bool = Game.is_upgrade_unlocked_for_level(up_id)
+
+		var card := _make_card_panel()
+		_list_box.add_child(card)
+
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 14)
+		card.add_child(_wrap_card_margin(hbox))
+
+		if not unlocked:
+			hbox.add_child(_make_lock_pill(req_level))
+		else:
+			var buy_widgets := _make_price_button(Vector2(210.0, 78.0))
+			var buy_btn: Button = buy_widgets["button"]
+			buy_btn.name = "BuyMenu_%s" % up_id
+			buy_btn.pressed.connect(func() -> void:
+				if _scroll != null and _scroll.should_ignore_button_press():
+					return
+				Game.buy_upgrade(up_id)
+			)
+			hbox.add_child(buy_btn)
+
+			var lv_badge := _make_level_badge()
+			hbox.add_child(lv_badge["panel"])
+
+			var updater := func() -> void:
+				var lvl: int = Game.upgrade_level(up_id)
+				var maxed: bool = Game.is_upgrade_maxed(up_id)
+				var cost: int = Game.upgrade_cost(up_id)
+				var affordable: bool = (not maxed) and (Game.cash >= cost)
+				(lv_badge["label"] as Label).text = "Lv %s/%s" % [Game.format_number(lvl), Game.format_number(max_lvl)]
+				_update_price_button(buy_widgets, maxed, affordable, cost)
+			updater.call()
+			_refresh_callbacks.append(updater)
+			_trigger_unlock_feedback_if_new(card, "menu:" + up_id, req_level)
+
+		var info_box := VBoxContainer.new()
+		info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		info_box.add_theme_constant_override("separation", 2)
+		hbox.add_child(info_box)
+
+		var title_lbl := Label.new()
+		title_lbl.text = title_ar
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UIStyle.style_label(title_lbl, _fonts.get("cairo"), 30, UIStyle.INK if unlocked else UIStyle.GREY_INK, true)
+		info_box.add_child(title_lbl)
+
+		if not desc_ar.is_empty():
+			var desc_lbl := Label.new()
+			desc_lbl.text = desc_ar
+			desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			UIStyle.style_label(desc_lbl, _fonts.get("cairo"), 20, UIStyle.GREY_INK, true)
+			info_box.add_child(desc_lbl)
 
 
 func _sync_seen_unlocks_initial() -> void:
@@ -850,6 +1056,9 @@ func _sync_seen_unlocks_initial() -> void:
 	for up_id in ["capacity", "bakery_speed", "production_speed", "speed", "collect_radius", "more_customers", "tool_power"]:
 		if Game.is_upgrade_unlocked_for_level(up_id):
 			_unlocked_seen["player:" + up_id] = true
+	for up_id in MENU_ORDER:
+		if Game.is_upgrade_unlocked_for_level(up_id):
+			_unlocked_seen["menu:" + up_id] = true
 	for st_id in STATION_ORDER:
 		if Game.is_station_unlocked_for_level(st_id) and Game.is_station_unlocked(st_id):
 			_unlocked_seen["station:" + st_id] = true

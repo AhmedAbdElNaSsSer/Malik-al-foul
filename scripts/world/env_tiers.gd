@@ -425,7 +425,7 @@ static func _build_kitchen_rooms_and_walls(
 	glass: LowPolyBuilder,
 	spec: Dictionary,
 	tier: int,
-	stage_num: int,
+	_stage_num: int,
 	z_back: float,
 	door_w: float
 ) -> void:
@@ -454,7 +454,6 @@ static func _build_kitchen_rooms_and_walls(
 		var side: float = float(r_dict["side"])
 		var z0: float = float(r_dict["z0"])
 		var z1: float = float(r_dict["z1"])
-		var z_mid: float = (z0 + z1) * 0.5
 		var stub_len: float = maxf(0.20, (rd - door_w) * 0.5)
 		var wall_x: float = side * corridor_half
 
@@ -468,98 +467,10 @@ static func _build_kitchen_rooms_and_walls(
 		var label_txt: String = str(r_dict["label"])
 		_add_sign_plaque(root, matte, metal if tier >= 4 else matte, Vector3(plaque_x, 1.04, plaque_z), Vector2(1.26, 0.36), label_txt, "", 60, 0, C_SIGN_GREEN, C_SIGN_CREAM, C_HANDOFF_TXT)
 
-		# Room contents: Locked look vs Open look
+		# Room contents: Open rooms get station props; locked rooms stay empty without ground price pads
 		var st_id: String = str(r_dict["station_id"])
-		var room_center := Vector3(side * (corridor_half + room_w * 0.5), 0.0, z_mid)
 		if is_room_open(st_id):
 			_build_open_room_props(matte, metal, glass, st_id, side, half_w, z0, z1, tier)
-		else:
-			_build_locked_room_marker(root, matte, metal, room_center, st_id, label_txt, tier, stage_num)
-
-
-static func _locked_room_price_text(st_id: String, tier: int, stage_num: int) -> String:
-	var cost: int = 0
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree != null:
-		var game := tree.root.get_node_or_null("Game")
-		if game != null and game.has_method("get_stage_pads") and game.has_method("pad_cost"):
-			var pads: Array = game.call("get_stage_pads", stage_num)
-			for p_var in pads:
-				if p_var is Dictionary:
-					var pd: Dictionary = p_var
-					if str(pd.get("station_unlock", "")) == st_id:
-						cost = int(game.call("pad_cost", str(pd.get("id", ""))))
-						break
-	if cost <= 0:
-		match st_id:
-			"egg":
-				cost = 6500
-			"potato":
-				cost = 14000
-			"pickles":
-				cost = 24000 if tier <= 2 else 96000
-			_:
-				cost = 6500
-	# Format with Latin digits and comma grouping (e.g. 6,500 / 14,000 / 24,000 / 96,000)
-	var s: String = str(cost)
-	var out: String = ""
-	var cnt: int = 0
-	for idx: int in range(s.length() - 1, -1, -1):
-		if cnt > 0 and cnt % 3 == 0:
-			out = "," + out
-		out = s[idx] + out
-		cnt += 1
-	return out
-
-
-static func _build_locked_room_marker(
-	root: Node3D,
-	matte: LowPolyBuilder,
-	metal: LowPolyBuilder,
-	center: Vector3,
-	st_id: String,
-	room_label: String,
-	tier: int,
-	stage_num: int
-) -> void:
-	# Inlaid padlock plaque on the dark floor matching stage2/stage3 renders
-	matte.add_box_grounded(Vector3(1.38, 0.018, 1.38), C_LOCK_PAD, Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.002, 0.0)))
-	matte.add_box_grounded(Vector3(1.24, 0.021, 1.24), Color("#7B7E80"), Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.003, 0.0)))
-	matte.add_box_grounded(Vector3(1.10, 0.024, 1.10), Color("#D7CEBC"), Transform3D(Basis.IDENTITY, center + Vector3(0.0, 0.004, 0.0)))
-
-	# Detailed 3D padlock resting flat on upper part of plaque
-	var lock_c := center + Vector3(0.0, 0.028, -0.20)
-	metal.add_box_grounded(Vector3(0.32, 0.036, 0.25), Color("#5D6166"), Transform3D(Basis.IDENTITY, lock_c + Vector3(0.0, 0.0, 0.06)))
-	metal.add_torus(0.11, 0.026, 6, 8, PI, Color("#888C91"), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), lock_c + Vector3(0.0, 0.016, -0.05)))
-	metal.add_cylinder_grounded(0.032, 0.032, 0.042, 6, Color("#2D3033"), Transform3D(Basis.IDENTITY, lock_c + Vector3(0.0, 0.0, 0.07)))
-
-	var lbl_font: Font = load(FONT_LABEL_PATH) if ResourceLoader.exists(FONT_LABEL_PATH) else null
-	var price_lbl := Label3D.new()
-	price_lbl.text = _locked_room_price_text(st_id, tier, stage_num)
-	price_lbl.font = lbl_font
-	price_lbl.font_size = 54
-	price_lbl.pixel_size = 0.0036
-	price_lbl.modulate = Color("#2A211B")
-	price_lbl.outline_size = 0
-	price_lbl.shaded = false
-	price_lbl.double_sided = false
-	price_lbl.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-	price_lbl.position = center + Vector3(0.0, 0.032, 0.14)
-	root.add_child(price_lbl)
-
-	var name_lbl := Label3D.new()
-	name_lbl.text = "غرفة %s" % room_label
-	name_lbl.font = lbl_font
-	name_lbl.font_size = 38
-	name_lbl.pixel_size = 0.0032
-	name_lbl.modulate = Color("#4A3D32")
-	name_lbl.outline_size = 0
-	name_lbl.shaded = false
-	name_lbl.double_sided = false
-	name_lbl.text_direction = TextServer.DIRECTION_RTL
-	name_lbl.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-	name_lbl.position = center + Vector3(0.0, 0.032, 0.38)
-	root.add_child(name_lbl)
 
 
 static func _add_copper_qidra(metal: LowPolyBuilder, matte: LowPolyBuilder, pos: Vector3, scale_v: float, body_col: Color) -> void:
@@ -829,25 +740,6 @@ static func _build_dining_hall_walls_and_rug(
 	else:
 		rug_tex = _get_rug_tex("rug_std", C_RUG_RED, C_RUG_OCHRE, C_RUG_TEAL, C_RUG_CREAM)
 	_add_floor_quad(root, "DiningWideRug", Vector3(0.0, 0.006, rug_z), Vector2(rug_w, rug_d), rug_tex, Vector2(1.0, 1.0))
-
-	# Tier 4 front VIP pad preview marking («صالة VIP · 3.2M»)
-	if tier == 4:
-		var vip_center := Vector3(0.0, 0.012, z_front - 0.90)
-		matte.add_box_grounded(Vector3(1.50, 0.014, 0.72), C_MARBLE, Transform3D(Basis.IDENTITY, vip_center))
-		metal.add_box_grounded(Vector3(1.56, 0.010, 0.78), C_BRASS, Transform3D(Basis.IDENTITY, vip_center + Vector3(0.0, -0.001, 0.0)))
-		var vip_lbl := Label3D.new()
-		vip_lbl.text = "صالة VIP · 3.2M"
-		vip_lbl.font = load(FONT_LABEL_PATH) if ResourceLoader.exists(FONT_LABEL_PATH) else null
-		vip_lbl.font_size = 48
-		vip_lbl.pixel_size = 0.0036
-		vip_lbl.modulate = C_WOOD_DARK
-		vip_lbl.outline_size = 0
-		vip_lbl.shaded = false
-		vip_lbl.double_sided = false
-		vip_lbl.text_direction = TextServer.DIRECTION_RTL
-		vip_lbl.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-		vip_lbl.position = vip_center + Vector3(0.0, 0.022, 0.0)
-		root.add_child(vip_lbl)
 
 	# Tier 5 wooden mashrabiya lattice screens separating the VIP tables
 	if tier == 5:

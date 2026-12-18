@@ -159,18 +159,6 @@ func _pavement(layout: Dictionary) -> void:
 	for i in 420:
 		var p := Vector3(rng.randf_range(-15, 3), -0.215, rng.randf_range(-3, 15))
 		_face(p, rng.randf_range(0.03, 0.18), rng.randf_range(0.02, 0.1), Color("#4a4542").lightened(rng.randf_range(-0.17, 0.35)), true)
-	var drawn_pads: Array[Vector3] = []
-	for pad: Vector3 in layout.pad_positions:
-		var seen := false
-		for prev: Vector3 in drawn_pads:
-			if prev.distance_squared_to(pad) < 0.04:
-				seen = true
-				break
-		if seen:
-			continue
-		drawn_pads.append(pad)
-		_face(pad + Vector3.UP * 0.003, 1.34, 1.34, Color("#544638"), true)
-		_face(pad + Vector3.UP * 0.005, 1.24, 1.24, Color("#a49176"), true)
 
 
 func _facade(left: bool) -> void:

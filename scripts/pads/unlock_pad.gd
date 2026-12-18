@@ -70,6 +70,13 @@ func _ready() -> void:
 	Game.station_upgraded.connect(_on_progression_changed)
 	Game.helper_unlocked.connect(_on_progression_changed)
 
+	if not visible:
+		_chip_layer.visible = false
+		_chip_root.visible = false
+		monitoring = false
+		set_physics_process(false)
+		set_process(false)
+		return
 	reconfigure(pad_id)
 
 
@@ -162,8 +169,10 @@ func _physics_process(delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	if _state == State.UNLOCKED or not is_visible_in_tree():
+		_chip_layer.visible = false
 		_chip_root.visible = false
 		return
+	_chip_layer.visible = true
 
 	# Stage 1 sidewalk names are drawn on the diamond, with no plaque.
 	# The font fills the cream; scale only shrinks the block if it would leave the tile.
@@ -414,8 +423,10 @@ func _update_visuals() -> void:
 		_shader_mat.set_shader_parameter("progress", progress)
 
 	if _state == State.UNLOCKED or not is_visible_in_tree():
+		_chip_layer.visible = false
 		_chip_root.visible = false
 		return
+	_chip_layer.visible = true
 
 	_refresh_label_text()
 	var remaining: int = maxi(0, _total_cost - _paid)

@@ -283,9 +283,23 @@ func buy_upgrade(id: String) -> bool:
 	var cost: int = upgrade_cost(id)
 	if not try_spend(cost):
 		return false
+	var prev_lvl: int = upgrade_level(id)
 	_apply_upgrade(id)
+	if prev_lvl == 0:
+		_sync_upgrade_unlock_pads(id)
 	save_game()
 	return true
+
+
+func _sync_upgrade_unlock_pads(upgrade_id: String) -> void:
+	for pid_var in _pads_cfg.keys():
+		var pid: String = str(pid_var)
+		var pcfg: Variant = _pads_cfg[pid_var]
+		if pcfg is Dictionary and str((pcfg as Dictionary).get("upgrade_id", "")) == upgrade_id:
+			if not bool(_completed_pads.get(pid, false)):
+				_completed_pads[pid] = true
+				_pad_paid[pid] = pad_cost(pid)
+				pad_completed.emit(pid)
 
 
 func get_cheapest_upgrade_id() -> String:
@@ -577,6 +591,73 @@ func complete_pad(id: String) -> void:
 
 func is_pad_completed(id: String) -> bool:
 	return bool(_completed_pads.get(id, false))
+
+
+func get_pad_remaining_cost(id: String) -> int:
+	return maxi(0, pad_cost(id) - get_pad_paid(id))
+
+
+func get_stage_transform_pad_id(stage_num: int = current_stage) -> String:
+	for p_var in get_stage_pads(stage_num):
+		if p_var is Dictionary:
+			var p: Dictionary = p_var
+			if bool(p.get("is_transform", false)):
+				return str(p.get("id", ""))
+	return ""
+
+
+func get_station_unlock_pad_id(station_id: String) -> String:
+	for pid_var in _pads_cfg.keys():
+		var pcfg: Variant = _pads_cfg[pid_var]
+		if pcfg is Dictionary and str((pcfg as Dictionary).get("station_unlock", "")) == station_id:
+			return str(pid_var)
+	return ""
+
+
+func get_station_unlock_cost(station_id: String) -> int:
+	var pid: String = get_station_unlock_pad_id(station_id)
+	if pid.is_empty():
+		return 0
+	return get_pad_remaining_cost(pid)
+
+
+func buy_station_unlock(station_id: String) -> bool:
+	if is_station_unlocked(station_id):
+		return false
+	if not is_station_unlocked_for_level(station_id):
+		return false
+	var pid: String = get_station_unlock_pad_id(station_id)
+	if pid.is_empty():
+		return false
+	if not is_pad_soft_gate_met(pid):
+		return false
+	var cost: int = get_pad_remaining_cost(pid)
+	if not try_spend(cost):
+		return false
+	complete_pad(pid)
+	return true
+
+
+func can_buy_stage_transform() -> bool:
+	if current_stage >= 10 or max_stage_unlocked > current_stage:
+		return false
+	var pid: String = get_stage_transform_pad_id(current_stage)
+	if pid.is_empty() or is_pad_completed(pid):
+		return false
+	return true
+
+
+func buy_stage_transform() -> bool:
+	if not can_buy_stage_transform():
+		return false
+	var pid: String = get_stage_transform_pad_id(current_stage)
+	if not is_pad_soft_gate_met(pid):
+		return false
+	var cost: int = get_pad_remaining_cost(pid)
+	if not try_spend(cost):
+		return false
+	complete_pad(pid)
+	return true
 
 
 func get_pad_label(id: String) -> String:

@@ -20,3 +20,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 014 | 5-tier shop environment redesign (approved layout, EnvTiers, camera/loop integration) | [014-5-tier-env-redesign.md](014-5-tier-env-redesign.md) | `10d4457` |
 | 015 | Stage 1 («عربية الفول») exact visual & camera match to stage1.png | [015-stage1-visual-camera-match.md](015-stage1-visual-camera-match.md) | see doc |
 | 016 | Stage 1 («عربية الفول») focused visual polish pass | [016-stage1-polish.md](016-stage1-polish.md) | (this commit) |
+| 017 | Stage 1 («عربية الفول») Egyptian Hara corner and street service | [017-stage1-hara.md](017-stage1-hara.md) | `d789ea6` |

@@ -32,6 +32,7 @@ var _pickup_point: Marker3D
 var _bread_ring: MeshInstance3D
 var _asm_ring: MeshInstance3D
 var _tray_ring: MeshInstance3D
+var _shop_counter := false
 
 var _steam_puffs: Array[MeshInstance3D] = []
 var _steam_phases: PackedFloat32Array = PackedFloat32Array([0.0, 0.33, 0.66])
@@ -66,11 +67,14 @@ func _exit_tree() -> void:
 		loop_node.call("unregister_zone", "output_tray")
 
 
-func set_cart_pots(pots: Array) -> void:
+func set_cart_pots(pots: Array, open_pots := false) -> void:
 	if _qidra_root == null:
 		return
 	var compact := not pots.is_empty()
 	var paired := pots.size() == 2
+	_shop_counter = open_pots
+	_qidra_root.get_node("QidraBody").visible = not open_pots
+	_qidra_lid.visible = not open_pots
 	_qidra_root.position = pots[0] if compact else Vector3(-0.70, 1.30, -0.22)
 	_qidra_root.scale = Vector3(1.12, 0.92, 1.12) if compact else Vector3.ONE
 	# Both brass shells are batched into the hara. Reuse the lid mesh.
@@ -86,7 +90,14 @@ func set_cart_pots(pots: Array) -> void:
 		_second_lid.visible = paired
 
 	var board_scale := Vector3.ONE
-	if paired:
+	if open_pots:
+		# The shop has shallow, uncovered pots. Keep the steam over the beans.
+		_qidra_root.scale = Vector3(1, 0.4, 1)
+		_bread_board_root.position = Vector3(-1.20, 1.04, 0.42)
+		_taameya_board_root.position = Vector3(-0.75, 1.04, 0.42)
+		_tray_root.position = Vector3(-0.30, 1.04, 0.42)
+		board_scale *= 0.46
+	elif paired:
 		# Keep buffered food on the front lip, clear of the second pot.
 		_bread_board_root.position = Vector3(-0.94, 1.38, 0.63)
 		_taameya_board_root.position = Vector3(0, 1.38, 0.63)
@@ -108,10 +119,13 @@ func set_cart_pots(pots: Array) -> void:
 	var r_scale := Vector3(0.80, 1.0, 0.80) if compact else Vector3.ONE
 	if _bread_ring != null:
 		_bread_ring.scale = r_scale
+		_bread_ring.visible = not open_pots
 	if _asm_ring != null:
 		_asm_ring.scale = r_scale
+		_asm_ring.visible = not open_pots
 	if _tray_ring != null:
 		_tray_ring.scale = r_scale
+		_tray_ring.visible = not open_pots
 
 
 func set_zone_z_offset(z_off: float, x_spread: float = 0.85) -> void:
@@ -341,7 +355,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_cook_timer = 0.0
 
-	_update_cooking_fx(delta, assembling)
+	_update_cooking_fx(delta, assembling or _shop_counter)
 
 	var p := _get_player()
 	if p == null:
@@ -379,6 +393,11 @@ func _physics_process(delta: float) -> void:
 		if d_pick_sq <= pickup_radius * pickup_radius and d_pick_sq < best_sq:
 			best_sq = d_pick_sq
 			active_zone = 2
+
+	if _shop_counter:
+		_bread_ring.visible = active_zone == 0
+		_asm_ring.visible = active_zone == 1
+		_tray_ring.visible = active_zone == 2
 
 	# 1. Bread Drop-off Spot
 	var eff_xfer := _get_transfer_interval()

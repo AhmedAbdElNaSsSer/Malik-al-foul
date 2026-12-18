@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless verification for Task 031: all ground upgrade pads removed across all stages
+## Headless verification for Tasks 031 and 033: ground upgrade pads removed across all stages
 ## and moved into UpgradesDrawer with exact prices, unlock rules, effects, no duplicates,
 ## and save compatibility.
 
@@ -55,6 +55,7 @@ func _run() -> void:
 		1: 240, 2: 600, 3: 1400, 4: 3480, 5: 6520,
 		6: 10560, 7: 16120, 8: 23680, 9: 33600,
 	}
+	var sentences := {}
 	for s in range(1, 10):
 		var pid: String = game.get_stage_transform_pad_id(s)
 		_check(game.get_pad_remaining_cost(pid) == expected_transform_costs[s], "stage %d transform cost %d" % [s, expected_transform_costs[s]])
@@ -64,10 +65,22 @@ func _run() -> void:
 		_check(next_btn != null and next_btn.visible and next_btn.disabled, "stage %d transform button disabled without cash" % s)
 		game.add_cash(expected_transform_costs[s])
 		await _wait_frames(1)
+		if s == 3:
+			await _check_shop_requirements(game, hud, drawer, next_btn)
+		else:
+			_check(not hud._stage_progress.visible, "no shop progress outside Stage 3: %d" % s)
 		_check(not next_btn.disabled, "stage %d transform button enabled with exact cash" % s)
 		next_btn.pressed.emit()
 		await _wait_frames(2)
 		_check(game.current_stage == s + 1 and game.cash == 0, "stage %d -> %d transform spent exact cost" % [s, s + 1])
+		var text: String = hud._arrival_text.text
+		_check(hud._arrival.visible and not text.is_empty() and not sentences.has(text), "distinct arrival line into stage %d" % (s + 1))
+		sentences[text] = true
+		_check(hud._arrival.mouse_filter == Control.MOUSE_FILTER_IGNORE and hud._arrival_text.text_direction == Control.TEXT_DIRECTION_RTL and not paused, "nonblocking RTL banner %d" % s)
+		if s == 1:
+			_check(text == "ايوة ياعم الدنيا زهزهت معاك وجبت قدرة جديدة للفول بالزيت الحار", "first transition wording")
+		if s == 2:
+			_check(text == "الفلوس جريت معاك بقي وفتحت محل والدنيا هتحلو", "second transition wording")
 
 	# Stage 10 should hide the NextStageCard.
 	drawer.call("open_drawer", "menu")
@@ -173,7 +186,59 @@ func _run() -> void:
 	_check(game.get_station_unlock_cost("egg") == 1000, "partial pad_paid credited on station unlock (1740 - 740 = 1000)")
 	_check(game.get_pad_remaining_cost("stage_4_transform") == 3000, "partial pad_paid credited on stage transform (3480 - 480 = 3000)")
 
+	game.switch_stage(3)
+	await _wait_frames(2)
+	_check(not hud._arrival.visible and not stage_card.visible and not hud._stage_progress.visible, "branch visits hide arrival and next stage progress")
+	_check(not game.buy_stage_upgrade("upgrade_bakery_s3"), "no shop purchase on branch revisit")
+	game.reset_save()
+	game.debug_jump_to_stage(2, 5000)
+	for i in 3:
+		game.buy_helper_upgrade("server")
+	game.buy_stage_transform()
+	_check(game.helper_level("server") == 3, "experienced server retains his level")
+	game.set_pad_paid("unlock_conveyor", 50)
+	var before: int = game.cash
+	_check(game.helper_upgrade_cost("conveyor") == 125 and game.buy_helper_upgrade("conveyor") and game.cash == before - 125, "Helpers tab credits partial conveyor payment")
+	_check(game.get_stage_upgrade_count("stage_3_transform") == 1 and not game.buy_stage_upgrade("unlock_conveyor"), "helper shortcut counts exactly once")
+	game.set_pad_paid("upgrade_counter_s3", 200)
+	before = game.cash
+	_check(game.buy_stage_upgrade("upgrade_counter_s3") and game.cash == before - 500, "credit partial shop upgrade")
+	game.load_game()
+	_check(game.get_stage_upgrade_count("stage_3_transform") == 2 and not game.can_buy_stage_transform(), "save reload retains partial progress")
+
 	if FileAccess.file_exists("user://save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
 	print("UPGRADES_TAB_SUMMARY passed=%d failed=%d total=%d" % [passed, failed, passed + failed])
 	quit(0 if failed == 0 else 1)
+
+
+func _check_shop_requirements(game: Node, hud: Node, drawer: Control, next_btn: Button) -> void:
+	var pid := "stage_3_transform"
+	var card := drawer.find_child("NextStageCard", true, false)
+	var progress: Node = card.find_child("StageProgressPanel", true, false)
+	_check(card.visible and next_btn.disabled and not game.can_buy_stage_transform(), "cash alone cannot unlock the shop")
+	_check(not game.buy_stage_transform() and game.cash == 1400, "locked transform charges nothing")
+	game.complete_pad(pid)
+	game.advance_stage()
+	_check(game.current_stage == 3 and not game.is_pad_completed(pid), "direct completion and advance respect shop gate")
+	_check(game.helper_level("server") == 1 and game.is_helper_unlocked("server"), "worker begins at level 1")
+	game.add_cash(game.helper_upgrade_cost("server"))
+	_check(game.buy_helper_upgrade("server") and game.helper_level("server") == 2 and game.cash == 1400, "worker upgrade strengthens existing server")
+	_check(not game.buy_stage_upgrade("stage_3_transform"), "only required upgrades are purchasable here")
+	var costs := {"upgrade_bakery_s3": 350, "unlock_conveyor": 175, "upgrade_counter_s3": 700}
+	var n := 0
+	for id in costs:
+		_check(progress.visible and progress._bar.value == n and progress._bar.max_value == 3 and hud._stage_progress._bar.value == n, "HUD and drawer progress %d/3" % n)
+		_check(next_btn.disabled and not game.is_pad_soft_gate_met(pid), "still locked at %d/3" % n)
+		game.add_cash(costs[id])
+		var btn := card.find_child("BuyStage_" + id, true, false) as Button
+		_check(btn != null and not btn.disabled and game.get_pad_remaining_cost(id) == costs[id], "buyable " + id)
+		btn.pressed.emit()
+		await _wait_frames(2)
+		n += 1
+		_check(game.cash == 1400 and game.is_pad_completed(id) and btn.disabled and not game.buy_stage_upgrade(id), "one-time purchase at exact price: " + id)
+	_check(game.station_level("bakery", "speed") == 2 and game.station_level("counter", "quality") == 2 and game.helper_level("conveyor") == 1, "all three shop effects applied")
+	_check(progress._bar.value == 3 and hud._stage_progress._bar.value == 3 and game.can_buy_stage_transform(), "both bars full, shop ready")
+	game.try_spend(1)
+	_check(next_btn.disabled and not game.buy_stage_transform(), "full progress still requires 1,400")
+	game.add_cash(1)

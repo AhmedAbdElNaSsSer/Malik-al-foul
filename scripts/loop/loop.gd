@@ -255,6 +255,9 @@ func _refresh_station_unlocks() -> void:
 func _apply_stage_layout(stage_num: int) -> void:
 	var layout := _fetch_stage_layout(stage_num)
 	var hara: bool = layout.get("tier", 1) == 1
+	var shop_counter: bool = layout.get("shop_counter", false)
+	if guide_arrow != null:
+		guide_arrow.shop_counter = shop_counter
 	_counter_serve_area = layout.get("counter_serve_area", PackedVector2Array())
 
 	if bakery_station != null and layout.has("bakery_pos"):
@@ -295,7 +298,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 			cooking_station.global_position = cpos as Vector3
 		cooking_station.rotation.y = float(layout.get("cart_yaw", 0.0))
 		if cooking_station.has_method("set_cart_pots"):
-			cooking_station.call("set_cart_pots", layout.get("cart_pots", []))
+			cooking_station.call("set_cart_pots", layout.get("cart_pots", []), shop_counter)
 		if layout.has("cart_compact_z") and cooking_station.has_method("set_zone_z_offset"):
 			cooking_station.call("set_zone_z_offset", float(layout["cart_compact_z"]), float(layout.get("cart_zone_spread", 0.85)))
 		elif cooking_station.has_method("reset_default_zones"):

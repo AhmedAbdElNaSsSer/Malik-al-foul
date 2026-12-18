@@ -2,8 +2,8 @@ class_name StageLayouts
 extends RefCounted
 
 ## Static layout coordinates, 5-tier visual mapping, and stage metadata for stages 1..16.
-## Tier 1: stages 1-2 («عربية الفول»)
-## Tier 2: stage 3 («محل شعبي»)
+## Tier 1: stages 1-3 (hara carts, then «المحل الصغير»)
+## Tier 2: reserved indoor layout
 ## Tier 3: stages 4-5 («مطعم متوسط»)
 ## Tier 4: stages 6-7 («مطعم كبير»)
 ## Tier 5: stages 8-16 («مطعم فاخر»)
@@ -21,10 +21,8 @@ const KITCHEN_BACK_Z: float = -5.0
 
 
 static func tier_for_stage(s: int) -> int:
-	if s <= 2:
-		return 1
 	if s <= 3:
-		return 2
+		return 1
 	if s <= 5:
 		return 3
 	if s <= 7:
@@ -204,6 +202,10 @@ static func _get_hara_layout(s: int, signs: Dictionary) -> Dictionary:
 	if s == 2:
 		pots = [Vector3(0.61, 1.38, 0.0), Vector3(-0.83, 1.38, 0.0)]
 		helper_homes = {"server": serve_spot, "shop_boy": Vector3(0.85, 0, -1.0)}
+	elif s == 3:
+		# Open pots along the front and right return of the shop counter.
+		pots = [Vector3(0.32, 1.04, 0.48), Vector3(1.16, 1.04, 0.38), Vector3(1.25, 1.04, -0.50)]
+		helper_homes = {"server": cart_pos + Vector3(0.46, 0.20, -0.38), "shop_boy": Vector3(0.85, 0, -1.0)}
 	# Legacy positions for disabled pads. Purchases live in the drawer.
 	var left := Vector3(-6.12, 0, 3.78)
 	var right := Vector3(-3.78, 0, 6.12)
@@ -251,6 +253,7 @@ static func _get_hara_layout(s: int, signs: Dictionary) -> Dictionary:
 		"bakery_standing": Vector3(-3.22, 0, -1.18),
 		"cart_pos": cart_pos,
 		"cart_yaw": -PI * 0.5,
+		"shop_counter": s == 3,
 		"cart_pots": pots,
 		"helper_homes": helper_homes,
 		"cook_spot": Vector3(1.15, 0, 0.96),

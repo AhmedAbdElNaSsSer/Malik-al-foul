@@ -36,3 +36,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 030 | Stage 1 wider serve zone | [030-stage1-wider-serve-zone.md](030-stage1-wider-serve-zone.md) | (this commit) |
 | 031 | Remove ground upgrade pads into the Upgrades tab | [031-remove-ground-upgrades-into-tab.md](031-remove-ground-upgrades-into-tab.md) | (this commit) |
 | 032 | Stage 2 hara and two-pot cart | [032-stage2-hara-approved-design.md](032-stage2-hara-approved-design.md) | (this commit) |
+| 033 | Stage 3 small shop, upgrade progress and stage transitions | [033-stage3-small-shop.md](033-stage3-small-shop.md) | (this commit) |

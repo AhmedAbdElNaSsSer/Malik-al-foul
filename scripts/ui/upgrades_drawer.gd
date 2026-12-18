@@ -4,6 +4,7 @@ extends Control
 ## Styled with tin-plaque palette, RTL Arabic labels, Latin Inter digits, and CoinIcon on every price.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const StageProgress := preload("res://scripts/ui/stage_progress.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 const LockIcon := preload("res://scripts/ui/lock_icon.gd")
 const SmoothScrollScript := preload("res://scripts/ui/smooth_scroll_container.gd")
@@ -138,6 +139,8 @@ var _stage_card: PanelContainer
 var _stage_title_lbl: Label
 var _stage_sub_lbl: Label
 var _stage_buy_widgets: Dictionary = {}
+var _required_row := HBoxContainer.new()
+var _required_buttons := {}
 var _refresh_callbacks: Array[Callable] = []
 var _unlocked_seen: Dictionary = {}
 var _pending_focus_helper_id: String = ""
@@ -650,6 +653,8 @@ func _build_helpers_tab() -> void:
 		var req_level: int = Game.get_helper_unlock_level(h_id)
 		var h_label: String = str(cfg.get("label", HELPER_FALLBACK_LABELS.get(h_id, h_id)))
 		var h_role: String = str(cfg.get("role", ""))
+		if Game.current_stage == 3 and h_id == "server":
+			h_role = "بيقدّم الطلبات أسرع ويشيل ساندوتشات أكتر"
 		var max_lvl: int = int(cfg.get("max_level", 5))
 		var unlocked: bool = Game.is_helper_unlocked_for_level(h_id)
 
@@ -930,9 +935,12 @@ func _build_next_stage_card(parent: VBoxContainer) -> void:
 	_stage_card.add_theme_stylebox_override("panel", _sb_stage_card)
 	parent.add_child(_stage_card)
 
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	_stage_card.add_child(_wrap_card_margin(body))
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 14)
-	_stage_card.add_child(_wrap_card_margin(hbox))
+	body.add_child(hbox)
 
 	_stage_buy_widgets = _make_price_button(Vector2(210.0, 76.0))
 	var buy_btn: Button = _stage_buy_widgets["button"]
@@ -958,15 +966,49 @@ func _build_next_stage_card(parent: VBoxContainer) -> void:
 	_stage_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	UIStyle.style_label(_stage_sub_lbl, _fonts.get("cairo"), 20, UIStyle.DARK_GREEN, true)
 	info_box.add_child(_stage_sub_lbl)
+	body.add_child(StageProgress.new())
+	_required_row.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	_required_row.add_theme_constant_override("separation", 20)
+	body.add_child(_required_row)
+
+
+func _refresh_stage_upgrades(pid: String) -> void:
+	var ids := Game.get_transform_requirements(pid)
+	_required_row.visible = not ids.is_empty()
+	if ids.is_empty():
+		return
+	_stage_sub_lbl.text = "كمّل الترقيات دي عشان تفتح المحل" if not Game.is_pad_soft_gate_met(pid) else "جاهز تفتح محل الحي"
+	for id in ids:
+		if not _required_buttons.has(id):
+			var column := VBoxContainer.new()
+			column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_required_row.add_child(column)
+			var title := Label.new()
+			title.text = Game.get_pad_label(id)
+			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			UIStyle.style_label(title, _fonts.cairo, 26, UIStyle.INK, true)
+			column.add_child(title)
+			var widgets := _make_price_button(Vector2(180, 68))
+			var button: Button = widgets.button
+			button.name = "BuyStage_" + id
+			button.pressed.connect(Game.buy_stage_upgrade.bind(id))
+			column.add_child(button)
+			_required_buttons[id] = widgets
+		var buy: Dictionary = _required_buttons[id]
+		var done := Game.is_stage_upgrade_done(id)
+		var cost := Game.get_pad_remaining_cost(id)
+		_update_price_button(buy, done, not done and Game.cash >= cost, cost)
+		if done:
+			UIStyle.style_label(buy.label, _fonts.cairo, 26, UIStyle.DARK_GREEN, true)
+			buy.label.text = "تمت"
+		else:
+			UIStyle.style_label(buy.label, _fonts.inter, 26, UIStyle.INK if Game.cash >= cost else UIStyle.GREY_INK)
 
 
 func _refresh_next_stage_card() -> void:
 	if _stage_card == null:
 		return
-	if not Game.can_buy_stage_transform():
-		_stage_card.visible = false
-		return
-	var pid: String = Game.get_stage_transform_pad_id(Game.current_stage)
+	var pid := Game.get_pending_stage_transform()
 	if pid.is_empty():
 		_stage_card.visible = false
 		return
@@ -978,6 +1020,7 @@ func _refresh_next_stage_card() -> void:
 		stage_label = str(Game.get_stage_config(next_stage).get("name", ""))
 	_stage_title_lbl.text = "المرحلة الجاية: %s" % stage_label
 	_stage_sub_lbl.text = "فتح المرحلة %s وتطوير المحل" % Game.format_number(next_stage)
+	_refresh_stage_upgrades(pid)
 	var cost: int = Game.get_pad_remaining_cost(pid)
 	var affordable: bool = Game.is_pad_soft_gate_met(pid) and (Game.cash >= cost)
 	_update_price_button(_stage_buy_widgets, false, affordable, cost)

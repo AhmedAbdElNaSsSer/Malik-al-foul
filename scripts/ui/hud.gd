@@ -4,6 +4,7 @@ extends CanvasLayer
 ## cheapest-upgrade button, side menu buttons, modular drawers, floating cash, and joystick.
 
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
+const StageProgress := preload("res://scripts/ui/stage_progress.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 const ArrowUpIcon := preload("res://scripts/ui/arrow_up_icon.gd")
 const UpgradesDrawerScript := preload("res://scripts/ui/upgrades_drawer.gd")
@@ -65,6 +66,11 @@ var _pill_style_normal: StyleBoxFlat
 var _pill_style_poor: StyleBoxFlat
 
 var _rush_banner: PanelContainer
+var _stage_progress := StageProgress.new()
+var _arrival := PanelContainer.new()
+var _arrival_text := Label.new()
+var _arrival_tween: Tween
+var _last_stage: int
 var _rush_mult_label: Label
 var _rush_timer_label: Label
 var _rush_active: bool = false
@@ -94,6 +100,7 @@ func _ready() -> void:
 	_setup_styles()
 	_setup_floating_pool()
 	_setup_rush_banner()
+	_setup_stage_feedback()
 	_setup_zoom_controls()
 	_setup_side_menu_and_drawers()
 
@@ -497,11 +504,57 @@ func _toggle_branch_map_drawer() -> void:
 		_branch_map_drawer.call("open_drawer")
 
 
+func _setup_stage_feedback() -> void:
+	_last_stage = Game.current_stage
+	_root.add_child(_stage_progress)
+	_stage_progress.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_stage_progress.position = Vector2((_root.size.x - 440) / 2, 266)
+	_stage_progress.size = Vector2(440, 58)
+
+	_arrival.name = "StageArrival"
+	_arrival.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrival.hide()
+	_root.add_child(_arrival)
+	_arrival.anchor_right = 1.0
+	_arrival.offset_left = 64
+	_arrival.offset_right = -64
+	_arrival.offset_top = 434
+	_arrival.offset_bottom = 434
+	var style := UIStyle.make_plaque_style(UIStyle.DARK_GREEN, UIStyle.GOLD, 26, 4, 3, 5)
+	style.set_content_margin_all(20)
+	_arrival.add_theme_stylebox_override("panel", style)
+	_arrival_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_arrival_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UIStyle.style_label(_arrival_text, _fonts.lalezar, 44, UIStyle.CREAM, true)
+	_arrival.add_child(_arrival_text)
+
+
+func _show_arrival(stage: int, transformed: bool) -> void:
+	if _arrival_tween:
+		_arrival_tween.kill()
+	_arrival.hide()
+	var advanced := transformed and stage == _last_stage + 1
+	_last_stage = stage
+	if not advanced:
+		return
+	_arrival_text.text = Game.get_stage_config(stage).get("arrival_text", "")
+	if _arrival_text.text.is_empty():
+		return
+	_arrival.offset_bottom = _arrival.offset_top
+	_arrival.modulate.a = 0.0
+	_arrival.show()
+	_arrival_tween = create_tween()
+	_arrival_tween.tween_property(_arrival, "modulate:a", 1.0, 0.18)
+	_arrival_tween.tween_interval(3.5)
+	_arrival_tween.tween_property(_arrival, "modulate:a", 0.0, 0.32)
+	_arrival_tween.tween_callback(_arrival.hide)
+
+
 func _refresh_stage() -> void:
 	_stage_num_label.text = Game.format_number(Game.get_stage_number())
 	_stage_name_label.text = Game.get_stage_name()
 	_stage_tag.reset_size()
-	if Game.get_stage_number() == 2:
+	if Game.get_stage_number() in [2, 3]:
 		_style_side_button(_side_buttons.upgrades, UIStyle.GOLD, UIStyle.INK)
 	else:
 		_style_side_button(_side_buttons.upgrades, UIStyle.DARK_GREEN, UIStyle.SIGN_YELLOW)
@@ -607,8 +660,9 @@ func _on_upgrade_changed(_id: String, _level: int) -> void:
 		_refresh_stack(cnt, Game.carry_capacity)
 
 
-func _on_stage_changed(_stage_number: int, _stage_name: String, _is_transformation: bool) -> void:
+func _on_stage_changed(stage_number: int, _stage_name: String, is_transformation: bool) -> void:
 	_refresh_stage()
+	_show_arrival(stage_number, is_transformation)
 	_refresh_upgrade_button()
 	_refresh_branches_badge()
 	var player := get_tree().get_first_node_in_group("player")
@@ -621,6 +675,7 @@ func _on_rush_hour_changed(active: bool, remaining_sec: float, multiplier: float
 	_rush_active = active
 	_rush_remaining = maxf(0.0, remaining_sec)
 	_rush_banner.visible = active
+	_stage_progress.position.y = 340 if active else 266
 	if active:
 		var mult_int: int = int(round(multiplier))
 		_rush_mult_label.text = "x%s" % Game.format_number(maxi(2, mult_int))

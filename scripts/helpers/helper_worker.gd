@@ -80,6 +80,7 @@ var _idle_phase: float = 0.0
 var _bounce_timer: float = 0.0
 
 var _home_pos: Vector3 = Vector3.ZERO
+var _behind_counter := false
 var _home_yaw: float = 0.0
 var _counter_yaw: float = -2.35
 var _delivery_pos: Vector3 = Vector3(6.6, 0.0, 2.2)
@@ -165,6 +166,10 @@ func configure_for_stage(stage_num: int, layout: Dictionary) -> void:
 		"server":
 			_home_pos = helper_homes.get("server", Vector3(cooking_pos.x + 1.3, 0.0, cooking_pos.z + 2.5))
 			_home_yaw = 0.0 if int(layout.get("tier", 1)) >= 2 else 0.35
+			_behind_counter = layout.get("shop_counter", false)
+			if _behind_counter:
+				_home_yaw = layout.cart_yaw + 0.24
+			apply_role_visuals()
 		"waiter":
 			_build_waiter_patrol(layout)
 			_home_pos = _patrol_points[0] if _patrol_points.size() > 0 else Vector3(3.4, 0.0, -2.5)
@@ -349,7 +354,7 @@ func _build_rig() -> void:
 func apply_role_visuals() -> void:
 	if _rig_root == null:
 		return
-	var data: Dictionary = _get_role_meshes(role)
+	var data: Dictionary = _get_role_meshes("shop_server" if _behind_counter else role)
 	_leg_l.mesh = data["leg_l"]
 	_leg_r.mesh = data["leg_r"]
 	_body_mesh.mesh = data["body"]
@@ -568,7 +573,7 @@ func _process_server(delta: float) -> void:
 				if st != null and st.has_method("get_item_count"):
 					has_stock = int(st.call("get_item_count")) > 0
 
-			if has_stock:
+			if has_stock and (not _behind_counter or front != null):
 				_target_item_kind = wanted
 				_target_item_qty = mini(max_carry, need_qty)
 				_ai_state = AIState.GO_PICK_ITEM
@@ -583,7 +588,8 @@ func _process_server(delta: float) -> void:
 				if _cooking == null:
 					_ai_state = AIState.IDLE
 					return
-				pick_pos = _cooking.call("get_output_tray_spot")
+				if not _behind_counter:
+					pick_pos = _cooking.call("get_output_tray_spot")
 			else:
 				extra_st = _get_extra_station(_target_item_kind)
 				if extra_st == null:
@@ -612,9 +618,9 @@ func _process_server(delta: float) -> void:
 				_clear_carry()
 				_ai_state = AIState.IDLE
 				return
-			var serve_pos: Vector3 = _customers.call("get_counter_serve_spot")
+			var serve_pos: Vector3 = _home_pos if _behind_counter else _customers.call("get_counter_serve_spot")
 			if _move_towards(serve_pos, spd, delta, 0.25):
-				_animate_idle(delta, _counter_yaw + PI)
+				_animate_idle(delta, _home_yaw if _behind_counter else _counter_yaw + PI)
 				_retry_timer -= delta
 				if _retry_timer <= 0.0:
 					_retry_timer = 0.18
@@ -627,7 +633,8 @@ func _process_server(delta: float) -> void:
 							if _carry_count <= 0:
 								_clear_carry()
 								_ai_state = AIState.IDLE
-								_action_timer = 0.12
+								# Inside the shop, speed improves turnaround instead of walking.
+								_action_timer = 2.4 / spd if _behind_counter else 0.12
 						else:
 							# Front customer wants something else; wait briefly then clear to avoid deadlock
 							_stale_timer += 0.18
@@ -939,7 +946,10 @@ func _animate_idle(delta: float, face_yaw: float) -> void:
 	rotation.y = lerp_angle(rotation.y, face_yaw, minf(1.0, delta * 8.0))
 	_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, minf(1.0, delta * 12.0))
 	_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, minf(1.0, delta * 12.0))
-	if _carry_count > 0 and role == "server":
+	if _behind_counter:
+		_arm_l.rotation.x = -0.92 + sin(_idle_phase * 2.4) * 0.08
+		_arm_r.rotation.x = -0.84
+	elif _carry_count > 0 and role == "server":
 		_arm_l.rotation.x = -0.62
 		_arm_r.rotation.x = -0.62
 	else:
@@ -1082,7 +1092,7 @@ static func _build_role_meshes(role_id: String) -> Dictionary:
 			scale_val = 0.90
 			shirt_col = LoopMeshes.COL_CART_CREAM
 			sleeve_col = LoopMeshes.COL_CART_CREAM
-		"server":
+		"server", "shop_server":
 			scale_val = 0.98
 			shirt_col = LoopMeshes.COL_SHIRT
 			sleeve_col = LoopMeshes.COL_SHIRT
@@ -1129,6 +1139,8 @@ static func _build_role_meshes(role_id: String) -> Dictionary:
 			_add_apron(body_st, W, TORSO_H, LoopMeshes.COL_CART_TEAL, LoopMeshes.COL_CART_TEAL_DARK)
 		"server":
 			_add_apron(body_st, W, TORSO_H, LoopMeshes.COL_GOLD, LoopMeshes.COL_COPPER)
+		"shop_server":
+			_add_apron(body_st, W, TORSO_H, COL_WHITE_CAP, LoopMeshes.COL_CART_CREAM)
 		"waiter":
 			_add_apron(body_st, W, TORSO_H, COL_BURGUNDY, COL_BURGUNDY_DARK)
 		"manager_bakery", "manager_cart", "manager_kitchen":
@@ -1160,6 +1172,11 @@ static func _build_role_meshes(role_id: String) -> Dictionary:
 			_add_cap(body_st, head_y, hr, LoopMeshes.COL_CART_TEAL, LoopMeshes.COL_CART_TEAL_DARK)
 		"server":
 			_add_cap(body_st, head_y, hr, LoopMeshes.COL_GOLD, LoopMeshes.COL_COPPER)
+		"shop_server":
+			# A short brimless cook's cap leaves his face visible from the high camera.
+			LoopMeshes.add_cyl(body_st, 0.23, 0.25, 0.16, 10, COL_WHITE_CAP, Vector3(0, head_y + 0.19, 0))
+			LoopMeshes.add_cyl(body_st, 0.246, 0.24, 0.045, 10, LoopMeshes.COL_HAIR_EFFENDI, Vector3(0, head_y + 0.09, -0.02))
+			LoopMeshes.add_box(body_st, Vector3(0.19, 0.052, 0.05), LoopMeshes.COL_HAIR_EFFENDI, Vector3(0, head_y - 0.08, hr))
 		"waiter":
 			_add_cap(body_st, head_y, hr, COL_BURGUNDY, COL_BURGUNDY_DARK)
 		"manager_bakery", "manager_cart", "manager_kitchen":

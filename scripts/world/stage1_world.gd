@@ -1116,7 +1116,11 @@ func _rebuild_world_collision(layout: Dictionary) -> void:
 	var cart_pos: Vector3 = layout["cart_pos"]
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
-	_add_collider(wc, "CartCollider", Vector3(3.0, 2, 1.32), cart_pos + Vector3.UP)
+	if layout.shop_counter:
+		# Extend to the facade without moving the playable front edge.
+		_add_collider(wc, "CartCollider", Vector3(4.08, 2, 2.46), cart_pos + Vector3(0.57, 1, -0.30))
+	else:
+		_add_collider(wc, "CartCollider", Vector3(3.0, 2, 1.32), cart_pos + Vector3.UP)
 	(wc.get_node("CartCollider") as Node3D).rotation.y = layout["cart_yaw"]
 	_add_collider(wc, "BakeryCollider", Vector3(3.26, 1, 1.02), bakery_pos + Vector3.UP * 0.5)
 	_add_collider(wc, "PanStandCollider", Vector3(2.11, 1.4, 1.72), taameya_pos + Vector3(0.11, 0.7, 0))

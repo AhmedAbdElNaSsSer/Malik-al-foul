@@ -196,7 +196,7 @@ func get_stage_pads(stage_num: int) -> Array:
 
 
 func advance_stage() -> void:
-	if current_stage >= 10:
+	if current_stage >= 10 or not is_pad_soft_gate_met(get_stage_transform_pad_id()):
 		return
 	current_stage += 1
 	max_stage_unlocked = maxi(max_stage_unlocked, current_stage)
@@ -423,10 +423,16 @@ func is_helper_unlocked(helper_id: String) -> bool:
 
 
 func helper_level(helper_id: String) -> int:
+	# The small shop includes its server, even in old saves. Don't grant a
+	# permanent hire to earlier branches or downgrade an experienced server.
+	if current_stage == 3 and helper_id == "server":
+		return maxi(1, int(_helper_levels.get(helper_id, 0)))
 	return int(_helper_levels.get(helper_id, 0))
 
 
 func helper_upgrade_cost(helper_id: String) -> int:
+	if current_stage == 3 and helper_id == "conveyor" and not is_helper_unlocked(helper_id):
+		return get_pad_remaining_cost("unlock_conveyor")
 	var cfg: Dictionary = _helpers_cfg.get(helper_id, {})
 	if cfg.is_empty():
 		return 0
@@ -548,12 +554,13 @@ func pad_cost(id: String) -> int:
 
 
 func complete_pad(id: String) -> void:
-	if bool(_completed_pads.get(id, false)):
+	if is_pad_completed(id) or not is_pad_soft_gate_met(id):
+		return
+	var cfg: Dictionary = _pads_cfg.get(id, {})
+	if bool(cfg.get("is_transform", false)) and id != get_stage_transform_pad_id():
 		return
 	_completed_pads[id] = true
 	_pad_paid[id] = pad_cost(id)
-
-	var cfg: Dictionary = _pads_cfg.get(id, {})
 
 	var upgrade_id: String = str(cfg.get("upgrade_id", ""))
 	if not upgrade_id.is_empty() and _upgrades_cfg.has(upgrade_id):
@@ -638,20 +645,52 @@ func buy_station_unlock(station_id: String) -> bool:
 	return true
 
 
-func can_buy_stage_transform() -> bool:
+func get_pending_stage_transform() -> String:
 	if current_stage >= 10 or max_stage_unlocked > current_stage:
-		return false
+		return ""
 	var pid: String = get_stage_transform_pad_id(current_stage)
-	if pid.is_empty() or is_pad_completed(pid):
+	return "" if is_pad_completed(pid) else pid
+
+
+func get_transform_requirements(pid: String) -> Array:
+	return _pads_cfg.get(pid, {}).get("requires_pads", [])
+
+
+func is_stage_upgrade_done(id: String) -> bool:
+	if is_pad_completed(id):
+		return true
+	# Credit a previously owned conveyor or a station with no level left to buy.
+	var cfg: Dictionary = _pads_cfg.get(id, {})
+	if cfg.has("helper_id"):
+		return is_helper_unlocked(cfg.helper_id)
+	return cfg.has("station_id") and is_station_upgrade_maxed(cfg.station_id, cfg.axis)
+
+
+func get_stage_upgrade_count(pid: String) -> int:
+	var done := 0
+	for id in get_transform_requirements(pid):
+		if is_stage_upgrade_done(id):
+			done += 1
+	return done
+
+
+func buy_stage_upgrade(id: String) -> bool:
+	if not get_transform_requirements(get_pending_stage_transform()).has(id) or is_stage_upgrade_done(id):
 		return false
+	if not is_pad_soft_gate_met(id) or not try_spend(get_pad_remaining_cost(id)):
+		return false
+	complete_pad(id)
 	return true
 
 
+func can_buy_stage_transform() -> bool:
+	var pid := get_pending_stage_transform()
+	return not pid.is_empty() and is_pad_soft_gate_met(pid)
+
+
 func buy_stage_transform() -> bool:
-	if not can_buy_stage_transform():
-		return false
-	var pid: String = get_stage_transform_pad_id(current_stage)
-	if not is_pad_soft_gate_met(pid):
+	var pid := get_pending_stage_transform()
+	if pid.is_empty() or not is_pad_soft_gate_met(pid):
 		return false
 	var cost: int = get_pad_remaining_cost(pid)
 	if not try_spend(cost):
@@ -675,6 +714,9 @@ func set_pad_paid(id: String, paid: int) -> void:
 
 func is_pad_soft_gate_met(id: String) -> bool:
 	var cfg: Dictionary = _pads_cfg.get(id, {})
+	for required_id in get_transform_requirements(id):
+		if not is_stage_upgrade_done(required_id):
+			return false
 	var req_var: Variant = cfg.get("requirement", {})
 	if not (req_var is Dictionary):
 		return true
@@ -698,6 +740,9 @@ func is_pad_soft_gate_met(id: String) -> bool:
 func get_pad_requirement_text(id: String) -> String:
 	if is_pad_soft_gate_met(id):
 		return ""
+	for required_id in get_transform_requirements(id):
+		if not is_stage_upgrade_done(required_id):
+			return "ناقص: %s" % get_pad_label(required_id)
 	var cfg: Dictionary = _pads_cfg.get(id, {})
 	var req: Dictionary = cfg.get("requirement", {})
 	var req_lvl: int = int(req.get("level", 1))

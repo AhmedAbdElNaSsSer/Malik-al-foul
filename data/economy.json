@@ -97,6 +97,7 @@
     {
       "number": 2,
       "name": "عربية الفول",
+      "arrival_text": "ايوة ياعم الدنيا زهزهت معاك وجبت قدرة جديدة للفول بالزيت الحار",
       "target_minutes": 35,
       "income_rate_k": 1.1,
       "growth_g": 1.35,
@@ -134,6 +135,7 @@
     {
       "number": 3,
       "name": "المحل الصغير",
+      "arrival_text": "الفلوس جريت معاك بقي وفتحت محل والدنيا هتحلو",
       "target_minutes": 70,
       "income_rate_k": 1.25,
       "growth_g": 1.4,
@@ -164,6 +166,7 @@
         {
           "id": "stage_3_transform",
           "cost": 1400,
+          "requires_pads": ["unlock_conveyor", "upgrade_bakery_s3", "upgrade_counter_s3"],
           "is_transform": true,
           "next_stage": 4,
           "label": "محل الحي"
@@ -173,6 +176,7 @@
     {
       "number": 4,
       "name": "محل الحي",
+      "arrival_text": "يا سلام يا معلم، كبرت المحل وبقيت تفطّر الحي كله",
       "target_minutes": 150,
       "income_rate_k": 1.45,
       "growth_g": 1.45,
@@ -210,6 +214,7 @@
     {
       "number": 5,
       "name": "المطعم الشعبي",
+      "arrival_text": "الطابور وصل لآخر الحارة، قولنا نفتح مطعم ونقعّد الناس",
       "target_minutes": 240,
       "income_rate_k": 1.7,
       "growth_g": 1.5,
@@ -247,6 +252,7 @@
     {
       "number": 6,
       "name": "المطعم الكبير",
+      "arrival_text": "وسع يا عم، المطعم كبر والرزق زاد",
       "target_minutes": 330,
       "income_rate_k": 2.0,
       "growth_g": 1.55,
@@ -285,6 +291,7 @@
     {
       "number": 7,
       "name": "فرع وسط البلد",
+      "arrival_text": "ريحة الفول وصلت وسط البلد، أهو فتحنا هناك كمان",
       "target_minutes": 420,
       "income_rate_k": 2.4,
       "growth_g": 1.6,
@@ -323,6 +330,7 @@
     {
       "number": 8,
       "name": "فرع مصر الجديدة",
+      "arrival_text": "مصر الجديدة طلبت فطار، بعتّ لهم فرع بحاله",
       "target_minutes": 510,
       "income_rate_k": 2.9,
       "growth_g": 1.6,
@@ -360,6 +368,7 @@
     {
       "number": 9,
       "name": "فرع المعادي",
+      "arrival_text": "أهل المعادي قالوا وإحنا مالنا؟ أدي فرع ليهم كمان",
       "target_minutes": 600,
       "income_rate_k": 3.5,
       "growth_g": 1.65,
@@ -397,6 +406,7 @@
     {
       "number": 10,
       "name": "السلسلة على النيل",
+      "arrival_text": "من عربية في الحارة لسلسلة على النيل، بقيت ملك الفول يا معلم",
       "target_minutes": 720,
       "income_rate_k": 4.2,
       "growth_g": 1.65,
@@ -844,7 +854,7 @@
     "unlock_conveyor": { "cost": 175, "helper_id": "conveyor", "label": "سير متحرك" },
     "upgrade_bakery_s3": { "cost": 350, "station_id": "bakery", "axis": "speed", "label": "فرن العيش" },
     "upgrade_counter_s3": { "cost": 700, "station_id": "counter", "axis": "quality", "label": "كاونتر أوسع" },
-    "stage_3_transform": { "cost": 1400, "is_transform": true, "next_stage": 4, "label": "محل الحي" },
+    "stage_3_transform": { "cost": 1400, "requires_pads": ["unlock_conveyor", "upgrade_bakery_s3", "upgrade_counter_s3"], "is_transform": true, "next_stage": 4, "label": "محل الحي" },
     "unlock_potato": { "cost": 435, "station_unlock": "potato", "label": "قلاية بطاطس" },
     "unlock_waiter": { "cost": 870, "helper_id": "waiter", "label": "جرسون" },
     "unlock_egg": { "cost": 1740, "station_unlock": "egg", "label": "محطة بيض" },

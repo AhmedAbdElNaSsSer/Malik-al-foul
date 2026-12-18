@@ -48,14 +48,18 @@ func build(parent: Node3D, m: LowPolyBuilder, mt: LowPolyBuilder, g: LowPolyBuil
 	_bakery()
 	frame = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(4.25, 0, 0.96))
 	_facade(false)
-	_laundry()
+	if not layout.shop_counter:
+		_laundry()
 	frame = Transform3D.IDENTITY
 	_alley()
 	_wires()
 	frame = Transform3D(Basis.IDENTITY, layout.bakery_pos)
 	_counter()
 	frame = Transform3D(Basis(Vector3.UP, layout.cart_yaw), layout.cart_pos)
-	_cart(layout.cart_pots)
+	if layout.shop_counter:
+		_small_shop(layout.cart_pots)
+	else:
+		_cart(layout.cart_pots)
 	frame = Transform3D(Basis.IDENTITY, layout.taameya_pos)
 	_fryer()
 	frame = Transform3D(Basis(Vector3.UP, -0.22), Vector3(-4.78, 0, 0.66))
@@ -99,7 +103,7 @@ func _face(center: Vector3, w: float, h: float, color: Color, flat := false) -> 
 			frame.basis.y if flat else frame.basis.z)
 
 
-func _sign(at: Vector3, w: float, h: float, text: String, ink: String, paper := "#eec58a") -> void:
+func _sign(at: Vector3, w: float, h: float, text: String, ink: String, paper := "#eec58a", inset := 0.13) -> void:
 	_box(at, Vector3(w, h, 0.14), WOOD)
 	_box(at + Vector3(0, 0, 0.081), Vector3(w - 0.14, h - 0.14, 0.03), paper)
 	var label := Label3D.new()
@@ -111,7 +115,7 @@ func _sign(at: Vector3, w: float, h: float, text: String, ink: String, paper := 
 	label.modulate = Color(ink)
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var extent := FONT.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 96)
-	label.pixel_size = minf((w - 0.26) / extent.x, (h - 0.12) / extent.y * 1.16)
+	label.pixel_size = minf((w - 2 * inset) / extent.x, (h - 0.12) / extent.y * 1.16)
 	label.transform = frame * Transform3D(Basis.IDENTITY, at + Vector3(0, 0.015, 0.115))
 	root.add_child(label)
 
@@ -425,6 +429,61 @@ func _counter() -> void:
 			var a := j * 2.4
 			var r := 0.02 * j
 			_face(p + Vector3(cos(a) * r, 0.085 - r * r * 0.5, sin(a) * r), 0.054, 0.048, Color("#ab5c23"), true)
+
+
+func _small_shop(pots: Array[Vector3]) -> void:
+	# Cart-local +Z faces the queue. The open bay starts at Z = -1.8.
+	_box(Vector3(0, 1.41, -2.24), Vector3(3.36, 2.82, 0.08), "#70422d")
+	for side: int in [-1, 1]:
+		_box(Vector3(1.69 * side, 1.58, -1.75), Vector3(0.15, 3.16, 0.26), WOOD)
+	_box(Vector3(0, 1.26, -1.91), Vector3(3.34, 0.11, 0.56), OAK)
+	for i in 7:
+		var jar := Vector3((i - 3) * 0.45, 1.49, -1.88)
+		_disc(jar, 0.132, 0.36, [CREAM, "#ad3924", "#c78928"][i % 3])
+		_disc(jar + Vector3.UP * 0.20, 0.14, 0.06, IRON)
+
+	_sign(Vector3(0, 3.91, -1.15), 4.65, 0.89, "محل عم حسن للفول والطعمية", "#311708", "#ffe1aa", 0.46)
+	for side: int in [-1, 1]:
+		_flower(Vector3(side * 2.06, 4.00, -1.02))
+	for i in 15:
+		var x := (i - 7) * 0.30
+		var stripe := "#af2118" if i % 2 == 0 else "#f2e5d4"
+		_box(Vector3(x, 3.33, -0.55), Vector3(0.30, 0.07, 1.72), stripe, Basis(Vector3.RIGHT, 0.23))
+		_box(Vector3(x, 3.02, 0.29), Vector3(0.30, 0.25, 0.08), stripe)
+		_disc(Vector3(x, 2.90, 0.29), 0.15, 0.08, stripe, Basis(Vector3.RIGHT, PI / 2), 10)
+
+	# Tiled masonry base, stone worktop and two returns framing the server.
+	_box(Vector3(-0.30, 0.10, -0.55), Vector3(4.10, 0.20, 2.46), "#504237")
+	_box(Vector3(-0.30, 0.56, 0.24), Vector3(4.08, 0.74, 0.86), "#ad8963")
+	for i in 8:
+		_face(Vector3((i - 3.5) * 0.51 - 0.30, 0.55, 0.676), 0.502, 0.67, Color("#e8c294"))
+	_box(Vector3(-0.30, 0.96, 0.33), Vector3(4.20, 0.16, 1.16), "#aaa7a1", Basis.IDENTITY, true)
+	for side: int in [-1, 1]:
+		var x := 1.58 * side - 0.30
+		_box(Vector3(x, 0.55, -0.98), Vector3(0.92, 0.72, 1.59), "#dbb889")
+		_box(Vector3(x, 0.96, -1.02), Vector3(1.04, 0.16, 1.54), "#aaa7a1", Basis.IDENTITY, true)
+	for i in pots.size():
+		var p := pots[i]
+		_disc(p + Vector3.UP * 0.13, 0.36, 0.26, "#b17722", Basis.IDENTITY, 18)
+		_disc(p + Vector3.UP * 0.06, 0.37, 0.035, "#e4a63f", Basis.IDENTITY, 18)
+		_disc(p + Vector3.UP * 0.26, 0.396, 0.065, "#ffc259", Basis.IDENTITY, 18)
+		_disc(p + Vector3.UP * 0.295, 0.331, 0.018, ["#975621", "#aa3e12", "#df8e23"][i], Basis.IDENTITY, 18)
+		for j in 12:
+			var angle := j * 2.4
+			var bean := Vector3(cos(angle), 0, sin(angle)) * (0.022 * j)
+			_disc(p + bean + Vector3.UP * 0.305, 0.04, 0.025, "#eeaf52", Basis.IDENTITY, 6)
+	# Stacks of enamel plates and a basket of baladi bread.
+	for stack: Vector3 in [Vector3(-1.94, 1.04, -0.55), Vector3(1.34, 1.04, -1.38)]:
+		for i in 3:
+			_disc(stack + Vector3.UP * (0.032 + i * 0.065), 0.32, 0.053, "#f8ecd6", Basis.IDENTITY, 16)
+		_disc(stack + Vector3.UP * 0.191, 0.25, 0.015, "#c7b59c")
+	for basket: Vector3 in [Vector3(-1.95, 1.11, -1.35), Vector3(-1.85, 1.11, 0.42)]:
+		_disc(basket, 0.43, 0.14, OAK)
+		_disc(basket + Vector3.UP * 0.07, 0.46, 0.05, "#c4894a")
+		for i in 6:
+			var loaf := basket + Vector3(cos(i * 2.4) * 0.22, 0.16 + i * 0.027, sin(i * 2.4) * 0.22)
+			matte.add_sphere(0.17, 8, 5, Color("#edae5e"), Vector3(1, 0.88, 1), frame.translated_local(loaf))
+	_lamp(Vector3(0, 2.36, 0.03), 3.0, 0.73)
 
 
 func _cart(pots: Array[Vector3]) -> void:

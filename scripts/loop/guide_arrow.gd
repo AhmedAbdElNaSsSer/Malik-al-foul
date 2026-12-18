@@ -28,6 +28,9 @@ var _trash: Node
 var _pads: Array[Node3D] = []
 
 
+var shop_counter := false
+
+
 func _ready() -> void:
 	_arrow_mesh = MeshInstance3D.new()
 	_arrow_mesh.name = "ArrowMesh"
@@ -59,7 +62,8 @@ func _process(delta: float) -> void:
 	_phase += delta
 	_update_target()
 
-	if not _has_target:
+	# Keep the shop's idle bread display clear, retaining delivery and service hints.
+	if not _has_target or (shop_counter and _current_step == "bakery"):
 		_arrow_mesh.visible = false
 		return
 

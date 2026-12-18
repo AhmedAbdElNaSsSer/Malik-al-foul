@@ -37,6 +37,7 @@ var _stage_layouts_script: Script = null
 var _zone_ids: PackedStringArray = PackedStringArray()
 var _zone_positions: PackedVector3Array = PackedVector3Array()
 var _zone_radii_sq: PackedFloat32Array = PackedFloat32Array()
+var _counter_serve_area := PackedVector2Array()
 var _active_zone_id: String = ""
 
 
@@ -103,6 +104,15 @@ func _physics_process(_delta: float) -> void:
 		var dx: float = px - zpos.x
 		var dz: float = pz - zpos.z
 		var dsq: float = dx * dx + dz * dz
+		if not _counter_serve_area.is_empty() and _zone_ids[i] == "counter_serve":
+			if not Geometry2D.is_point_in_polygon(Vector2(px, pz), _counter_serve_area):
+				continue
+			# The cart plates overlap the sidewalk. Only a ready order takes
+			# priority over the nearest drop-off, assembly or pickup spot.
+			var item := customer_manager.get_front_ordered_item()
+			if not item.is_empty() and p.get_stack_count(item) > 0:
+				_active_zone_id = "counter_serve"
+				return
 		if dsq <= _zone_radii_sq[i] and dsq < best_sq:
 			best_sq = dsq
 			best_id = _zone_ids[i]
@@ -244,6 +254,7 @@ func _refresh_station_unlocks() -> void:
 
 func _apply_stage_layout(stage_num: int) -> void:
 	var layout := _fetch_stage_layout(stage_num)
+	_counter_serve_area = layout.get("counter_serve_area", PackedVector2Array())
 
 	if bakery_station != null and layout.has("bakery_pos"):
 		bakery_station.global_position = layout["bakery_pos"]

@@ -91,14 +91,22 @@ func _run() -> void:
 	_check(player.get_stack_count("taameya") > 0, "pickup at frying pan")
 	await _visit(cart.get_assembly_spot(), "cart_assembly", 160)
 	_check(cart.get_output_count() > 0, "cart assembles sandwiches")
-	await _visit(cart.get_output_tray_spot(), "output_tray", 220)
+	# Collect on the outer side of the tray's pickup zone. Its center now
+	# overlaps service and would start the buyer's exit during this wait.
+	await _visit(cart.get_output_tray_spot() + Vector3(0, 0, 0.90), "output_tray", 220)
 	_check(player.get_stack_count("sandwich") > 0, "tray pickup")
 	var exits: Array[Vector2] = []
 	front.exited_street.connect(func(buyer): exits.append(_phone_point(cam, buyer.global_position)), CONNECT_ONE_SHOT)
 	var serve: Vector3 = customers.get_counter_serve_spot()
-	var buyer_x := _phone_point(cam, front.global_position).x
-	var queue_edge: Vector3 = serve - cam.global_basis.x * layout.counter_serve_radius
-	_check(_phone_point(cam, queue_edge).x > buyer_x + 28, "entire serve zone clears the buyer in portrait")
+	_check(_phone_point(cam, serve).x > _phone_point(cam, front.global_position).x + 28, "serve target clears buyer in portrait")
+	var area: PackedVector2Array = layout.counter_serve_area
+	for slot in layout.counter_slots:
+		var buyer := Vector2(slot.x, slot.z)
+		var clearance := INF
+		for i in area.size():
+			var edge := Geometry2D.get_closest_point_to_segment(buyer, area[i - 1], area[i])
+			clearance = minf(clearance, buyer.distance_to(edge))
+		_check(not Geometry2D.is_point_in_polygon(buyer, area) and clearance > 0.72, "serve area clears queue slot " + str(slot))
 	_check(serve.distance_to(cart.get_assembly_spot().lerp(cart.get_output_tray_spot(), 0.5)) < 0.4, "server at the cart front")
 	await _visit(serve, "counter_serve", 100)
 	_check(front.get_remaining_qty() == 0, "front order served")
@@ -116,6 +124,7 @@ func _run() -> void:
 	_check(game.cash > 0, "payment collected where the customer stood")
 	await _wait_frames(180)
 	_check(not exits.is_empty() and exits[0].y > 1090, "buyer leaves below the bottom of the screen")
+	await _check_cart_front_sales(customers, cart, layout)
 	game.add_cash(1000)
 	var configs: Array = game.get_stage_pads(1)
 	for i in 4:
@@ -138,3 +147,28 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
 	print("HARA_SUMMARY passed=%d failed=%d total=%d" % [passed, failed, passed + failed])
 	quit(0 if failed == 0 else 1)
+
+
+func _check_cart_front_sales(customers: Node, cart: Node, layout: Dictionary) -> void:
+	# A ready sandwich must win even where a plate is closer than the serve target.
+	for point: Vector3 in [cart.get_bread_dropoff_spot(), cart.get_assembly_spot(),
+			cart.get_output_tray_spot(), Vector3(1.15, 0, -0.22),
+			Vector3(1.15, 0, 2.35), Vector3(-0.25, 0, 2.15)]:
+		for frame in 1200:
+			if customers.get_front_customer() != null:
+				break
+			await physics_frame
+		var buyer: Node = customers.get_front_customer()
+		if buyer == null:
+			_check(false, "buyer ready for sale at " + str(point))
+			return
+		var qty: int = buyer.get_remaining_qty()
+		player.add_to_stack("sandwich", 1)
+		player.global_position = layout.counter_slots[0]
+		await _wait_frames(3)
+		_check(buyer.get_remaining_qty() == qty, "no sale inside queue before " + str(point))
+		player.global_position = point
+		await _wait_frames(3)
+		_check(player.global_position.distance_to(point) < 0.08 and buyer.get_remaining_qty() < qty, "sale at " + str(point))
+		player.global_position = layout.player_spawn
+		await _wait_frames(2)

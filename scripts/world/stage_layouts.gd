@@ -252,9 +252,19 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"taameya_standing": Vector3(0.55, 0, 5.40),
 		"trash_pos": Vector3(-5.79, 0, -1.65),
 		"counter_slots": counter_slots,
-		# Just forward of the gap between assembly and tray, clear of the first buyer.
+		# Retain the small idle focus so empty-handed players can still use the plates.
 		"counter_serve_spot": Vector3(1.00, 0, 1.39),
 		"counter_serve_radius": 0.46,
+		# With the ordered item, serve across the cart front. In XZ the cart
+		# runs along +Z; the sidewalk edge follows z-x, notching around the queue.
+		"counter_serve_area": PackedVector2Array([
+			Vector2(1.65, -0.55), Vector2(1.65, 2.05),
+			Vector2(0.85, 2.85), Vector2(0.30, 2.85),
+			Vector2(-0.65, 1.90), Vector2(-0.65, 1.60),
+			Vector2(-0.25, 1.22), Vector2(0.68, 1.22),
+			Vector2(1.10, 0.78), Vector2(1.10, 0.12),
+			Vector2(0.52, -0.55),
+		]),
 		# Nose toward the cart. Character faces local +Z.
 		"counter_yaw": atan2(cart_pos.x - counter_slots[0].x, cart_pos.z - counter_slots[0].z),
 		"waiting_area_center": counter_slots[0],

@@ -33,3 +33,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 027 | Stage 1 customers stand at the arrow end and face the cart | [027-stage1-stand-at-arrow-end-face-cart.md](027-stage1-stand-at-arrow-end-face-cart.md) | (this commit) |
 | 028 | Stage 1 bottom entry path and portrait lock | [028-stage1-bottom-entry-path-and-portrait-lock.md](028-stage1-bottom-entry-path-and-portrait-lock.md) | (this commit) |
 | 029 | Stage 1 server on the cart front | [029-stage1-server-on-cart-front.md](029-stage1-server-on-cart-front.md) | (this commit) |
+| 030 | Stage 1 wider serve zone | [030-stage1-wider-serve-zone.md](030-stage1-wider-serve-zone.md) | (this commit) |

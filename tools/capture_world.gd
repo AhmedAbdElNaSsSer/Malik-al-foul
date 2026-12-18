@@ -101,6 +101,10 @@ func _process(_d: float) -> bool:
 
 
 func _report_tris(s: int) -> void:
+	print("VIEWPORT stage=%d visible_primitives=%d shadow_primitives=%d draws=%d" % [
+		s, root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 	var world: Node = _main.get_node_or_null("World")
 	if world == null:
 		return
@@ -110,7 +114,7 @@ func _report_tris(s: int) -> void:
 		return
 	var total: int = 0
 	var parts: Array[String] = []
-	for mesh_name in ["WorldMatteMesh", "WorldMetalMesh", "WorldGlassMesh"]:
+	for mesh_name in ["WorldMatteMesh", "WorldMetalMesh", "WorldGlassMesh", "Paint", "Filaments"]:
 		var mi: MeshInstance3D = art.get_node_or_null(mesh_name) as MeshInstance3D
 		if mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
 			var tris: int = mi.mesh.surface_get_array_len(0) / 3

@@ -2,7 +2,7 @@
 extends Node3D
 
 ## Multi-stage world builder for "ملك الفول" (Stages 1..10).
-## Stage 1 preserves the approved alley layout and visuals from design/02-gameplay-stage1.png.
+## Stage 1 uses the Hara corner; higher stages share the indoor shop plan.
 ## Batches static low-poly geometry into 3 ArrayMeshes (WorldMatteMesh, WorldMetalMesh, WorldGlassMesh)
 ## sharing mat_matte, mat_metal, and mat_glass + fast procedural textures + Label3D signs.
 
@@ -201,12 +201,15 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	var glass := LowPolyBuilder.new()
 
 	if s == 1:
-		EnvTiersScript.build_tier_1(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal, _last_assembly_tier)
+		EnvTiersScript.build_tier_1(root, matte, metal, glass, layout)
 	else:
 		EnvTiersScript.build(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal)
 
 	# Commit batched static meshes (strictly 3 ArrayMeshes)
-	_spawn_mesh(root, "WorldMatteMesh", matte.commit(), _mat_matte, true)
+	var surface: Material = _mat_matte
+	if s == 1:
+		surface = preload("res://scripts/world/hara_corner.gd").weathered_material()
+	_spawn_mesh(root, "WorldMatteMesh", matte.commit(), surface, true)
 	_spawn_mesh(root, "WorldMetalMesh", metal.commit(), _mat_metal, true)
 	_spawn_mesh(root, "WorldGlassMesh", glass.commit(), _mat_glass, false)
 
@@ -222,10 +225,10 @@ func _apply_tier_ambient(tier: int) -> void:
 	if we != null and we.environment != null:
 		var base_col := Color(0.95, 0.86, 0.75, 1.0)
 		if tier == 1:
-			we.environment.ambient_light_color = Color(0.94, 0.84, 0.72, 1.0)
-			we.environment.ambient_light_sky_contribution = 0.55
-			we.environment.ambient_light_energy = 0.48
-			we.environment.tonemap_exposure = 0.82
+			we.environment.ambient_light_color = Color("#ffebdc")
+			we.environment.ambient_light_sky_contribution = 0.12
+			we.environment.ambient_light_energy = 0.33
+			we.environment.tonemap_exposure = 0.8
 		elif tier >= 5:
 			we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
 			we.environment.ambient_light_sky_contribution = 0.85
@@ -244,13 +247,17 @@ func _apply_tier_ambient(tier: int) -> void:
 
 	var sun := get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null:
+		if not sun.has_meta("shop_basis"):
+			sun.set_meta("shop_basis", sun.basis)
 		if tier == 1:
-			sun.light_color = Color(1.0, 0.93, 0.80, 1.0)
-			sun.light_energy = 1.12
-			sun.shadow_normal_bias = 0.35
-			sun.shadow_blur = 1.0
-			sun.directional_shadow_max_distance = 28.0
+			sun.basis = Basis.looking_at(Vector3(1.0, -1.41, 0.37))
+			sun.light_color = Color("#fff2e0")
+			sun.light_energy = 1.28
+			sun.shadow_normal_bias = 0.25
+			sun.shadow_blur = 1.65
+			sun.directional_shadow_max_distance = 44.0
 		else:
+			sun.basis = sun.get_meta("shop_basis")
 			sun.light_color = Color(1.0, 0.945098, 0.839216, 1.0)
 			sun.light_energy = BASE_SUN_ENERGY
 			sun.shadow_normal_bias = 1.0
@@ -1089,7 +1096,7 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	var mid_x: float = (bmin.x + bmax.x) * 0.5
 	var mid_z: float = (bmin.y + bmax.y) * 0.5
 
-	# Outer wall colliders keeping player inside Stage 1 checkered tile mat ([-3.6..3.6] x [-3.0..3.4])
+	# Storefronts and the two runs of curb.
 	var back_z_col: float = bmin.y - 0.60
 	var left_x_col: float = bmin.x - 0.55
 	var right_x_col: float = bmax.x + 0.55
@@ -1100,20 +1107,21 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	_add_collider(wc, "RightBoundCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(right_x_col, 3.0, mid_z))
 	_add_collider(wc, "FrontBoundCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, front_z_col))
 
-	# Core station colliders sized to compact Stage 1 cart & side stands
+	# Keep the player on the clipped corner and within the portrait frame.
+	for side: int in [-1, 1]:
+		var edge := "FrameEdge%d" % side
+		_add_collider(wc, edge, Vector3(0.3, 3, 18), Vector3(4.34 * side, 1.5, 4.34 * side))
+		(wc.get_node(edge) as Node3D).rotation.y = -PI / 4
+	_add_collider(wc, "Corner", Vector3(6, 3, 0.3), Vector3(-6, 1.5, 6))
+	(wc.get_node("Corner") as Node3D).rotation.y = -PI / 4
+
 	var cart_pos: Vector3 = layout["cart_pos"]
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
-	_add_collider(wc, "CartCollider", Vector3(1.90, 2.0, 1.00), Vector3(cart_pos.x, 1.0, cart_pos.z))
-	_add_collider(wc, "BakeryCollider", Vector3(0.48, 0.8, 0.44), Vector3(bakery_pos.x, 0.4, bakery_pos.z))
-	_add_collider(wc, "PanStandCollider", Vector3(0.48, 0.9, 0.48), Vector3(taameya_pos.x, 0.45, taameya_pos.z))
-
-	# Dynamic table colliders for Stage 1 cafe tables
-	var tables: Array = layout["tables"]
-	for i: int in range(tables.size()):
-		var t_dict: Dictionary = tables[i]
-		var tc: Vector3 = t_dict["center"]
-		_add_collider(wc, "TableCollider_%d" % i, Vector3(1.05, 1.2, 1.05), Vector3(tc.x, 0.6, tc.z))
+	_add_collider(wc, "CartCollider", Vector3(3.0, 2, 1.32), cart_pos + Vector3.UP)
+	(wc.get_node("CartCollider") as Node3D).rotation.y = layout["cart_yaw"]
+	_add_collider(wc, "BakeryCollider", Vector3(3.26, 1, 1.02), bakery_pos + Vector3.UP * 0.5)
+	_add_collider(wc, "PanStandCollider", Vector3(2.45, 1.4, 2.0), taameya_pos + Vector3(0.13, 0.7, 0))
 
 
 func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:

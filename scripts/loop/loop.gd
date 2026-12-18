@@ -281,6 +281,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		var cpos: Variant = layout.get("cart_pos", layout.get("cooking_pos", null))
 		if cpos is Vector3:
 			cooking_station.global_position = cpos as Vector3
+		cooking_station.rotation.y = float(layout.get("cart_yaw", 0.0))
 		if cooking_station.has_method("set_compact_stage1"):
 			cooking_station.call("set_compact_stage1", stage_num == 1)
 		if layout.has("cart_compact_z") and cooking_station.has_method("set_zone_z_offset"):

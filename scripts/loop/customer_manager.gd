@@ -2,7 +2,7 @@ extends Node3D
 ## Manages pooled customers across stages 1..10:
 ## - Always registers "counter_serve" zone with Loop (Task 0 Radius Fix)
 ## - Supports 7 Egyptian character variants & multi-item orders (Stage 4+ unlocked stations)
-## - Supports 1 table (3 stools) in stages 1-3, 2 tables (6 stools) in 4-5, 3 tables (9 stools) in 6-10.
+## - Stage 1 has standing customers; later stages have seated dining.
 
 const CustomerScene := preload("res://scenes/loop/customer.tscn")
 const CustomerScript := preload("res://scripts/loop/customer.gd")
@@ -249,6 +249,16 @@ func _rebuild_tables(layout: Dictionary) -> void:
 	_stool_table_indices.clear()
 	_stool_occupants.clear()
 
+	# Reuse the six service slots and payment lifecycle without seating on air.
+	if _stage_num == 1 and layout.has("standing_spots"):
+		for spot: Vector3 in layout["standing_spots"]:
+			_stool_positions.append(spot)
+			_stool_cash_positions.append(spot + Vector3.UP * 0.08)
+			_stool_table_centers.append(_table_approach)
+			_stool_table_indices.append(-1)
+			_stool_occupants.append(null)
+		return
+
 	var tables_data: Array = []
 	if layout.has("tables") and layout["tables"] is Array and not (layout["tables"] as Array).is_empty():
 		tables_data = layout["tables"]
@@ -408,14 +418,16 @@ func _enqueue_customer(c: CustomerScript, immediate: bool, start_pos: Vector3, i
 	var char_type := _pick_character_type(is_initial_front)
 	var item_kind := _pick_ordered_item(is_initial_front, char_type)
 	c.set_character_type(char_type)
+	c.set_street_service(_stage_num == 1)
 	c.start_at_counter(idx, _counter_slots[idx], _counter_yaw, immediate, start_pos, item_kind)
 
 
 func _pick_character_type(is_initial_front: bool) -> String:
 	if _stage_num == 1:
 		if is_initial_front:
-			return "effendi"
-		return "effendi" if _rng.randf() < 0.70 else "schoolkid"
+			return "elderly_man"
+		const STREET_TYPES := ["grandmother", "tuktuk_driver", "effendi"]
+		return STREET_TYPES[(_total_spawned_count - 2) % STREET_TYPES.size()]
 
 	if _stage_num >= 9:
 		var vip_chance: float = 0.45 if _stage_num >= 10 else 0.35
@@ -470,14 +482,7 @@ func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
 	if _stage_num == 1:
-		var t_idx := _stool_table_indices[stool_idx]
-		var pts: Array[Vector3] = [_table_approach]
-		if stool_pos.x > center.x + 0.15:
-			var pass_z: float = center.z + (0.95 if t_idx == 0 else -0.95)
-			pts.append(Vector3(center.x, 0.0, pass_z))
-		pts.append(stool_pos + out_dir * 0.55)
-		pts.append(stool_pos)
-		return pts
+		return [_table_approach, stool_pos]
 	return [_table_approach, stool_pos + out_dir * 0.75, stool_pos]
 
 
@@ -491,13 +496,7 @@ func _build_exit_path(stool_idx: int) -> Array[Vector3]:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
 	if _stage_num == 1:
-		var pts: Array[Vector3] = [stool_pos + out_dir * 0.55]
-		if stool_pos.x > center.x + 0.15:
-			pts.append(Vector3(3.15, 0.0, 3.65))
-		else:
-			pts.append(Vector3(1.15, 0.0, 3.65))
-		pts.append(_street_exit)
-		return pts
+		return [_street_exit]
 	return [stool_pos + out_dir * 0.85, _street_exit]
 
 

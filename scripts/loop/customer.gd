@@ -51,6 +51,7 @@ var _bubble: Sprite3D
 var _char_type: String = "effendi"
 var _ordered_item: String = "sandwich"
 var _sit_offset_y: float = 0.0
+var _street_service := false
 
 var _state: State = State.WALKING_TO_COUNTER
 var _queue_index: int = 0
@@ -332,6 +333,11 @@ func accept_item_from_helper(item_kind: String) -> bool:
 	return true
 
 
+func set_street_service(enabled: bool) -> void:
+	_street_service = enabled
+	_bubble.pixel_size = 0.0046 if enabled else 0.0062
+
+
 func _build_order_bubble() -> void:
 	_bubble = Sprite3D.new()
 	_bubble.name = "OrderBubble"
@@ -348,7 +354,7 @@ func _update_bubble() -> void:
 	_update_vip_ring()
 	if _bubble == null:
 		return
-	if _state == State.WAITING_AT_COUNTER and _remaining_qty > 0:
+	if _state == State.WAITING_AT_COUNTER and _remaining_qty > 0 and (not _street_service or _queue_index == 0):
 		_bubble.visible = true
 		var qty := clampi(_remaining_qty, 1, 4)
 		_bubble.texture = _get_bubble_texture(_ordered_item, qty, _char_type == "vip")
@@ -378,7 +384,10 @@ func _physics_process(delta: float) -> void:
 				_state = State.SITTING_EATING
 				_eat_timer = get_effective_eat_duration()
 				_idle_phase = 0.0
-				_set_sitting_pose()
+				if _street_service:
+					_set_standing_pose()
+				else:
+					_set_sitting_pose()
 		State.WAITING_FOR_STOOL:
 			if _waypoint_idx < _waypoints.size():
 				_follow_waypoints(delta)
@@ -496,7 +505,7 @@ func _process_sitting_eating(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw, minf(1.0, delta * 12.0))
 	var rush_eat_rate := (1.0 / 0.75) if _is_rush_hour_active() else 1.0
 	_idle_phase += delta * rush_eat_rate
-	_body_pivot.position.y = SIT_HIP_Y + sin(_idle_phase * 5.0) * 0.012
+	_body_pivot.position.y = (STAND_HIP_Y if _street_service else SIT_HIP_Y) + sin(_idle_phase * 5.0) * 0.012
 	_arm_r.rotation.x = -0.85 + sin(_idle_phase * 7.5) * 0.25
 	_arm_l.rotation.x = -0.60
 	if _held_item != null:

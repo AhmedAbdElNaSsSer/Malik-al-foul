@@ -15,7 +15,6 @@ const BREAD_LAYER_H: float = 0.085
 
 var _visual_root: Node3D
 var _oven_mesh: MeshInstance3D
-var _compact_stand_mesh: MeshInstance3D
 var _standing_marker: Marker3D
 var _floor_ring: MeshInstance3D
 var _bread_meshes: Array[MeshInstance3D] = []
@@ -67,16 +66,14 @@ func update_zones() -> void:
 func set_compact_stage1(compact: bool) -> void:
 	if _oven_mesh != null:
 		_oven_mesh.visible = not compact
-	if _compact_stand_mesh != null:
-		_compact_stand_mesh.visible = compact
 	for i: int in range(_bread_meshes.size()):
 		var loaf := _bread_meshes[i]
 		var col := i / 6
 		var row := i % 6
 		if compact:
-			var lx := -0.08 if col == 0 else 0.08
-			loaf.position = Vector3(lx, 0.45 + float(row) * 0.055, 0.0)
-			loaf.scale = Vector3.ONE * 0.65
+			# Live stock sits behind the display loaves on the bakery counter.
+			loaf.position = Vector3((i % 6 - 2.5) * 0.5, 1.03 + col * 0.08, -0.24)
+			loaf.scale = Vector3.ONE * 1.16
 		else:
 			var lx := 0.38
 			var lz := 0.02 if col == 0 else 0.30
@@ -95,12 +92,6 @@ func _build_visuals() -> void:
 	_oven_mesh.name = "BakeryOven"
 	_oven_mesh.mesh = LoopMeshes.build_bakery_oven_mesh()
 	_visual_root.add_child(_oven_mesh)
-
-	_compact_stand_mesh = MeshInstance3D.new()
-	_compact_stand_mesh.name = "CompactBreadStand"
-	_compact_stand_mesh.mesh = _build_compact_bread_stand_mesh()
-	_compact_stand_mesh.visible = false
-	_visual_root.add_child(_compact_stand_mesh)
 
 	# Pooled baladi bread loaves stacked on the right-front wooden rack
 	var loaf_mesh := LoopMeshes.build_bread_mesh(0.75)
@@ -130,22 +121,6 @@ func _build_visuals() -> void:
 	_floor_ring.position = Vector3(standing_offset.x, -0.092, standing_offset.z)
 	_floor_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_floor_ring)
-
-
-func _build_compact_bread_stand_mesh() -> ArrayMesh:
-	var st := LoopMeshes.begin_surface()
-	# Subtle low wooden stool + shallow bread basket tucked right beside the Stage 1 ful cart
-	var walnut := Color("#5A3624")
-	for lx: float in [-0.15, 0.15]:
-		for lz: float in [-0.13, 0.13]:
-			LoopMeshes.add_box(st, Vector3(0.036, 0.40, 0.036), walnut, Vector3(lx, 0.20, lz))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.036, 0.34), LoopMeshes.COL_WOOD, Vector3(0.0, 0.40, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.36, 0.03, 0.30), LoopMeshes.COL_BREAD_EDGE, Vector3(0.0, 0.43, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, 0.15))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, -0.15))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(-0.18, 0.455, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(0.18, 0.455, 0.0))
-	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 
 func _physics_process(delta: float) -> void:

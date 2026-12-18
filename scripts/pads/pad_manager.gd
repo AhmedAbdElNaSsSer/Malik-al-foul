@@ -22,6 +22,7 @@ func _ready() -> void:
 
 	_collect_or_spawn_pool()
 	Game.stage_changed.connect(_on_stage_changed)
+	Game.pad_completed.connect(_on_pad_completed)
 	_rebuild_pads(Game.current_stage)
 
 
@@ -43,6 +44,7 @@ func _collect_or_spawn_pool() -> void:
 
 
 func _rebuild_pads(stage_num: int) -> void:
+	set_physics_process(false)
 	var stage_pads: Array = Game.get_stage_pads(stage_num)
 	var positions: Array = _get_pad_positions(stage_num)
 
@@ -65,6 +67,36 @@ func _rebuild_pads(stage_num: int) -> void:
 		pad.visible = true
 		pad.monitoring = true
 		pad.call("reconfigure", pid)
+	if stage_num == 1:
+		_refresh_insets()
+
+
+func _on_pad_completed(_id: String) -> void:
+	if Game.current_stage == 1:
+		_refresh_insets.call_deferred()
+
+
+func _refresh_insets() -> void:
+	if Game.current_stage != 1:
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var waiting := false
+	for i in 2:
+		var first := _pad_pool[i]
+		var next := _pad_pool[i + 2]
+		if not first.visible or not first.call("is_unlocked"):
+			next.visible = not first.visible
+			continue
+		# Never charge the next purchase while still standing on the first.
+		var radius := float(first.get("interact_radius")) + 0.1
+		first.visible = player != null and player.global_position.distance_to(first.global_position) <= radius
+		next.visible = not first.visible
+		waiting = waiting or first.visible
+	set_physics_process(waiting)
+
+
+func _physics_process(_delta: float) -> void:
+	_refresh_insets()
 
 
 func _get_pad_positions(stage_num: int) -> Array:

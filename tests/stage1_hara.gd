@@ -1,0 +1,101 @@
+extends SceneTree
+## Run headless with --fixed-fps 60 in a fresh user data directory.
+## The real pad completion code writes a save. Never overwrite a player's file.
+
+const Layouts := preload("res://scripts/world/stage_layouts.gd")
+var passed := 0
+var failed := 0
+var player: CharacterBody3D
+var loop: Node
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, description: String) -> void:
+	if ok:
+		passed += 1
+	else:
+		failed += 1
+	print("PASS | " if ok else "FAIL | ", description)
+
+
+func _wait_frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _visit(point: Vector3, zone: String, frames: int) -> void:
+	_check(not player.test_move(player.global_transform, point - player.global_position), zone + " walkable path")
+	player.global_position = point
+	player.velocity = Vector3.ZERO
+	await _wait_frames(frames)
+	_check(player.global_position.distance_to(point) < 0.08, zone + " clear of collision")
+	_check(loop.get_active_zone_id() == zone, zone + " active")
+
+
+func _run() -> void:
+	if FileAccess.file_exists("user://save.json"):
+		printerr("Existing save: run the Hara test with a fresh user data directory.")
+		quit(2)
+		return
+	var game := root.get_node("Game")
+	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	player = main.get_node("Player")
+	loop = main.get_node("Loop")
+	var layout := Layouts.get_layout(1)
+	var customers: Node = loop.get_customer_manager()
+	var cart: Node = loop.get_cooking()
+	var pads: Array = get_first_node_in_group("pad_manager").get_pads()
+	await _wait_frames(180)
+	_check(player.global_position.is_equal_approx(layout.player_spawn), "player spawn")
+	_check(customers.get_active_customer_count() == 3, "three customers in service")
+	_check(customers.get_total_stool_count() == 6 and layout.tables.is_empty(), "standing capacity, no tables")
+	_check(pads[0].visible and pads[1].visible and not pads[2].visible and not pads[3].visible, "two curb insets")
+	var cam := root.get_camera_3d()
+	_check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.size, 22.6), "orthographic framing")
+	var front: Node = customers.get_front_customer()
+	await _visit(loop.get_bakery().get_standing_spot(), "bakery", 110)
+	_check(player.get_stack_count("bread") > 0, "pickup at bakery counter")
+	var aisle := Vector3(-3.24, 0, 0.83)
+	_check(not player.test_move(player.global_transform, aisle - player.global_position), "exit bakery past cart wheel")
+	player.global_position = aisle
+	await _visit(cart.get_bread_dropoff_spot(), "bread_dropoff", 110)
+	_check(cart.get_bread_buffer() > 0, "bread delivered")
+	await _visit(loop.get_taameya().get_standing_spot(), "taameya_fryer", 80)
+	_check(player.get_stack_count("taameya") > 0, "pickup at frying pan")
+	await _visit(cart.get_assembly_spot(), "cart_assembly", 160)
+	_check(cart.get_output_count() > 0, "cart assembles sandwiches")
+	await _visit(cart.get_output_tray_spot(), "output_tray", 220)
+	_check(player.get_stack_count("sandwich") > 0, "tray pickup")
+	await _visit(customers.get_counter_serve_spot(), "counter_serve", 100)
+	_check(front.get_remaining_qty() == 0, "front order served")
+	await _wait_frames(260)
+	_check(customers.get_front_customer() != front, "queue advances")
+	player.global_position = layout.standing_spots[0]
+	await _wait_frames(20)
+	_check(game.cash > 0, "street payment collected")
+	game.add_cash(1000)
+	var configs: Array = game.get_stage_pads(1)
+	for i in 4:
+		var id: String = configs[i].id
+		_check(pads[i].visible and pads[i].pad_id == id, "available " + id)
+		_check(not player.test_move(player.global_transform, layout.pad_positions[i] - player.global_position), "walk to " + id)
+		player.global_position = layout.pad_positions[i]
+		await _wait_frames(135)
+		_check(game.is_pad_completed(id), "completed " + id)
+		if i < 2:
+			_check(game.get_pad_paid(configs[i + 2].id) == 0, "no automatic second payment")
+		if i < 3:
+			player.global_position = layout.player_spawn
+			await _wait_frames(5)
+	_check(game.current_stage == 2, "transformation")
+	_check(pads.all(func(p): return p.visible), "four Stage 2 pads")
+	_check(cart.rotation.y == 0 and not main.has_node("World/GeneratedArt/Filaments"), "shop art and station restored")
+	_check(is_equal_approx(cam.size, Layouts.get_layout(2).camera_ortho_size), "shop camera restored")
+	if FileAccess.file_exists("user://save.json"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
+	print("HARA_SUMMARY passed=%d failed=%d total=%d" % [passed, failed, passed + failed])
+	quit(0 if failed == 0 else 1)

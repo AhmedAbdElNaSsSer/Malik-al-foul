@@ -1121,7 +1121,7 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	_add_collider(wc, "CartCollider", Vector3(3.0, 2, 1.32), cart_pos + Vector3.UP)
 	(wc.get_node("CartCollider") as Node3D).rotation.y = layout["cart_yaw"]
 	_add_collider(wc, "BakeryCollider", Vector3(3.26, 1, 1.02), bakery_pos + Vector3.UP * 0.5)
-	_add_collider(wc, "PanStandCollider", Vector3(2.45, 1.4, 2.0), taameya_pos + Vector3(0.13, 0.7, 0))
+	_add_collider(wc, "PanStandCollider", Vector3(2.11, 1.4, 1.72), taameya_pos + Vector3(0.11, 0.7, 0))
 
 
 func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:

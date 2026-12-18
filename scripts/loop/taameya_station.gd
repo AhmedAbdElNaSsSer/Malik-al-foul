@@ -56,8 +56,8 @@ func update_zones() -> void:
 func set_compact_stage1(compact: bool) -> void:
 	_compact_mode = compact
 	if _sizzle_batch != null:
-		_sizzle_batch.position.y = 1.12 if compact else 1.00
-		_sizzle_batch.scale = Vector3.ONE * (1.15 if compact else 1.0)
+		_sizzle_batch.position.y = 0.96 if compact else 1.00
+		_sizzle_batch.scale = Vector3.ONE * (0.99 if compact else 1.0)
 	if _floor_ring != null:
 		_floor_ring.scale = Vector3(0.48, 1.0, 0.48) if compact else Vector3.ONE
 
@@ -110,7 +110,7 @@ func _physics_process(delta: float) -> void:
 func _update_sizzle_fx(delta: float) -> void:
 	if _sizzle_batch == null:
 		return
-	var base_y: float = 1.12 if _compact_mode else 1.00
+	var base_y: float = 0.96 if _compact_mode else 1.00
 	if _active:
 		_sizzle_phase += delta * 14.0
 		_sizzle_batch.position.y = base_y + 0.02 + absf(sin(_sizzle_phase)) * 0.06

@@ -490,6 +490,10 @@ func _cart() -> void:
 
 
 func _fryer() -> void:
+	# Slightly smaller pan. The cook stays full size and shifts in with the rim.
+	var station := frame
+	var pan_scale := 0.86
+	frame = Transform3D(station.basis.scaled(Vector3(pan_scale, pan_scale, pan_scale)), station.origin)
 	_box(Vector3(0, 0.48, 0), Vector3(1.93, 0.85, 2.03), "#45403a")
 	for i in 3:
 		_box(Vector3(-0.976, 0.53, (i - 1) * 0.65), Vector3(0.055, 0.64, 0.59), STEEL, Basis.IDENTITY, true)
@@ -506,8 +510,8 @@ func _fryer() -> void:
 			_face(p + Vector3(cos(j) * 0.189, 0.005, sin(j) * 0.189), 0.046, 0.036, Color("#ffdc80"), true)
 	for s: int in [-1, 1]:
 		_box(Vector3(0, 1.16, s * 0.956), Vector3(0.54, 0.064, 0.14), IRON)
-	# Aproned cook behind the pan.
-	frame = frame * Transform3D(Basis(Vector3.UP, -1.35), Vector3(1.29, 0, 0.12))
+	# Aproned cook behind the pan, at the smaller rim.
+	frame = station * Transform3D(Basis(Vector3.UP, -1.35), Vector3(1.29, 0, 0.12) * pan_scale)
 	var skin := "#cf8a55"
 	_box(Vector3(0, 0.51, 0), Vector3(0.49, 0.98, 0.33), IRON)
 	_box(Vector3(0, 1.21, 0), Vector3(0.57, 0.69, 0.373), "#fff1d9")

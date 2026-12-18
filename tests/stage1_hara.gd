@@ -95,7 +95,12 @@ func _run() -> void:
 	_check(player.get_stack_count("sandwich") > 0, "tray pickup")
 	var exits: Array[Vector2] = []
 	front.exited_street.connect(func(buyer): exits.append(_phone_point(cam, buyer.global_position)), CONNECT_ONE_SHOT)
-	await _visit(customers.get_counter_serve_spot(), "counter_serve", 100)
+	var serve: Vector3 = customers.get_counter_serve_spot()
+	var buyer_x := _phone_point(cam, front.global_position).x
+	var queue_edge: Vector3 = serve - cam.global_basis.x * layout.counter_serve_radius
+	_check(_phone_point(cam, queue_edge).x > buyer_x + 28, "entire serve zone clears the buyer in portrait")
+	_check(serve.distance_to(cart.get_assembly_spot().lerp(cart.get_output_tray_spot(), 0.5)) < 0.4, "server at the cart front")
+	await _visit(serve, "counter_serve", 100)
 	_check(front.get_remaining_qty() == 0, "front order served")
 	var outbound := _phone_point(cam, front.global_position)
 	_check(outbound.x > 225 and outbound.y > 635, "served customer walks down the outward lane")

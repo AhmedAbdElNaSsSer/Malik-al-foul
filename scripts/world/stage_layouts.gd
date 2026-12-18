@@ -252,8 +252,9 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"taameya_standing": Vector3(0.55, 0, 5.40),
 		"trash_pos": Vector3(-5.79, 0, -1.65),
 		"counter_slots": counter_slots,
-		"counter_serve_spot": Vector3(-0.30, 0, -0.30),
-		"counter_serve_radius": 1.35,
+		# Just forward of the gap between assembly and tray, clear of the first buyer.
+		"counter_serve_spot": Vector3(1.00, 0, 1.39),
+		"counter_serve_radius": 0.46,
 		# Nose toward the cart. Character faces local +Z.
 		"counter_yaw": atan2(cart_pos.x - counter_slots[0].x, cart_pos.z - counter_slots[0].z),
 		"waiting_area_center": counter_slots[0],

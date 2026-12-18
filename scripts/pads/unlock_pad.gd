@@ -43,7 +43,10 @@ var _fonts: Dictionary = {}
 
 var _chip_style_affordable: StyleBoxFlat
 var _chip_style_poor: StyleBoxFlat
+var _chip_style_ground: StyleBoxEmpty
 var _chip_fill: float = CHIP_TILE_FILL_RATIO
+var _bold_fonts: Dictionary = {}
+var _fitted_px: int = -1
 
 
 func _ready() -> void:
@@ -77,6 +80,7 @@ func reconfigure(new_pad_id: String) -> void:
 		return
 
 	_pay_accum = 0.0
+	_fitted_px = -1
 	_reconfigure_cooldown = 0.9
 	_total_cost = maxi(1, Game.pad_cost(pad_id))
 	if Game.is_pad_completed(pad_id):
@@ -161,6 +165,12 @@ func _process(_delta: float) -> void:
 		_chip_root.visible = false
 		return
 
+	# Stage 1 sidewalk names are drawn on the diamond, with no plaque.
+	# The font fills the cream; scale only shrinks the block if it would leave the tile.
+	if _is_stage1_sidewalk_pad():
+		_present_on_diamond()
+		return
+
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		_chip_root.visible = false
@@ -214,16 +224,8 @@ func _process(_delta: float) -> void:
 		else:
 			fit_scale = CHIP_SCALE_MIN
 
-	# The diamond fit above shrinks a larger font back down to the tile, so the
-	# glyphs never grow. Stage 1 sidewalk names stay at their font size (scale 1
-	# in layout pixels) and shift just enough to stay off the neighboring plaque.
-	var nudge := Vector2.ZERO
-	if _is_stage1_sidewalk_pad():
-		fit_scale = 1.0
-		nudge = _stage1_label_nudge()
-
 	_chip_root.pivot_offset = half_block
-	_chip_root.position = screen_center - half_block + nudge
+	_chip_root.position = screen_center - half_block
 	_chip_root.scale = Vector2(fit_scale, fit_scale)
 
 
@@ -256,44 +258,131 @@ func _is_stage1_sidewalk_pad() -> bool:
 	)
 
 
-func _stage1_label_nudge() -> Vector2:
-	# Layout pixels. The 1080 canvas is drawn at half size on the 540 window,
-	# so 20 layout pixels is about 10 screenshot pixels.
-	# Production sits just above capacity; push them apart along the screen.
-	if pad_id == "upgrade_production_speed":
-		return Vector2(-18.0, -36.0)
-	if pad_id == "upgrade_capacity":
-		return Vector2(22.0, 40.0)
-	if pad_id == "upgrade_bakery_speed":
-		return Vector2(-16.0, 28.0)
-	return Vector2.ZERO
+func _bold_variation(base: Font) -> Font:
+	if base == null:
+		return base
+	var key := base.get_instance_id()
+	if _bold_fonts.has(key):
+		return _bold_fonts[key] as Font
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.set_variation_opentype({"wght": 700})
+	_bold_fonts[key] = fv
+	return fv
+
+
+func _present_on_diamond() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		_chip_root.visible = false
+		return
+	var xform := _mesh.global_transform
+	var world_center := xform.origin
+	if cam.is_position_behind(world_center):
+		_chip_root.visible = false
+		return
+	var half := pad_size * 0.5
+	var half_x := xform.basis.x * half
+	var half_z := xform.basis.z * half
+	var min_p := Vector2(1.0e9, 1.0e9)
+	var max_p := Vector2(-1.0e9, -1.0e9)
+	for corner in [
+		world_center - half_x - half_z,
+		world_center + half_x - half_z,
+		world_center - half_x + half_z,
+		world_center + half_x + half_z,
+	]:
+		if cam.is_position_behind(corner):
+			_chip_root.visible = false
+			return
+		var p := cam.unproject_position(corner)
+		min_p.x = minf(min_p.x, p.x)
+		min_p.y = minf(min_p.y, p.y)
+		max_p.x = maxf(max_p.x, p.x)
+		max_p.y = maxf(max_p.y, p.y)
+	# Fill the cream. The longest name meets the lower edge of its diamond.
+	var avail := (max_p - min_p) * 0.80
+	var screen_center := (min_p + max_p) * 0.5
+	_fit_diamond_fonts(avail)
+	var min_size := _chip_root.get_combined_minimum_size()
+	if min_size.x < 2.0 or min_size.y < 2.0:
+		_chip_root.visible = false
+		return
+	if not _chip_root.size.is_equal_approx(min_size):
+		_chip_root.size = min_size
+	var fit := minf(avail.x / min_size.x, avail.y / min_size.y)
+	fit = clampf(fit, 0.45, 1.0)
+	_chip_root.pivot_offset = min_size * 0.5
+	_chip_root.position = screen_center - min_size * 0.5
+	_chip_root.scale = Vector2(fit, fit)
+	_chip_root.visible = true
+
+
+func _fit_diamond_fonts(avail: Vector2) -> void:
+	if avail.x < 8.0 or avail.y < 8.0 or _fonts.is_empty():
+		return
+	var cairo: Font = _bold_variation(_fonts.get("cairo"))
+	var text := _pad_label.text
+	if cairo == null or text.is_empty():
+		return
+	var probe := 32
+	var width := cairo.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, probe).x
+	if width < 1.0:
+		return
+	var by_width := probe * avail.x / width
+	var by_height := avail.y / 2.15
+	var name_size := int(floor(clampf(minf(by_width, by_height), 8.0, 48.0)))
+	if name_size == _fitted_px:
+		return
+	_fitted_px = name_size
+	var cost_size := maxi(8, int(round(float(name_size) * 0.92)))
+	var inter: Font = _bold_variation(_fonts.get("inter"))
+	UIStyle.style_label(_cost_label, inter, cost_size, UIStyle.INK, false)
+	UIStyle.style_label(_pad_label, cairo, name_size, UIStyle.INK, false)
+	_pad_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_pad_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_pad_label.max_lines_visible = 1
+	_coin_icon.custom_minimum_size = Vector2(cost_size, cost_size)
+	_refresh_label_text()
 
 
 func _apply_label_metrics() -> void:
 	if _pad_label == null or _fonts.is_empty():
 		return
-	var big := _is_stage1_sidewalk_pad()
+	var on_ground := _is_stage1_sidewalk_pad()
 	var cairo: Font = _fonts.get("cairo")
 	var inter: Font = _fonts.get("inter")
-	# Stage 1 sidewalk names are one line. The chip is not shrunk into the diamond,
-	# so these sizes are the on-screen sizes after the canvas stretch (about half).
-	var name_size := 46 if big else 22
-	var cost_size := 38 if big else 28
-	var margin_x := 8 if big else 15
-	var margin_y := 4 if big else 8
+	if on_ground:
+		cairo = _bold_variation(cairo)
+		inter = _bold_variation(inter)
+	# Stage 1 sizes are replaced each frame by the diamond fit. These are the
+	# other pads' sizes, and a fallback before the first fit.
+	var name_size := 22
+	var cost_size := 28
+	if on_ground:
+		name_size = 20
+		cost_size = 18
+	var margin_x := 2 if on_ground else 15
+	var margin_y := 0 if on_ground else 8
 	UIStyle.style_label(_cost_label, inter, cost_size, UIStyle.INK, false)
 	UIStyle.style_label(_pad_label, cairo, name_size, UIStyle.INK, false)
-	_pad_label.add_theme_constant_override("line_spacing", -2 if big else -4)
-	_pad_label.autowrap_mode = TextServer.AUTOWRAP_OFF if big else TextServer.AUTOWRAP_WORD_SMART
-	_pad_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if big else TextServer.OVERRUN_TRIM_ELLIPSIS
-	_pad_label.max_lines_visible = 1 if big else 2
+	_pad_label.add_theme_constant_override("line_spacing", -2 if on_ground else -4)
+	_pad_label.autowrap_mode = TextServer.AUTOWRAP_OFF if on_ground else TextServer.AUTOWRAP_WORD_SMART
+	_pad_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if on_ground else TextServer.OVERRUN_TRIM_ELLIPSIS
+	_pad_label.max_lines_visible = 1 if on_ground else 2
 	_chip_margin.add_theme_constant_override("margin_left", margin_x)
 	_chip_margin.add_theme_constant_override("margin_right", margin_x)
 	_chip_margin.add_theme_constant_override("margin_top", margin_y)
 	_chip_margin.add_theme_constant_override("margin_bottom", margin_y)
-	_coin_icon.custom_minimum_size = Vector2(32, 32) if big else Vector2(34, 34)
-	_cost_chip.custom_minimum_size = Vector2.ZERO if big else Vector2(136, 60)
-	_chip_fill = 0.97 if big else CHIP_TILE_FILL_RATIO
+	var row := _chip_margin.get_node_or_null("VBox/HBox") as HBoxContainer
+	if row != null:
+		row.add_theme_constant_override("separation", 4 if on_ground else 8)
+	var stack := _chip_margin.get_node_or_null("VBox") as VBoxContainer
+	if stack != null:
+		stack.add_theme_constant_override("separation", 0 if on_ground else 1)
+	_coin_icon.custom_minimum_size = Vector2(40, 40) if on_ground else Vector2(34, 34)
+	_cost_chip.custom_minimum_size = Vector2.ZERO if on_ground else Vector2(136, 60)
+	_chip_fill = CHIP_TILE_FILL_RATIO
 
 
 func _refresh_label_text() -> void:
@@ -305,7 +394,7 @@ func _refresh_label_text() -> void:
 	var has_text: bool = not label_text.is_empty()
 	_pad_label.visible = has_text
 	if has_text:
-		var width_cap := 260.0 if _is_stage1_sidewalk_pad() else PAD_LABEL_MAX_WIDTH
+		var width_cap := 2000.0 if _is_stage1_sidewalk_pad() else PAD_LABEL_MAX_WIDTH
 		var target_w: float = width_cap
 		var font: Font = _pad_label.get_theme_font("font")
 		if font != null:
@@ -335,12 +424,17 @@ func _update_visuals() -> void:
 
 	_cost_label.text = Game.format_number(remaining)
 	_coin_icon.affordable = affordable
-	_cost_chip.add_theme_stylebox_override(
-		"panel",
-		_chip_style_affordable if affordable else _chip_style_poor
-	)
+	if _is_stage1_sidewalk_pad():
+		if _chip_style_ground == null:
+			_chip_style_ground = StyleBoxEmpty.new()
+		_cost_chip.add_theme_stylebox_override("panel", _chip_style_ground)
+	else:
+		_cost_chip.add_theme_stylebox_override(
+			"panel",
+			_chip_style_affordable if affordable else _chip_style_poor
+		)
 	# Stage 1 sidewalk names stay dark even before the player can pay, so the
-	# words remain readable on the grey plaque in the opening shot.
+	# words remain readable on the cream diamond in the opening shot.
 	var text_color: Color = UIStyle.INK if (affordable or _is_stage1_sidewalk_pad()) else UIStyle.GREY_INK
 	_cost_label.add_theme_color_override("font_color", text_color)
 	_pad_label.add_theme_color_override("font_color", text_color)

@@ -27,3 +27,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 021 | Stage 1 cart in front of the laundry shop | [021-stage1-cart-in-front-of-shop.md](021-stage1-cart-in-front-of-shop.md) | (this commit) |
 | 022 | Stage 1 wall-sign flower and sidewalk upgrades | [022-stage1-sign-flower-and-sidewalk-upgrades.md](022-stage1-sign-flower-and-sidewalk-upgrades.md) | (this commit) |
 | 023 | Stage 1 customer entry, exit, and larger upgrade names | [023-stage1-customer-entry-exit.md](023-stage1-customer-entry-exit.md) | (this commit) |
+| 024 | Stage 1 queue in front of the cart, readable upgrade names | [024-stage1-queue-in-front-and-bigger-names.md](024-stage1-queue-in-front-and-bigger-names.md) | (this commit) |

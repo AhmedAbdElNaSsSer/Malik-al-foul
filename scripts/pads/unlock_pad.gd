@@ -214,8 +214,16 @@ func _process(_delta: float) -> void:
 		else:
 			fit_scale = CHIP_SCALE_MIN
 
+	# The diamond fit above shrinks a larger font back down to the tile, so the
+	# glyphs never grow. Stage 1 sidewalk names stay at their font size (scale 1
+	# in layout pixels) and shift just enough to stay off the neighboring plaque.
+	var nudge := Vector2.ZERO
+	if _is_stage1_sidewalk_pad():
+		fit_scale = 1.0
+		nudge = _stage1_label_nudge()
+
 	_chip_root.pivot_offset = half_block
-	_chip_root.position = screen_center - half_block
+	_chip_root.position = screen_center - half_block + nudge
 	_chip_root.scale = Vector2(fit_scale, fit_scale)
 
 
@@ -237,9 +245,6 @@ func _setup_chip_ui() -> void:
 	_chip_style_poor = UIStyle.make_plaque_style(UIStyle.GREY_FILL, UIStyle.GREY_INK, 24, 3, 1, 2)
 
 	_apply_label_metrics()
-	_pad_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_pad_label.max_lines_visible = 2
-	_pad_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_refresh_label_text()
 
 
@@ -251,37 +256,44 @@ func _is_stage1_sidewalk_pad() -> bool:
 	)
 
 
+func _stage1_label_nudge() -> Vector2:
+	# Layout pixels. The 1080 canvas is drawn at half size on the 540 window,
+	# so 20 layout pixels is about 10 screenshot pixels.
+	# Production sits just above capacity; push them apart along the screen.
+	if pad_id == "upgrade_production_speed":
+		return Vector2(-18.0, -36.0)
+	if pad_id == "upgrade_capacity":
+		return Vector2(22.0, 40.0)
+	if pad_id == "upgrade_bakery_speed":
+		return Vector2(-16.0, 28.0)
+	return Vector2.ZERO
+
+
 func _apply_label_metrics() -> void:
 	if _pad_label == null or _fonts.is_empty():
 		return
 	var big := _is_stage1_sidewalk_pad()
 	var cairo: Font = _fonts.get("cairo")
 	var inter: Font = _fonts.get("inter")
-	var name_size := 34 if big else 22
-	var cost_size := 30 if big else 28
-	var margin_x := 4 if big else 15
-	var margin_y := 2 if big else 8
+	# Stage 1 sidewalk names are one line. The chip is not shrunk into the diamond,
+	# so these sizes are the on-screen sizes after the canvas stretch (about half).
+	var name_size := 46 if big else 22
+	var cost_size := 38 if big else 28
+	var margin_x := 8 if big else 15
+	var margin_y := 4 if big else 8
 	UIStyle.style_label(_cost_label, inter, cost_size, UIStyle.INK, false)
 	UIStyle.style_label(_pad_label, cairo, name_size, UIStyle.INK, false)
-	_pad_label.add_theme_constant_override("line_spacing", -6 if big else -4)
+	_pad_label.add_theme_constant_override("line_spacing", -2 if big else -4)
 	_pad_label.autowrap_mode = TextServer.AUTOWRAP_OFF if big else TextServer.AUTOWRAP_WORD_SMART
 	_pad_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if big else TextServer.OVERRUN_TRIM_ELLIPSIS
-	_pad_label.max_lines_visible = 2
+	_pad_label.max_lines_visible = 1 if big else 2
 	_chip_margin.add_theme_constant_override("margin_left", margin_x)
 	_chip_margin.add_theme_constant_override("margin_right", margin_x)
 	_chip_margin.add_theme_constant_override("margin_top", margin_y)
 	_chip_margin.add_theme_constant_override("margin_bottom", margin_y)
-	_coin_icon.custom_minimum_size = Vector2(22, 22) if big else Vector2(34, 34)
+	_coin_icon.custom_minimum_size = Vector2(32, 32) if big else Vector2(34, 34)
+	_cost_chip.custom_minimum_size = Vector2.ZERO if big else Vector2(136, 60)
 	_chip_fill = 0.97 if big else CHIP_TILE_FILL_RATIO
-
-
-func _display_label(label_text: String) -> String:
-	if not _is_stage1_sidewalk_pad() or label_text.contains("\n") or label_text.contains("("):
-		return label_text
-	var parts := label_text.split(" ", false)
-	if parts.size() == 2:
-		return "%s\n%s" % [parts[0], parts[1]]
-	return label_text
 
 
 func _refresh_label_text() -> void:
@@ -289,7 +301,6 @@ func _refresh_label_text() -> void:
 	var req_text: String = Game.get_pad_requirement_text(pad_id)
 	if not req_text.is_empty():
 		label_text = "%s (%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
-	label_text = _display_label(label_text)
 	_pad_label.text = label_text
 	var has_text: bool = not label_text.is_empty()
 	_pad_label.visible = has_text
@@ -328,7 +339,9 @@ func _update_visuals() -> void:
 		"panel",
 		_chip_style_affordable if affordable else _chip_style_poor
 	)
-	var text_color: Color = UIStyle.INK if affordable else UIStyle.GREY_INK
+	# Stage 1 sidewalk names stay dark even before the player can pay, so the
+	# words remain readable on the grey plaque in the opening shot.
+	var text_color: Color = UIStyle.INK if (affordable or _is_stage1_sidewalk_pad()) else UIStyle.GREY_INK
 	_cost_label.add_theme_color_override("font_color", text_color)
 	_pad_label.add_theme_color_override("font_color", text_color)
 	_chip_root.reset_size()

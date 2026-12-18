@@ -185,12 +185,12 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 
 static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
-	# Queue filed on the inward sidewalk line, front nearest the cart.
-	# The old row sat across the cart front, street-side of the stall.
+	# Customers buy while standing on the sidewalk directly in front of the cart.
+	# They still walk in from the lower-left curb and leave along the outward sidewalk.
 	var counter_slots: Array[Vector3] = [
-		Vector3(-1.61, 0, 0.44),
-		Vector3(-3.62, 0, 0.86),
-		Vector3(-5.62, 0, 1.29),
+		Vector3(-1.15, 0, 2.42),
+		Vector3(-0.26, 0, 3.45),
+		Vector3(0.65, 0, 4.46),
 	]
 	# Bakery on the lower-left sidewalk. Capacity, then the stage transform, share the
 	# right curb diamond. Taameya has its own sidewalk pad beside the tuk-tuk.
@@ -247,9 +247,9 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"taameya_standing": Vector3(0.55, 0, 5.40),
 		"trash_pos": Vector3(-5.79, 0, -1.65),
 		"counter_slots": counter_slots,
-		"counter_serve_spot": Vector3(-1.20, 0, 1.58),
+		"counter_serve_spot": Vector3(-1.65, 0, 2.22),
 		"counter_serve_radius": 1.35,
-		"counter_yaw": 2.36,
+		"counter_yaw": -2.84,
 		"waiting_area_center": counter_slots[0],
 		"table_approach": Vector3(-2.4, 0, 2.75),
 		"table_wait_spot": Vector3(-2.5, 0, 3.5),

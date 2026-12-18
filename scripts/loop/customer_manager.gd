@@ -48,7 +48,7 @@ var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
 var _entry_path: Array[Vector3] = []
 var _exit_path: Array[Vector3] = []
-var _sidewalk_payment: Vector3 = Vector3(-1.15, 0.14, 2.42)
+var _sidewalk_payment: Vector3
 var _table_wait_spot: Vector3 = DEFAULT_TABLE_WAIT_SPOT
 var _table_approach: Vector3 = DEFAULT_TABLE_APPROACH
 
@@ -179,10 +179,7 @@ func _spawn_one_from_pool() -> void:
 			c.set_physics_process(true)
 			_active_customers.append(c)
 			var start := _street_entry
-			if _stage_num == 1:
-				# Stay on the inward arrow. A sideways offset reads as a side entrance.
-				start += _stage1_entry_back(_rng.randf_range(0.0, 0.55))
-			else:
+			if _stage_num != 1:
 				start += Vector3(_rng.randf_range(-0.4, 0.4), 0.0, _rng.randf_range(-0.3, 0.3))
 			_enqueue_customer(c, false, start, false)
 			return
@@ -244,7 +241,7 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_street_exit = layout.get("street_exit", DEFAULT_STREET_EXIT)
 	_entry_path = _copy_points(layout.get("entry_path", []))
 	_exit_path = _copy_points(layout.get("exit_path", []))
-	_sidewalk_payment = layout.get("sidewalk_payment", _sidewalk_payment)
+	_sidewalk_payment = layout.get("sidewalk_payment", _counter_slots[0] + Vector3.UP * 0.14)
 	_table_approach = layout.get("table_approach", DEFAULT_TABLE_APPROACH)
 	_table_wait_spot = layout.get("table_wait_spot", DEFAULT_TABLE_WAIT_SPOT)
 
@@ -346,6 +343,10 @@ func _reset_active_customers() -> void:
 		_stool_occupants[i] = null
 
 	var initial_active: int = mini(2, _active_pool_count)
+	if _stage_num == 1:
+		# Space arrivals in time so every buyer starts at the very same curb.
+		initial_active = 1
+		_spawn_timer = 0.5
 	for i in _pool.size():
 		var c := _pool[i]
 		if i < initial_active:
@@ -359,9 +360,7 @@ func _reset_active_customers() -> void:
 	for i in _active_customers.size():
 		var c := _active_customers[i]
 		if _stage_num == 1:
-			# The opening customers walk up from the bottom curb. None starts on a queue slot.
-			var back := 0.0 if i == 0 else 0.75
-			_enqueue_customer(c, false, _street_entry + _stage1_entry_back(back), i == 0)
+			_enqueue_customer(c, false, _street_entry, true)
 		elif i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
 		else:
@@ -502,12 +501,6 @@ func _copy_points(raw: Variant) -> Array[Vector3]:
 	return out
 
 
-func _stage1_entry_back(meters: float) -> Vector3:
-	# Stage 1 camera azimuth is -45°, so the street lies at the bottom of the view.
-	# Stepping back along that axis keeps the file on the arrow instead of the left curb.
-	return Vector3(-0.7071, 0.0, 0.7071) * meters
-
-
 func _stage1_approach(slot_pos: Vector3) -> Array[Vector3]:
 	var path: Array[Vector3] = []
 	var front := _counter_slots[0]
@@ -533,20 +526,6 @@ func _slot_yaw(slot_pos: Vector3) -> float:
 	if not _face_cart:
 		return _counter_yaw
 	return atan2(_cart_pos.x - slot_pos.x, _cart_pos.z - slot_pos.z)
-
-
-func _stage1_cash_pos_for(c: CustomerScript) -> Vector3:
-	# Notes stay on the sidewalk in front of the cart, on the tile where this
-	# customer stood. A short step toward the cart keeps the stack off their
-	# feet and off the next person in line.
-	var p := c.global_position
-	var to_cart := Vector3(_cart_pos.x - p.x, 0.0, _cart_pos.z - p.z)
-	if to_cart.length_squared() < 0.01:
-		to_cart = Vector3(1.0, 0.0, 0.0)
-	else:
-		to_cart = to_cart.normalized()
-	var drop := p + to_cart * 0.48
-	return Vector3(drop.x, 0.14, drop.z)
 
 
 func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
@@ -591,7 +570,7 @@ func _on_customer_order_served(customer: Node3D, _amount: int) -> void:
 		_refresh_counter_queue()
 
 	if _stage_num == 1:
-		c.leave_dropping_cash(_stage1_exit_path(), _stage1_cash_pos_for(c))
+		c.leave_dropping_cash(_stage1_exit_path(), _sidewalk_payment)
 		return
 
 	var free_stool := _find_free_stool()

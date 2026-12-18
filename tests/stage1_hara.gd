@@ -26,6 +26,13 @@ func _wait_frames(count: int) -> void:
 		await physics_frame
 
 
+func _phone_point(cam: Camera3D, pos: Vector3) -> Vector2:
+	# The orthographic camera keeps height. Compare against the 478x1024 reference
+	# even when the headless viewport has a wider aspect ratio.
+	var size := root.get_visible_rect().size
+	return (cam.unproject_position(pos) - size * 0.5) * (1024.0 / size.y) + Vector2(239, 512)
+
+
 func _visit(point: Vector3, zone: String, frames: int) -> void:
 	_check(not player.test_move(player.global_transform, point - player.global_position), zone + " walkable path")
 	player.global_position = point
@@ -49,19 +56,31 @@ func _run() -> void:
 	var customers: Node = loop.get_customer_manager()
 	var cart: Node = loop.get_cooking()
 	var pads: Array = get_first_node_in_group("pad_manager").get_pads()
-	await _wait_frames(180)
+	_check(ProjectSettings.get_setting("display/window/handheld/orientation") == DisplayServer.SCREEN_PORTRAIT, "fixed portrait, no sensor")
+	await _wait_frames(2)
+	var cam := root.get_camera_3d()
+	var first: Node3D = customers.get_customers()[0]
+	_check(_phone_point(cam, first.global_position).distance_to(Vector2(51, 740)) < 10, "entry at bottom-left curb")
+	await _wait_frames(88)
+	_check(_phone_point(cam, first.global_position).distance_to(Vector2(166, 656)) < 25, "walk up the inward lane")
+	await _wait_frames(90)
 	_check(player.global_position.is_equal_approx(layout.player_spawn), "player spawn")
 	_check(customers.get_active_customer_count() == 3, "three customers in service")
 	_check(customers.get_total_stool_count() == 0 and layout.tables.is_empty(), "queue only, no eat stools")
 	_check(pads[0].visible and pads[1].visible and pads[2].visible and not pads[3].visible, "three sidewalk pads")
-	var cam := root.get_camera_3d()
 	_check(cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.size, 22.6), "orthographic framing")
 	var front: Node = customers.get_front_customer()
 	_check(front != null, "front customer waiting")
 	if front != null:
+		_check(_phone_point(cam, front.global_position).distance_to(Vector2(267, 590)) < 12, "front at arrow tip by the cart")
 		var face := atan2(layout.cart_pos.x - front.global_position.x, layout.cart_pos.z - front.global_position.z)
 		_check(absf(wrapf(front.rotation.y - face, -PI, PI)) < 0.45, "front customer faces the cart")
 	await _visit(loop.get_bakery().get_standing_spot(), "bakery", 110)
+	var last := _phone_point(cam, first.global_position)
+	for follower in customers.get_customers().slice(1):
+		var point := _phone_point(cam, follower.global_position)
+		_check(point.x < last.x and point.y > last.y, "queue extends down-left away from the fryer")
+		last = point
 	_check(player.get_stack_count("bread") > 0, "pickup at bakery counter")
 	var aisle := Vector3(-3.24, 0, 0.83)
 	_check(not player.test_move(player.global_transform, aisle - player.global_position), "exit bakery past cart wheel")
@@ -74,17 +93,24 @@ func _run() -> void:
 	_check(cart.get_output_count() > 0, "cart assembles sandwiches")
 	await _visit(cart.get_output_tray_spot(), "output_tray", 220)
 	_check(player.get_stack_count("sandwich") > 0, "tray pickup")
+	var exits: Array[Vector2] = []
+	front.exited_street.connect(func(buyer): exits.append(_phone_point(cam, buyer.global_position)), CONNECT_ONE_SHOT)
 	await _visit(customers.get_counter_serve_spot(), "counter_serve", 100)
 	_check(front.get_remaining_qty() == 0, "front order served")
+	var outbound := _phone_point(cam, front.global_position)
+	_check(outbound.x > 225 and outbound.y > 635, "served customer walks down the outward lane")
 	await _wait_frames(260)
 	_check(customers.get_front_customer() != front, "queue advances")
 	_check(front.get_state_name() != "SITTING_EATING", "served customer does not stop to eat")
 	# Money is left on the standing tile in front of the cart. The player is already
 	# beside that tile, so it is collected without walking to the old lower sidewalk point.
 	var stood: Vector3 = layout.sidewalk_payment
+	_check(stood.distance_to(customers.get_counter_spot()) < 0.45, "cash stays on the front tile")
 	_check(player.global_position.distance_to(Vector3(stood.x, player.global_position.y, stood.z)) < 1.8, "still beside the standing place")
 	await _wait_frames(20)
 	_check(game.cash > 0, "payment collected where the customer stood")
+	await _wait_frames(180)
+	_check(not exits.is_empty() and exits[0].y > 1090, "buyer leaves below the bottom of the screen")
 	game.add_cash(1000)
 	var configs: Array = game.get_stage_pads(1)
 	for i in 4:

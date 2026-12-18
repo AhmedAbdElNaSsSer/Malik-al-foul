@@ -247,8 +247,12 @@ func set_counter_slot(slot_idx: int, slot_pos: Vector3, face_yaw: float) -> void
 	if _state == State.WAITING_AT_COUNTER or _state == State.WALKING_TO_COUNTER:
 		var dist := Vector2(slot_pos.x - global_position.x, slot_pos.z - global_position.z).length()
 		if dist > 0.12:
-			_waypoints = [slot_pos]
-			_waypoint_idx = 0
+			if _street_service and _state == State.WALKING_TO_COUNTER and not _waypoints.is_empty():
+				# Advancing the line must not skip the rest of the curb approach.
+				_waypoints[-1] = slot_pos
+			else:
+				_waypoints = [slot_pos]
+				_waypoint_idx = 0
 			_state = State.WALKING_TO_COUNTER
 		else:
 			global_position = slot_pos

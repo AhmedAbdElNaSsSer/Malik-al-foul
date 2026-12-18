@@ -185,14 +185,17 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 
 static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
-	# Customers buy while standing at the end of the inward arrow, on the sidewalk
-	# in front of the cart. They walk in from the bottom-left curb and leave along
-	# the outward arrow. Cash stays on the front standing tile, not further down the sidewalk.
+	# At -45° the screen axes follow x+z (right) and z-x (down).
+	# Keep the queue in single file on the approach, not across it toward the fryer.
+	var curb := Vector3(-7.50, 0, 1.62)
+	var approach := Vector3(-4.35, 0, 1.68)
+	var front := Vector3(0.32, 0, 0.45)
+	var back := front.direction_to(approach) * 1.35
 	var counter_slots: Array[Vector3] = [
-		Vector3(-1.15, 0, 2.42),
-		Vector3(-0.26, 0, 3.45),
-		Vector3(0.65, 0, 4.46),
+		front, front + back, front + back * 2.0,
 	]
+	# Continue beyond the curb until even the customer's head is below the frame.
+	var street_exit := Vector3(-19.5, 0, 13.5)
 	var cart_pos := Vector3(2.45, 0, 0.96)
 	# Bakery on the lower-left sidewalk. Capacity, then the stage transform, share the
 	# right curb diamond. Taameya has its own sidewalk pad beside the tuk-tuk.
@@ -249,7 +252,7 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"taameya_standing": Vector3(0.55, 0, 5.40),
 		"trash_pos": Vector3(-5.79, 0, -1.65),
 		"counter_slots": counter_slots,
-		"counter_serve_spot": Vector3(-1.65, 0, 2.22),
+		"counter_serve_spot": Vector3(-0.30, 0, -0.30),
 		"counter_serve_radius": 1.35,
 		# Nose toward the cart. Character faces local +Z.
 		"counter_yaw": atan2(cart_pos.x - counter_slots[0].x, cart_pos.z - counter_slots[0].z),
@@ -257,23 +260,19 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"table_approach": Vector3(-2.4, 0, 2.75),
 		"table_wait_spot": Vector3(-2.5, 0, 3.5),
 		"tables": [],
-		"entry_path": [
-			Vector3(-6.88, 0, 4.52),
-			Vector3(-4.59, 0, 3.68),
-		],
+		"entry_path": [approach],
 		"exit_path": [
-			Vector3(-0.90, 0, 2.20),
-			Vector3(-2.40, 0, 2.98),
-			Vector3(-3.55, 0, 3.35),
-			Vector3(-4.65, 0, 3.58),
-			Vector3(-6.75, 0, 4.12),
-			Vector3(-8.70, 0, 4.72),
+			Vector3(-0.32, 0, 2.42),
+			Vector3(-4.95, 0, 3.65),
+			Vector3(-6.20, 0, 5.20),
+			street_exit,
 		],
-		"sidewalk_payment": Vector3(counter_slots[0].x, 0.14, counter_slots[0].z),
+		# Same standing tile, clear of the next buyer's feet.
+		"sidewalk_payment": front + Vector3(0.05, 0.14, 0.40),
 		"extra_stations": extra_stations,
 		"pad_positions": pad_positions,
-		"street_entry": Vector3(-6.88, 0, 4.52),
-		"street_exit": Vector3(-8.70, 0, 4.72),
+		"street_entry": curb,
+		"street_exit": street_exit,
 		"sign_cart": str(signs["cart"]),
 		"sign_street": str(signs["street"]),
 		"sign_sub": str(signs["sub"]),

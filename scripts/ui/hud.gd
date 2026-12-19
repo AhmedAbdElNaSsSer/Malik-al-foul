@@ -11,6 +11,8 @@ const UpgradesDrawerScript := preload("res://scripts/ui/upgrades_drawer.gd")
 const DailyGoalsDrawerScript := preload("res://scripts/ui/daily_goals_drawer.gd")
 const BranchMapDrawerScript := preload("res://scripts/ui/branch_map_drawer.gd")
 const OfflineModalScript := preload("res://scripts/ui/offline_modal.gd")
+const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
+const MenuIconScript := preload("res://scripts/ui/menu_icon.gd")
 
 const FLOAT_POOL_SIZE := 6
 
@@ -91,11 +93,16 @@ var _upgrades_drawer: Control
 var _daily_goals_drawer: Control
 var _branch_map_drawer: Control
 var _offline_modal: Control
+var _pause_menu: Control
+var _menu_button: Button
+var _menu_icon: Control
 var _branch_badge_accum: float = 0.0
 
 
 func _ready() -> void:
 	_root.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	if not is_in_group("hud"):
+		add_to_group("hud")
 	_fonts = UIStyle.get_fonts()
 	_setup_styles()
 	_setup_floating_pool()
@@ -103,6 +110,7 @@ func _ready() -> void:
 	_setup_stage_feedback()
 	_setup_zoom_controls()
 	_setup_side_menu_and_drawers()
+	_setup_menu_button()
 
 	_last_cash = Game.cash
 	_refresh_stage()
@@ -119,6 +127,7 @@ func _ready() -> void:
 	Game.rush_hour_changed.connect(_on_rush_hour_changed)
 	Game.daily_goals_updated.connect(_on_daily_goals_updated)
 	Game.prestige_completed.connect(_on_prestige_completed)
+	Game.new_game_started.connect(_on_new_game_started)
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
 
 	if Game.is_rush_hour_active():
@@ -246,6 +255,67 @@ func get_branch_map_drawer() -> Control:
 
 func get_offline_modal() -> Control:
 	return _offline_modal
+
+
+func get_pause_menu() -> Control:
+	return _pause_menu
+
+
+func set_hud_visible(show_hud: bool) -> void:
+	## Hidden while the main menu overlay covers the live world.
+	if _root != null:
+		_root.visible = show_hud
+
+
+func open_pause_menu() -> void:
+	if _pause_menu == null or _pause_menu.visible:
+		return
+	close_all_modals()
+	Game.save_game()
+	_pause_menu.call("open_menu")
+
+
+func _setup_menu_button() -> void:
+	# Top-left corner: ☰ pauses, StageTag shifts right beside it.
+	_stage_tag.offset_left = 152.0
+	_stage_tag.offset_right = 482.0
+
+	_menu_button = Button.new()
+	_menu_button.name = "MenuButton"
+	_menu_button.focus_mode = Control.FOCUS_NONE
+	_menu_button.position = Vector2(44.0, 74.0)
+	_menu_button.size = Vector2(96.0, 88.0)
+	UIStyle.apply_button_styles(
+		_menu_button,
+		UIStyle.make_plaque_style(UIStyle.DARK_GREEN, UIStyle.CREAM, 20, 3, 2, 4),
+		UIStyle.make_plaque_style(UIStyle.TEAL, UIStyle.CREAM, 20, 3, 0, 1)
+	)
+	_root.add_child(_menu_button)
+	_menu_button.position = Vector2(44.0, 74.0)
+	_menu_button.size = Vector2(96.0, 88.0)
+
+	_menu_icon = MenuIconScript.new()
+	_menu_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_icon.position = Vector2(22.0, 18.0)
+	_menu_icon.size = Vector2(52.0, 52.0)
+	_menu_button.add_child(_menu_icon)
+	_menu_button.pressed.connect(_on_menu_button_pressed)
+
+	if _joystick != null and _joystick.has_method("register_blocked_control"):
+		_joystick.call("register_blocked_control", _menu_button)
+
+	_pause_menu = PauseMenuScript.new()
+	_pause_menu.name = "PauseMenu"
+	register_modal_drawer(_pause_menu)
+
+
+func _on_menu_button_pressed() -> void:
+	if _pause_menu == null:
+		return
+	if _pause_menu.visible:
+		_pause_menu.call("close_menu")
+	else:
+		open_pause_menu()
 
 
 func _connect_world_signals() -> void:
@@ -529,6 +599,12 @@ func _setup_stage_feedback() -> void:
 	_arrival.add_child(_arrival_text)
 
 
+func _on_new_game_started() -> void:
+	## New Game resets straight to Stage 1; show its opening arrival line.
+	close_all_modals()
+	_show_arrival_text(str(Game.get_stage_config(Game.current_stage).get("arrival_text", "")))
+
+
 func _show_arrival(stage: int, transformed: bool) -> void:
 	if _arrival_tween:
 		_arrival_tween.kill()
@@ -537,9 +613,16 @@ func _show_arrival(stage: int, transformed: bool) -> void:
 	_last_stage = stage
 	if not advanced:
 		return
-	_arrival_text.text = Game.get_stage_config(stage).get("arrival_text", "")
-	if _arrival_text.text.is_empty():
+	_show_arrival_text(str(Game.get_stage_config(stage).get("arrival_text", "")))
+
+
+func _show_arrival_text(text: String) -> void:
+	if _arrival_tween:
+		_arrival_tween.kill()
+	_arrival.hide()
+	if text.is_empty():
 		return
+	_arrival_text.text = text
 	_arrival.offset_bottom = _arrival.offset_top
 	_arrival.modulate.a = 0.0
 	_arrival.show()

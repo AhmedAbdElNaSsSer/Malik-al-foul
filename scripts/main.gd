@@ -1,12 +1,17 @@
 extends Node3D
 
 ## Root scene controller for Stage 1 ("ملك الفول").
-## Configures high-refresh mobile frame pacing and keep-screen-on behavior.
+## Configures high-refresh mobile frame pacing and keep-screen-on behavior,
+## and shows the main menu overlay above the live world at boot.
+
+@onready var _main_menu: CanvasLayer = $MainMenu
 
 
 func _ready() -> void:
 	Engine.max_fps = 120
 	DisplayServer.screen_set_keep_on(true)
+	if _main_menu != null and _main_menu.has_method("open_menu"):
+		_main_menu.call_deferred("open_menu")
 
 
 func _unhandled_input(event: InputEvent) -> void:

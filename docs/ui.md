@@ -5,10 +5,12 @@ All UI scripts are in `scripts/ui/`. Shared palette, fonts and StyleBox builders
 ## HUD (`hud.gd`, `scenes/ui/hud.tscn`)
 
 - Top banner `StageProgressPanel`: full-width stage progress bar (`StageProgressBar`), percentage (`StageProgressPctLabel`), and Arabic status/missing line (`StageProgressMissingLabel`, «ناقص: ...» or «جاهز: افتح المرحلة الجديدة»), driven by `Game.get_stage_progress_info()` and throttled at `PROGRESS_REFRESH_INTERVAL = 0.20` s.
-- Top-left `StageTag` (stage name + number), top-right `Wallet` (cash, `Game.format_number`), top-center `StackBadge` (carried count / capacity).
+- Top-left: ☰ `MenuButton` (procedural `menu_icon.gd`) opening the pause modal, with `StageTag` beside it (stage name + number). Top-right `Wallet` (cash, `Game.format_number`), top-center `StackBadge` (carried count / capacity).
+- Stage arrival banner (`_show_arrival` / `_show_arrival_text`): reads `arrival_text` from the stage config in `data/economy.json`. It shows when advancing to the next stage and on New Game (`Game.new_game_started`) for the current stage (Stage 1 has its own opening line). Non-blocking, RTL, fades after 3.5 s.
+- Main menu overlay (`scenes/main_menu.tscn`, `scripts/main_menu.gd`, `CanvasLayer` layer 2) sits above the live 3D world; `HUD.set_hud_visible()` hides the HUD root while the menu is open.
 - Core station clusters (`Game.get_ground_pad_clusters()`: `bakery`, `taameya`, `cart`) are bought on ground upgrade pads (`unlock_pad.gd`); all other upgrades, stations, conveyors, helpers and decor are bought in `UpgradesDrawer` (`upgrades_drawer.gd`).
 - `FloatingLayer`: pooled floating cash labels (`FLOAT_POOL_SIZE = 6`).
-- Right side: ☰ `MenuButton` (`menu_icon.gd`) opening the pause sheet; below it `SideMenu` with `upgrades` «ترقيات» (`UpgradesBtn`), `daily_goals` «مهام», `branches` «فروع», `character` «شخصيتي».
+- Top-left: ☰ `MenuButton` (`menu_icon.gd`) opening the pause modal; right side `SideMenu` with `upgrades` «ترقيات» (`SideBtn_upgrades`), `daily_goals` «مهام», `branches` «فروع» (`BranchesBtn`).
 - Player name plaque (`_setup_player_name_plaque`), rush hour banner (`_setup_rush_banner`), zoom buttons (`_setup_zoom_controls`).
 - HUD refresh is throttled (`UI_REFRESH_INTERVAL = 0.12`).
 - Modal drawers are registered with `register_modal_drawer()`; `close_all_modals()` and `is_any_modal_open()` manage them. Drawers use `SmoothScrollContainer` for touch scrolling.
@@ -25,19 +27,23 @@ All UI scripts are in `scripts/ui/`. Shared palette, fonts and StyleBox builders
 | Character «شخصيتي» | `character_drawer.gd` | Name, character, skin, outfit |
 | Offline earnings | `offline_modal.gd` | Opens on `offline_earnings_ready` |
 
-## ☰ pause sheet (`pause_sheet.gd`)
+## ☰ pause modal (`scripts/ui/pause_menu.gd`)
 
-Opened by `HUD.open_pause_sheet()`, which closes drawers, blocks joystick input and pauses the tree. Items: «كمّل اللعب» (resume), «الإعدادات» with «الصوت» and «الموسيقى» toggles (`Game.set_sound_enabled`, `Game.set_music_enabled`, stored in `user://settings.json`), «الحقوق» (credits), «القائمة الرئيسية» (calls `Game.save_game()` first; if saving fails it shows an error with retry / leave-without-saving options).
+Built by the HUD (`_setup_menu_button`, `register_modal_drawer`) as `PauseMenu` in `ModalsLayer` with `PROCESS_MODE_ALWAYS`. Opened by the HUD ☰ `MenuButton` (`HUD.open_pause_menu()`): it closes drawers, saves the game, blocks joystick input (`set_input_blocked(true)` resets touch state) and pauses the tree. Items: «متابعة اللعب» (resume), «القائمة الرئيسية» (closes, saves, opens the main menu overlay via the `main_menu` group), «لعبة جديدة» (same reset confirmation as the main menu before `Game.start_new_game()`), and a sound toggle (`Game.toggle_sound()`, master bus mute, stored in `user://settings.json`). `close_drawer()` aliases `close_menu()` so `HUD.close_all_modals()` unpauses correctly.
 
-## Main menu (`main_menu_overlay.gd`)
+## Main menu (`scenes/main_menu.tscn`, `scripts/main_menu.gd`)
 
-Shown at launch unless skipped (see [Architecture](architecture.md)). Uses the app icon art with the title «ملك الفول».
+`MainMenu` is a `CanvasLayer` (layer 2) instanced in `scenes/main.tscn`; `main.gd` opens it deferred at boot, above the live 3D world with a warm gradient backdrop (`MenuBackdrop`). Its `Root` control is in groups `ui_modal` and `main_menu`. Built in code with `UIStyle`, `scripts/ui/menu_widgets.gd` (`build_modal`, `style_button`, `make_text_button`, `make_icon_button`), procedural icons (`gear_icon.gd`, `speaker_icon.gd`, `play_icon.gd`, `star_icon.gd`, `coin_icon.gd`) and `scripts/ui/confirm_dialog.gd`.
 
-- «كمل» is visible only when `Game.inspect_save_file()` is valid; emits `continue_requested` -> `HUD._on_main_menu_continue()` -> `Game.load_game(true)`.
-- «لعبة جديدة» emits `new_game_requested`; if a valid save exists it first shows a reset confirmation («لعبة جديدة؟», «امسح وابدأ من جديد» / «إلغاء»). Then `Game.start_new_game(true)`.
-- «الإعدادات» and «الحقوق» buttons.
-- Save summary line: «آخر حفظ: المرحلة N · name · cash».
-- Returning from the pause sheet uses `HUD.open_main_menu()`.
+- Layout (1080x1920 canvas): top bar with settings/info gear, sound mute toggle, and cream cash pill (`Game.format_number(Game.cash)`, Latin digits) plus a brown saved-stage pill «المرحلة N»; centered teal/brown title plaque «ملك الفول» with a cream ribbon «فول وطعمية»; bottom stack with the green «استمرار اللعب» framed button carrying a cream stage pill «المرحلة N», and the gold «لعبة جديدة» button.
+- «استمرار اللعب» is enabled only when `Game.has_save()` (a parseable `user://save.json` with `current_stage`); otherwise it is disabled, its stage pill and the top stage pill are hidden. Pressing it closes the menu and resumes the already-loaded game state / current stage.
+- «لعبة جديدة»: if `Game.has_progress()` (save exists, or current stage/cash/progress non-zero) it opens `ConfirmDialog` («لعبة جديدة؟» + warning that progress resets to Stage 1, buttons «إلغاء» / «ابدأ من جديد»). Only on confirm does it close the menu and call `Game.start_new_game()` (`reset_save()`, `save_game()`, emits `new_game_started` so the HUD shows the Stage 1 arrival line). Without any progress it starts immediately.
+- Settings/Info modal: sound toggle («الصوت: مفتوح» / «الصوت: مقفول»), game title/tagline, current stage and cash, version, «تمام».
+- The menu closes before new game so the HUD arrival banner is visible.
+
+## Sound setting (`game.gd`)
+
+`Game.sound_enabled` (default true), `Game.set_sound_enabled()`, `Game.toggle_sound()` and `sound_changed(enabled)`. Persisted in `user://settings.json` (`SETTINGS_PATH`, outside the save so `reset_save()` keeps the preference); applied with `AudioServer.set_bus_mute` on the Master bus. Existing saves are unchanged.
 
 ## Credits (`credits_overlay.gd`)
 

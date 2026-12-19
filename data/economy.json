@@ -60,6 +60,7 @@
     {
       "number": 1,
       "name": "عربية الفول",
+      "arrival_text": "أهلًا بيك يا معلم! نوّرت الحارة، يلا نبدأ الفول من الأول",
       "target_minutes": 15,
       "income_rate_k": 1.0,
       "growth_g": 1.35,

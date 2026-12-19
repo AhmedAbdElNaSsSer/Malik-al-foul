@@ -44,3 +44,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 038 | Stage 4 reference polish and empty locked bays | [038-stage4-reference-polish.md](038-stage4-reference-polish.md) | (this commit) |
 | 039 | Stage 4 taameya counter | [039-stage4-taameya-counter.md](039-stage4-taameya-counter.md) | (this commit) |
 | 040 | Stage 5 popular restaurant | [040-stage5-popular-restaurant.md](040-stage5-popular-restaurant.md) | (this commit) |
+| 041 | Main menu overlay, HUD ☰ pause modal, sound toggle, Stage 1 arrival line | [041-main-menu.md](041-main-menu.md) | (this commit) |

@@ -16,9 +16,12 @@ signal rush_hour_changed(active: bool, remaining_sec: float, multiplier: float)
 signal daily_goals_updated()
 signal offline_earnings_ready(amount: int, elapsed_sec: int)
 signal prestige_completed(generation: int, multiplier: float)
+signal sound_changed(enabled: bool)
+signal new_game_started()
 
 const ECONOMY_PATH := "res://data/economy.json"
 const SAVE_PATH := "user://save.json"
+const SETTINGS_PATH := "user://settings.json"
 
 const CORE_STATIONS := ["bakery", "taameya", "assembly", "counter", "tables"]
 const PLAYER_TRACK_IDS := ["capacity", "bakery_speed", "production_speed", "speed", "collect_radius", "more_customers", "tool_power"]
@@ -107,6 +110,7 @@ var _rush_cooldown: float = RUSH_COOLDOWN_SEC
 
 var _pending_offline_cash: int = 0
 var _pending_offline_elapsed: int = 0
+var sound_enabled: bool = true
 var _branch_passive_cash: Dictionary = {}
 var _branch_tick_accum: float = 0.0
 
@@ -119,6 +123,8 @@ func _ready() -> void:
 	_init_daily_goals_if_needed()
 	_recalculate_stats()
 	load_game()
+	_load_settings()
+	_apply_audio_settings()
 
 
 func _process(delta: float) -> void:
@@ -1202,6 +1208,67 @@ func reset_save() -> void:
 	cash_changed.emit(cash)
 	stack_changed.emit(_last_stack_kind, _last_stack_count, carry_capacity)
 	stage_changed.emit(current_stage, _stage_name, false)
+
+
+func has_save() -> bool:
+	## True when a parseable save with progress exists at SAVE_PATH.
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return false
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	return parsed is Dictionary and (parsed as Dictionary).has("current_stage")
+
+
+func has_progress() -> bool:
+	## True when starting a new game would discard something (saved or in memory).
+	return has_save() or current_stage > 1 or max_stage_unlocked > 1 or cash > 0 or prestige_count > 0 or decor_tokens > 0
+
+
+func start_new_game() -> void:
+	## Resets progress to Stage 1, writes the fresh save and announces the new game
+	## so the HUD can show the Stage 1 arrival line.
+	reset_save()
+	save_game()
+	new_game_started.emit()
+
+
+func set_sound_enabled(enabled: bool) -> void:
+	if sound_enabled == enabled:
+		return
+	sound_enabled = enabled
+	_apply_audio_settings()
+	_save_settings()
+	sound_changed.emit(sound_enabled)
+
+
+func toggle_sound() -> bool:
+	set_sound_enabled(not sound_enabled)
+	return sound_enabled
+
+
+func _apply_audio_settings() -> void:
+	var master := AudioServer.get_bus_index("Master")
+	if master >= 0:
+		AudioServer.set_bus_mute(master, not sound_enabled)
+
+
+func _load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var file := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if parsed is Dictionary:
+		sound_enabled = bool((parsed as Dictionary).get("sound_enabled", true))
+
+
+func _save_settings() -> void:
+	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"sound_enabled": sound_enabled}))
 
 
 static func format_number(value: int) -> String:

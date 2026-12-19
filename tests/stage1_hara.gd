@@ -262,6 +262,11 @@ func _run() -> void:
 	_check(loop.get_active_zone_id() != "station_egg" and not loop.get_extra_station("egg").get_node("FloorRing").is_visible_in_tree(), "Stage 4: arriving at the entrance does not trigger egg pickup")
 	var fryer_approach := Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.24))
 	_check(not player.test_move(fryer_approach, Vector3(4.39, 0, 0)), "open aisle from kitchen to potato fryer")
+	var before_pickup: int = player.get_stack_count("taameya")
+	await _visit(indoor.taameya_standing, "taameya_fryer", 12)
+	var sizzle := loop.get_taameya().get_node("SizzleBatch") as MeshInstance3D
+	_check(sizzle.is_visible_in_tree() and sizzle.mesh != null and player.get_stack_count("taameya") > before_pickup, "Stage 4: live patties and pickup at the steel counter")
+	_check(player.test_move(player.global_transform, indoor.taameya_pos - player.global_position), "Stage 4: taameya counter blocks entry")
 	for kind in ["potato", "egg"]:
 		var pickup_spot: Vector3 = indoor.extra_stations[kind].standing
 		player.global_position = pickup_spot

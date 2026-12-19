@@ -4,7 +4,8 @@ extends SceneTree
 var _bakery_boy := OS.get_cmdline_user_args().has("--bakery-boy")
 var _all_stages := OS.get_cmdline_user_args().has("--stage-progress")
 var _bread_sync := OS.get_cmdline_user_args().has("--bread-sync")
-var _neighborhood := OS.get_cmdline_user_args().has("--neighborhood")
+var _taameya_counter := OS.get_cmdline_user_args().has("--taameya-counter")
+var _neighborhood := _taameya_counter or OS.get_cmdline_user_args().has("--neighborhood")
 
 
 func _initialize() -> void:
@@ -19,7 +20,7 @@ func _shot(label: String, frames: int) -> void:
 	if _bread_sync:
 		prefix = "t036"
 	if _neighborhood:
-		prefix = "t038"
+		prefix = "t039" if _taameya_counter else "t038"
 	var path := "res://logs/captures/%s_%s.png" % [prefix, label]
 	var result := root.get_texture().get_image().save_png(path)
 	print(path, ": ", error_string(result))
@@ -130,7 +131,8 @@ func _capture_neighborhood(game: Node, hud: Node, drawer: Control) -> void:
 		await process_frame
 	while bakery.boost_from_manager():
 		pass
-	await _shot("stage_04_before", 1)
+	if not _taameya_counter:
+		await _shot("stage_04_before", 1)
 	drawer.open_drawer("player")
 	drawer.find_child("BuyStage_unlock_potato", true, false).pressed.emit()
 	for i in 60:
@@ -152,7 +154,7 @@ func _capture_neighborhood(game: Node, hud: Node, drawer: Control) -> void:
 			for loaf in 3:
 				bakery.boost_from_manager()
 			print("Stage 4: rack ", bakery.get_bread_count(), ", board ", boy.get_carry_count())
-			await _shot("stage_04_after", 1)
+			await _shot("stage_04_taameya" if _taameya_counter else "stage_04_after", 1)
 			return
 		await physics_frame
 	push_error("No loaded bakery trip")

@@ -377,33 +377,50 @@ func _frying_bays(layout: Dictionary) -> void:
 	_tile_wall("FryerSplash", -2.68, 0.57)
 	Tiles._add_vertical_quad(root, "FryerReturn", Vector3(5.35, 0.46, -1.39), Vector2(3.02, 0.92),
 			-PI / 2, _ceramic_tile(), Vector2(8, 2))
-	var pan: Vector3 = layout.taameya_pos
-	_disc(pan + Vector3.UP * 0.21, 0.59, 0.66, "#663e31", Basis.IDENTITY, 16)
-	metal.add_lathe([Vector2(0.44, 0.44), Vector2(0.70, 0.65), Vector2(0.79, 0.96),
-			Vector2(0.72, 0.96), Vector2(0.65, 0.74)], 24, Color("#373d40"), Transform3D(Basis.IDENTITY, pan))
-	_disc(pan + Vector3.UP * 0.88, 0.714, 0.047, "#cd8822", Basis.IDENTITY, 24)
-	for s: int in [-1, 1]:
-		_box(pan + Vector3(s * 0.82, 0.86, 0), Vector3(0.25, 0.10, 0.21), IRON)
-	for i in 21:
-		var a := i * 2.4
-		var p := pan + Vector3(cos(a), 0, sin(a)) * (sqrt(i) * 0.13) + Vector3.UP * 0.915
-		_disc(p, 0.105, 0.061, ["#f6ba39", "#e29d28", "#f8c451"][i % 3], Basis.IDENTITY, 8)
-		_disc(p + Vector3(0.11, 0, 0.07), 0.032, 0.03, "#ffe393", Basis.IDENTITY, 5)
+	_taameya_fryer(layout.taameya_pos)
 	if Tiles.is_room_open("potato"):
 		_potato_fryer(layout.extra_stations.potato.pos)
 	if Tiles.is_room_open("egg"):
 		_egg_range(layout.extra_stations.egg.pos)
 
 
+func _fryer_counter(p: Vector3, width: float) -> void:
+	_box(p + Vector3.UP * 0.39, Vector3(width - 0.07, 0.78, 1.18), "#8c979a", Basis.IDENTITY, true)
+	_box(p + Vector3.UP * 0.81, Vector3(width, 0.12, 1.22), "#c8caca", Basis.IDENTITY, true)
+	_box(p + Vector3(0, 0.98, -0.58), Vector3(width - 0.05, 0.33, 0.11), STEEL, Basis.IDENTITY, true)
+	for side: int in [-1, 1]:
+		_disc(p + Vector3(side * 0.46, 0.62, 0.66), 0.089, 0.085, IRON, Basis(Vector3.RIGHT, PI / 2))
+
+
+func _taameya_fryer(p: Vector3) -> void:
+	_fryer_counter(p, 1.76)
+	# A rolled steel lip around the oil, with the live SizzleBatch above the centre.
+	var pan := p + Vector3(-0.10, 0, 0.04)
+	metal.add_lathe([Vector2(0.53, 0.86), Vector2(0.55, 0.97), Vector2(0.54, 1.00),
+			Vector2(0.48, 1.00), Vector2(0.47, 0.88)], 32, Color("#e0e5e5"), Transform3D(Basis.IDENTITY, pan))
+	_disc(pan + Vector3.UP * 0.91, 0.477, 0.06, "#c87816", Basis.IDENTITY, 32)
+	for i in 10:
+		var angle := TAU * i / 10
+		var patty := pan + Vector3(cos(angle) * 0.35, 0.95, sin(angle) * 0.35)
+		_disc(patty, 0.098, 0.07, ["#e5ac35", "#a5a438", "#f5c54a"][i % 3], Basis.IDENTITY, 9)
+		_disc(patty + Vector3(0.025, 0.039, -0.02), 0.042, 0.012, "#788334", Basis.IDENTITY, 6)
+		_disc(patty + Vector3(-0.08, 0, 0.07), 0.024, 0.03, "#ffecaa", Basis.IDENTITY, 6)
+	# Ribbed draining tray on the right.
+	var tray := p + Vector3(0.65, 0.90, 0.04)
+	_box(tray, Vector3(0.36, 0.07, 0.96), "#788588", Basis.IDENTITY, true)
+	for side: int in [-1, 1]:
+		_box(tray + Vector3(side * 0.17, 0.05, 0), Vector3(0.035, 0.12, 0.96), STEEL, Basis.IDENTITY, true)
+		_box(tray + Vector3(0, 0.05, side * 0.46), Vector3(0.36, 0.12, 0.04), STEEL, Basis.IDENTITY, true)
+	for i in 7:
+		_box(tray + Vector3(0, 0.05, (i - 3) * 0.12), Vector3(0.31, 0.035, 0.044), "#dce2e2", Basis.IDENTITY, true)
+
+
 func _potato_fryer(p: Vector3) -> void:
+	_fryer_counter(p, 1.98)
 	var steel := "#c8caca"
-	_box(p + Vector3.UP * 0.39, Vector3(1.91, 0.78, 1.18), "#8c979a", Basis.IDENTITY, true)
-	_box(p + Vector3.UP * 0.81, Vector3(1.98, 0.12, 1.22), steel, Basis.IDENTITY, true)
-	_box(p + Vector3(0, 0.98, -0.58), Vector3(1.93, 0.33, 0.11), STEEL, Basis.IDENTITY, true)
 	for side: int in [-1, 1]:
 		var tray := p + Vector3(side * 0.46, 0.89, 0)
 		_box(tray, Vector3(0.83, 0.055, 0.91), "#555653" if side < 0 else "#a7a8a1")
-		_disc(tray + Vector3(0, -0.27, 0.66), 0.089, 0.085, IRON, Basis(Vector3.RIGHT, PI / 2))
 		for s: int in [-1, 1]:
 			_box(tray + Vector3(s * 0.405, 0.085, 0), Vector3(0.042, 0.17, 0.95), steel, Basis.IDENTITY, true)
 			_box(tray + Vector3(0, 0.085, s * 0.45), Vector3(0.84, 0.17, 0.045), steel, Basis.IDENTITY, true)

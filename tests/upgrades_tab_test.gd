@@ -335,9 +335,11 @@ func _run() -> void:
 	quit(0 if failed == 0 else 1)
 
 
-func _has_shop_geometry(art: Node, bounds: AABB) -> bool:
+func _has_shop_geometry(art: Node3D, bounds: AABB) -> bool:
 	# Inspect the baked world too: hiding ExtraStation alone leaves counters,
 	# outlines and signs in the static batches. Exclude the floor plane.
+	# Bounds are in shop space; the arrival animation scales GeneratedArt vertically.
+	bounds = art.global_transform * bounds
 	for part: MeshInstance3D in art.find_children("*", "MeshInstance3D", true, false):
 		if not part.is_visible_in_tree() or part.mesh == null or not bounds.intersects(part.global_transform * part.get_aabb()):
 			continue
@@ -353,8 +355,14 @@ func _has_shop_geometry(art: Node, bounds: AABB) -> bool:
 func _check_neighborhood_stations(egg: bool, potato: bool) -> void:
 	var loop := get_first_node_in_group("loop")
 	var collision := loop.get_parent().get_node("World/WorldCollision")
-	var art := loop.get_parent().get_node("World/GeneratedArt")
+	var art := loop.get_parent().get_node("World/GeneratedArt") as Node3D
 	_check(art.find_children("*", "Label3D", true, false).is_empty() and art.find_children("*", "Label", true, false).is_empty(), "Stage 4: zero kitchen sign labels")
+	# The steel deck has two front corners; the old pedestal had a ring of
+	# vertices inside the cabinet below the worktop, even with potato locked.
+	var front_left := AABB(Vector3(1.48, 0.84, -1.20), Vector3(0.10, 0.06, 0.06))
+	var front_right := AABB(front_left.position + Vector3.RIGHT * 1.76, front_left.size)
+	_check(_has_shop_geometry(art, front_left) and _has_shop_geometry(art, front_right), "Stage 4: rectangular taameya worktop")
+	_check(not _has_shop_geometry(art, AABB(Vector3(1.70, 0.40, -2.32), Vector3(1.40, 0.32, 1.12))), "Stage 4: no round taameya pedestal")
 	_check(_has_shop_geometry(art, AABB(Vector3(3.38, 0.012, -2.54), Vector3(1.95, 2.5, 1.64))) == potato, "Stage 4: potato floor clear until the fryer is bought")
 	_check(_has_shop_geometry(art, AABB(Vector3(1.62, 0.012, 0.16), Vector3(3.70, 2.5, 1.76))) == egg, "Stage 4: egg bay clear until the range is bought")
 	_check(art.has_node("EggFront") == egg and art.has_node("EggSplash") == egg and collision.has_node("EggFront") == egg and collision.has_node("EggBacksplash") == egg and collision.has_node("EggBurners") == egg, "Stage 4: egg tile walls and stove collision follow ownership")

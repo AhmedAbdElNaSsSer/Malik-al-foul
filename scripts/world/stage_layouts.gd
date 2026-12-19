@@ -199,7 +199,7 @@ static func _neighborhood_shop(signs: Dictionary) -> Dictionary:
 		"bakery_pos": Vector3(-2.62, 0.12, -3.28),
 		"bakery_standing": Vector3(-2.0, 0, -2.18), "bakery_rot_y": 0.0,
 		"hearth_pots": [Vector3(3.03, 1.24, -4.18), Vector3(3.96, 1.24, -4.18), Vector3(4.89, 1.24, -4.18)],
-		"taameya_pos": Vector3(2.40, 0.12, -1.43),
+		"taameya_pos": Vector3(2.40, 0.0, -1.78),
 		"taameya_standing": Vector3(0.97, 0, -1.43), "taameya_rot_y": 0.0,
 		"extra_stations": {
 			"potato": {"pos": Vector3(4.34, 0.0, -1.78), "standing": Vector3(4.34, 0, -0.55),

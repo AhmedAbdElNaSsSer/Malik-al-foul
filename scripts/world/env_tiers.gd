@@ -613,18 +613,9 @@ static func _build_open_room_props(
 				glass.add_cylinder_grounded(0.085, 0.085, 0.22, 7, jar_cols[ji % 3], Transform3D(Basis.IDENTITY, Vector3(jx, jy, jz)))
 				metal.add_cylinder_grounded(0.075, 0.075, 0.03, 7, C_BRASS, Transform3D(Basis.IDENTITY, Vector3(jx, jy + 0.22, jz)))
 		"bakery":
-			# Two multi-tier wooden bread racks with golden baladi loaves + flour sacks + dough paddle
-			for rk_z: float in [z0 + 0.36, z1 - 0.36]:
-				var rx: float = side * (half_w - 0.42)
-				for post_dx: float in [-0.24, 0.24]:
-					matte.add_box_grounded(Vector3(0.05, 1.12, 0.05), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(rx + post_dx, 0.0, rk_z - 0.18)))
-					matte.add_box_grounded(Vector3(0.05, 1.12, 0.05), C_WOOD_DARK, Transform3D(Basis.IDENTITY, Vector3(rx + post_dx, 0.0, rk_z + 0.18)))
-				for sh_y: float in [0.32, 0.66, 1.00]:
-					matte.add_box_grounded(Vector3(0.54, 0.04, 0.42), C_WOOD_LIGHT, Transform3D(Basis.IDENTITY, Vector3(rx, sh_y, rk_z)))
-					for lx: float in [-0.13, 0.13]:
-						matte.add_cylinder_grounded(0.11, 0.11, 0.035, 7, C_BREAD, Transform3D(Basis.IDENTITY, Vector3(rx + lx, sh_y + 0.04, rk_z)))
-			_add_burlap_sack(matte, Vector3(side * (half_w - 0.96), 0.0, z0 + 0.34), C_AWN_CREAM)
-			_add_burlap_sack(matte, Vector3(side * (half_w - 0.96), 0.0, z1 - 0.34), C_AWN_CREAM)
+			# Leave the bread rack and all its loaves to BakeryStation.
+			_add_burlap_sack(matte, Vector3(side * (half_w - 0.42), 0.0, z0 + 0.34), C_AWN_CREAM)
+			_add_burlap_sack(matte, Vector3(side * (half_w - 0.42), 0.0, z1 - 0.34), C_AWN_CREAM)
 		"taameya":
 			# Wooden prep counter, large green taameya batter bowl, oil tins & herb crates
 			var z_mid: float = (z0 + z1) * 0.5

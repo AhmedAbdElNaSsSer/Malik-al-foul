@@ -451,7 +451,8 @@ func _process_shop_boy(delta: float) -> void:
 			var taameya_buf: int = int(_cooking.call("get_taameya_buffer"))
 			var bread_full: bool = bool(_cooking.call("is_bread_buffer_full"))
 			var taameya_full: bool = bool(_cooking.call("is_taameya_buffer_full"))
-			var bakery_has: bool = bool(_bakery.call("has_bread"))
+			# The bakery runner owns new bread trips; finish any existing load.
+			var bakery_has: bool = _cooking.bakery_runner == null and _bakery.has_bread()
 
 			if not bread_full and bakery_has and (bread_buf <= taameya_buf or taameya_full):
 				_ai_state = AIState.GO_PICK_BREAD
@@ -464,7 +465,7 @@ func _process_shop_boy(delta: float) -> void:
 					_animate_idle(delta, _home_yaw)
 
 		AIState.GO_PICK_BREAD:
-			if _bakery == null or _cooking == null:
+			if _bakery == null or _cooking == null or _cooking.bakery_runner != null:
 				_ai_state = AIState.IDLE
 				return
 			var spot: Vector3 = _bakery.call("get_standing_spot")
@@ -743,8 +744,8 @@ func _apply_manager_boost() -> void:
 			if _cooking != null:
 				var bb: int = int(_cooking.call("get_bread_buffer"))
 				var tb: int = int(_cooking.call("get_taameya_buffer"))
-				if bb <= tb and _cooking.has_method("deposit_bread_from_helper"):
-					if int(_cooking.call("deposit_bread_from_helper", 1)) > 0:
+				if bb <= tb:
+					if _cooking.boost_bread_from_manager():
 						boosted = true
 				elif _cooking.has_method("deposit_taameya_from_helper"):
 					if int(_cooking.call("deposit_taameya_from_helper", 1)) > 0:

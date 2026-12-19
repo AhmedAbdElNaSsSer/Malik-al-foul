@@ -1,9 +1,10 @@
 extends "res://scripts/helpers/helper_worker.gd"
-## Bakery runner for the small shop and indoor kitchens. Transfers run separately.
+## The board is the bread in transit between the two stations.
 
 const WALK_TIME := 1.85
 const TURN_TIME := 0.76
 const LEG_TIME := WALK_TIME + TURN_TIME
+const CAPACITY := 6
 
 var _oven: Vector3
 var _shop: Vector3
@@ -12,8 +13,9 @@ var _shop_control: Vector3
 var _oven_yaw: float
 var _shop_yaw: float
 var _elapsed := 0.0
+var _returning := true
 var _board: MeshInstance3D
-var _loaves: MeshInstance3D
+var _loaves: MultiMeshInstance3D
 var _fill: StandardMaterial3D
 
 
@@ -22,12 +24,17 @@ func _ready() -> void:
 	super()
 	_build_bread_board()
 	_fill = LoopMeshes.get_matte_material().duplicate() as StandardMaterial3D
-	for part: MeshInstance3D in [_body_mesh, _arm_l, _arm_r, _leg_l, _leg_r, _board, _loaves]:
+	for part: GeometryInstance3D in [_body_mesh, _arm_l, _arm_r, _leg_l, _leg_r, _board, _loaves]:
 		part.material_override = _fill
 
 
 func start_route(layout: Dictionary) -> void:
-	_elapsed = 0.0
+	_refresh_loop_refs()
+	_cooking.bakery_runner = self
+	# A layout change can happen halfway through a delivery. Keep that load.
+	if not is_active():
+		_returning = true
+		_elapsed = WALK_TIME + TURN_TIME * 0.5
 	if layout.get("shop_counter", false):
 		_fill.albedo_color = Color(1.45, 1.42, 1.36) # Deep shade under the awning.
 		# Approach the short end of the bread table, clear of the queue.
@@ -52,30 +59,64 @@ func start_route(layout: Dictionary) -> void:
 	_pose()
 
 
+func stop_route() -> void:
+	_cooking.bakery_runner = null
+	if _carry_count > 0:
+		_bakery.return_bread(_carry_count)
+	_clear_carry()
+
+
 func _physics_process(delta: float) -> void:
-	_elapsed = fmod(_elapsed + delta, LEG_TIME * 2.0)
+	# Faster trips at higher helper levels, with the same path and board.
+	_elapsed += delta * (1.0 + 0.16 * (_level - 1))
+	if _elapsed >= LEG_TIME:
+		_elapsed -= LEG_TIME
+		_returning = not _returning
 	_pose()
+	if _elapsed < WALK_TIME:
+		return
+	if _returning and _carry_count == 0:
+		var space: int = _cooking.get_bread_space()
+		var taken: int = _bakery.take_bread_for_helper(mini(CAPACITY, space))
+		if taken == 0:
+			# Stay facing the table until both stock and counter space exist.
+			_elapsed = minf(_elapsed, WALK_TIME + TURN_TIME * 0.5)
+			return
+		_set_carry("bread", taken)
+	elif not _returning and _carry_count > 0:
+		# If capacity was reduced mid-trip, wait rather than drop part of a load.
+		if _cooking.get_bread_buffer() + _carry_count > _get_cooking_max_bread():
+			_elapsed = minf(_elapsed, WALK_TIME + TURN_TIME * 0.5)
+			return
+		# Release the counter reservation and deposit in the same physics tick.
+		var delivered := _carry_count
+		_clear_carry()
+		_cooking.deposit_bread_from_helper(delivered)
+
+
+func _set_carry(kind: String, count: int) -> void:
+	# Replace the base worker's back stack with the wooden board.
+	_carry_count = count
+	_carry_kind = kind if count > 0 else ""
+	_loaves.multimesh.visible_instance_count = count
 
 
 func _pose() -> void:
-	var returning := _elapsed >= LEG_TIME
-	var time := fmod(_elapsed, LEG_TIME)
-	var t := clampf(time / WALK_TIME, 0.0, 1.0)
+	var t := clampf(_elapsed / WALK_TIME, 0.0, 1.0)
 	# Ease into the stops; use distance along the curve to phase the feet.
 	var u := lerpf(t, smoothstep(0.0, 1.0, t), 0.55)
-	if returning:
+	if _returning:
 		u = 1.0 - u
 	position = _oven.bezier_interpolate(_oven_control, _shop_control, _shop, u)
 	var tangent := _oven.bezier_derivative(_oven_control, _shop_control, _shop, u)
 	var yaw := atan2(tangent.x, tangent.z)
-	var turn := clampf((time - WALK_TIME) / TURN_TIME, 0.0, 1.0)
+	var turn := clampf((_elapsed - WALK_TIME) / TURN_TIME, 0.0, 1.0)
 	# Turn to the table, pause for the handoff, then face the next leg.
-	var facing := _oven_yaw if returning else _shop_yaw
-	rotation.y = lerp_angle(yaw + (PI if returning else 0.0), facing, smoothstep(0.0, 0.4, turn))
-	rotation.y = lerp_angle(rotation.y, yaw + (0.0 if returning else PI), smoothstep(0.6, 1.0, turn))
-	_loaves.visible = turn >= 0.5 if returning else turn < 0.5
+	var facing := _oven_yaw if _returning else _shop_yaw
+	rotation.y = lerp_angle(yaw + (PI if _returning else 0.0), facing, smoothstep(0.0, 0.4, turn))
+	rotation.y = lerp_angle(rotation.y, yaw + (0.0 if _returning else PI), smoothstep(0.6, 1.0, turn))
 
-	var stride := sin(u * TAU * 3.0) * (-1.0 if returning else 1.0)
+	var stride := sin(u * TAU * 3.0) * (-1.0 if _returning else 1.0)
 	stride += 0.25 * sin(turn * TAU * 2.0)
 	_leg_l.rotation.x = stride * 0.46
 	_leg_r.rotation.x = -_leg_l.rotation.x
@@ -85,7 +126,7 @@ func _pose() -> void:
 	# and keep the board level on the palms throughout the handoff.
 	# The near corner of the tray reaches the bakery before the boy does.
 	var lift := 1.0 - smoothstep(0.16, 0.35, u) + smoothstep(0.73, 0.96, u)
-	var reach := lerpf(0.94 if returning else 1.22, 2.13, lift)
+	var reach := lerpf(0.94 if _returning else 1.22, 2.13, lift)
 	_arm_l.rotation.x = -reach
 	_arm_r.rotation.x = -reach
 	_board.position.y = 0.645 - 0.51 * cos(reach)
@@ -93,27 +134,26 @@ func _pose() -> void:
 
 func _build_bread_board() -> void:
 	var wood := LoopMeshes.begin_surface()
-	var bread := LoopMeshes.begin_surface()
 	for i in 4:
 		LoopMeshes.add_box(wood, Vector3(1.40, 0.068, 0.223), Color("#b76d35") if i % 2 else Color("#cd874a"), Vector3(0, 0, (i - 1.5) * 0.226))
 	for side in [-1, 1]:
 		LoopMeshes.add_box(wood, Vector3(0.052, 0.105, 0.93), Color("#78411e"), Vector3(side * 0.688, 0.015, 0))
 		LoopMeshes.add_box(wood, Vector3(1.40, 0.105, 0.042), Color("#8f4e29"), Vector3(0, 0.015, side * 0.45))
-		for column in range(-1, 2):
-			var p := Vector3(column * 0.435, 0.095, side * 0.216)
-			LoopMeshes.add_cyl(bread, 0.20, 0.19, 0.09, 10, Color("#ce7529"), p)
-			p.y += 0.044
-			LoopMeshes.add_sph(bread, 0.208, 10, Color("#ffca72"), p, Vector3(1, 0.45, 1))
-			for mark in 5:
-				var a := mark * 2.4 + column
-				var spot := p + Vector3(cos(a) * 0.11, 0.076, sin(a) * 0.11)
-				LoopMeshes.add_box(bread, Vector3(0.044, 0.012, 0.04), Color("#a0561c"), spot)
 	_board = MeshInstance3D.new()
 	_board.name = "BreadBoard"
 	_board.mesh = LoopMeshes.finish_surface(wood, LoopMeshes.get_matte_material())
 	_board.position.z = 0.74
 	_body_pivot.add_child(_board)
-	_loaves = MeshInstance3D.new()
+	var bread := MultiMesh.new()
+	bread.transform_format = MultiMesh.TRANSFORM_3D
+	bread.mesh = LoopMeshes.build_baladi_loaf()
+	bread.instance_count = CAPACITY
+	bread.visible_instance_count = 0
+	for i in CAPACITY:
+		var column := i % 3 - 1
+		var p := Vector3(column * 0.435, 0.05, -0.216 if i < 3 else 0.216)
+		bread.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -column), p))
+	_loaves = MultiMeshInstance3D.new()
 	_loaves.name = "BaladiBread"
-	_loaves.mesh = LoopMeshes.finish_surface(bread, LoopMeshes.get_matte_material())
+	_loaves.multimesh = bread
 	_board.add_child(_loaves)

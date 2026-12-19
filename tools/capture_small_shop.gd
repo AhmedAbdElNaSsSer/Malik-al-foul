@@ -3,6 +3,7 @@ extends SceneTree
 
 var _bakery_boy := OS.get_cmdline_user_args().has("--bakery-boy")
 var _all_stages := OS.get_cmdline_user_args().has("--stage-progress")
+var _bread_sync := OS.get_cmdline_user_args().has("--bread-sync")
 
 
 func _initialize() -> void:
@@ -14,6 +15,8 @@ func _shot(label: String, frames: int) -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var prefix := "t035" if _all_stages else ("t034" if _bakery_boy else "t033")
+	if _bread_sync:
+		prefix = "t036"
 	var path := "res://logs/captures/%s_%s.png" % [prefix, label]
 	var result := root.get_texture().get_image().save_png(path)
 	print(path, ": ", error_string(result))
@@ -31,6 +34,12 @@ func _capture() -> void:
 	var hud := main.get_node("UI")
 	var drawer: Control = hud.get_upgrades_drawer()
 	await process_frame
+	if _bread_sync:
+		hud.close_all_modals()
+		hud.visible = false
+		await _capture_bread(game, main)
+		quit()
+		return
 	if _all_stages:
 		hud.close_all_modals()
 		game.add_cash(1700)
@@ -81,3 +90,54 @@ func _capture() -> void:
 	else:
 		await _shot("upgrades_tab", 80)
 	quit()
+
+
+func _capture_bread(game: Node, main: Node) -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var bakery: Node3D = get_first_node_in_group("loop").get_bakery()
+	for stage in [3, 4]:
+		main.process_mode = Node.PROCESS_MODE_INHERIT
+		game.debug_jump_to_stage(stage, 1000)
+		if stage == 3:
+			game.buy_stage_upgrade("unlock_conveyor")
+		var boy: Node3D = get_first_node_in_group("helpers").get_helper("bakery_boy")
+		boy.set_physics_process(false)
+		for i in 90:
+			await process_frame
+		# Freeze other production and advance real trips one physics tick at a time.
+		main.process_mode = Node.PROCESS_MODE_DISABLED
+		camera.make_current()
+		var center := bakery.global_position + Vector3(0.7, 1.15, 0)
+		camera.size = 6.9
+		var view := Vector3(-1.45, 5, 7)
+		if stage == 4:
+			var cart: Node = get_first_node_in_group("loop").get_cooking()
+			cart._bread_buffer = 0
+			cart._refresh_all_meshes()
+			center = boy.global_position.lerp(bakery.global_position, 0.5) + Vector3.UP
+			camera.size = 6.0
+			view = Vector3(0, 8, 6)
+		camera.look_at_from_position(center + view, center)
+		bakery.take_bread_for_helper(bakery.get_bread_count())
+		if stage == 3:
+			bakery.boost_from_manager()
+			boy._physics_process(1.0 / 60.0)
+		for amount in ([8, 3] if stage == 3 else [8]):
+			game.bakery_capacity = 8
+			bakery.take_bread_for_helper(bakery.get_bread_count())
+			for i in amount:
+				bakery.boost_from_manager()
+			for tick in 360:
+				if boy._returning and boy.get_carry_count() == 0 and boy._elapsed + 1.0 / 60.0 >= boy.WALK_TIME:
+					break
+				boy._physics_process(1.0 / 60.0)
+			if stage == 3 and amount == 8:
+				await _shot("before_pickup", 8)
+			boy._physics_process(1.0 / 60.0)
+			print("Stage ", stage, ": rack ", bakery.get_bread_count(), ", board ", boy.get_carry_count())
+			if stage == 4:
+				await _shot("indoor_after_pickup", 8)
+			else:
+				await _shot("after_pickup" if amount == 8 else "partial_or_return", 4)

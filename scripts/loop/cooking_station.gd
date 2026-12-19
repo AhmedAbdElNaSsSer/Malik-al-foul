@@ -44,6 +44,7 @@ var _player: Node3D
 var _loop: Node
 var _game: Node
 var _bread_buffer: int = 0
+var bakery_runner: Node
 var _taameya_buffer: int = 0
 var _output_count: int = 0
 var _cook_timer: float = 0.0
@@ -264,19 +265,7 @@ func _build_visuals() -> void:
 	bb_mi.mesh = LoopMeshes.finish_surface(bb_st, LoopMeshes.get_matte_material())
 	_bread_board_root.add_child(bb_mi)
 
-	var bread_mesh := LoopMeshes.build_bread_mesh(0.68)
-	for i in MAX_BREAD_BUFFER:
-		var bm := MeshInstance3D.new()
-		bm.name = "DropBread%d" % i
-		bm.mesh = bread_mesh
-		var col := i / 6
-		var row := i % 6
-		var bx := -0.15 if col == 0 else 0.15
-		bm.position = Vector3(bx, 0.04 + float(row) * BREAD_LAYER_H, 0.0)
-		bm.rotation.y = float(i) * 0.5
-		bm.visible = false
-		_bread_board_root.add_child(bm)
-		_bread_meshes.append(bm)
+	_grow_bread_stacks(MAX_BREAD_BUFFER)
 
 	# 2. Taameya assembly prep tray in center-front of cart top
 	_taameya_board_root = Node3D.new()
@@ -401,7 +390,7 @@ func _physics_process(delta: float) -> void:
 
 	# 1. Bread Drop-off Spot
 	var eff_xfer := _get_transfer_interval()
-	if active_zone == 0 and _bread_buffer < _get_max_bread():
+	if active_zone == 0 and not is_bread_buffer_full():
 		_bread_timer -= delta
 		if _bread_timer <= 0.0:
 			_bread_timer = eff_xfer
@@ -456,8 +445,14 @@ func get_output_tray_spot() -> Vector3:
 	return _pickup_point.global_position if _pickup_point != null else global_position
 
 
+func get_bread_space() -> int:
+	# Leave room for the entire board even if the player arrives first.
+	var reserved: int = bakery_runner.get_carry_count() if bakery_runner != null else 0
+	return maxi(0, _get_max_bread() - _bread_buffer - reserved)
+
+
 func is_bread_buffer_full() -> bool:
-	return _bread_buffer >= _get_max_bread()
+	return get_bread_space() == 0
 
 
 func is_taameya_buffer_full() -> bool:
@@ -467,8 +462,7 @@ func is_taameya_buffer_full() -> bool:
 func deposit_bread_from_helper(n: int) -> int:
 	if n <= 0:
 		return 0
-	var space := maxi(0, _get_max_bread() - _bread_buffer)
-	var added := mini(n, space)
+	var added := mini(n, get_bread_space())
 	if added > 0:
 		_bread_buffer += added
 		_refresh_all_meshes()
@@ -506,11 +500,13 @@ func boost_from_manager() -> bool:
 		_taameya_buffer += 1
 		_refresh_all_meshes()
 		return true
-	if _bread_buffer < _get_max_bread():
-		_bread_buffer += 1
-		_refresh_all_meshes()
-		return true
-	return false
+	return boost_bread_from_manager()
+
+
+func boost_bread_from_manager() -> bool:
+	if bakery_runner != null:
+		return _get_loop().get_bakery().boost_from_manager()
+	return deposit_bread_from_helper(1) > 0
 
 
 func _get_loop() -> Node:
@@ -571,11 +567,26 @@ func _try_pickup_sandwich(p: Node3D) -> void:
 			_refresh_all_meshes()
 
 
+func _grow_bread_stacks(count: int) -> void:
+	var mesh := LoopMeshes.build_bread_mesh(0.68) if _bread_meshes.is_empty() else _bread_meshes[0].mesh
+	for i in range(_bread_meshes.size(), count):
+		var loaf := MeshInstance3D.new()
+		loaf.name = "DropBread%d" % i
+		loaf.mesh = mesh
+		loaf.position = Vector3(-0.15 if i % 2 == 0 else 0.15, 0.04 + (i / 2) * BREAD_LAYER_H, 0.0)
+		loaf.rotation.y = float(i) * 0.5
+		loaf.visible = false
+		_bread_board_root.add_child(loaf)
+		_bread_meshes.append(loaf)
+
+
 func _refresh_all_meshes() -> void:
 	var paired := _second_lid != null and _second_lid.visible
 	_bread_board_root.visible = not paired or _bread_buffer > 0
 	_taameya_board_root.visible = not paired or _taameya_buffer > 0
 	_tray_root.visible = not paired or _output_count > 0
+	if _bread_buffer > _bread_meshes.size():
+		_grow_bread_stacks(_bread_buffer)
 	for i in _bread_meshes.size():
 		_bread_meshes[i].visible = i < _bread_buffer
 	for i in _taameya_meshes.size():

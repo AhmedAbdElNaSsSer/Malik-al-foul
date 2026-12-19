@@ -5,9 +5,6 @@ extends Node3D
 
 const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 
-const MAX_VISUAL_BREAD: int = 12
-const BREAD_LAYER_H: float = 0.085
-
 @export var pickup_radius: float = 1.40
 @export var side_pickup_radius: float = 1.35
 @export var pickup_interval: float = 0.14
@@ -18,6 +15,9 @@ var _oven_mesh: MeshInstance3D
 var _standing_marker: Marker3D
 var _floor_ring: MeshInstance3D
 var _bread_meshes: Array[MeshInstance3D] = []
+var _loaf_mesh: ArrayMesh
+var _compact := false
+var _rack_capacity := 0
 var _player: Node3D
 var _loop: Node
 var _game: Node
@@ -64,23 +64,36 @@ func update_zones() -> void:
 
 
 func set_compact_stage1(compact: bool) -> void:
+	_compact = compact
 	if _oven_mesh != null:
 		_oven_mesh.visible = not compact
-	for i: int in range(_bread_meshes.size()):
-		var loaf := _bread_meshes[i]
-		var col := i / 6
-		var row := i % 6
-		if compact:
-			# Live stock sits behind the display loaves on the bakery counter.
-			loaf.position = Vector3((i % 6 - 2.5) * 0.5, 1.03 + col * 0.08, -0.24)
-			loaf.scale = Vector3.ONE * 1.16
-		else:
-			var lx := 0.38
-			var lz := 0.02 if col == 0 else 0.30
-			loaf.position = Vector3(lx, 0.94 + float(row) * BREAD_LAYER_H, lz)
-			loaf.scale = Vector3.ONE
+	_layout_rack(maxi(get_capacity(), _bread_count))
 	if _floor_ring != null:
 		_floor_ring.scale = Vector3(0.48, 1.0, 0.48) if compact else Vector3.ONE
+
+
+func _layout_rack(capacity: int) -> void:
+	# Keep every loaf in its own cell, including after capacity upgrades.
+	_rack_capacity = capacity
+	while _bread_meshes.size() < capacity:
+		var loaf := MeshInstance3D.new()
+		loaf.name = "RackBread%d" % _bread_meshes.size()
+		loaf.mesh = _loaf_mesh
+		loaf.visible = false
+		_visual_root.add_child(loaf)
+		_bread_meshes.append(loaf)
+	var width := 3.24 if _compact else 1.14
+	var depth := 1.06 if _compact else 0.80
+	var columns := maxi(6 if _compact else 3, ceili(sqrt(capacity * width / depth)))
+	var rows := ceili(float(capacity) / columns)
+	var spacing := minf(width / columns, depth / rows)
+	for i in capacity:
+		var loaf := _bread_meshes[i]
+		var x := (i % columns - (columns - 1) * 0.5) * width / columns
+		var z := (i / columns - (rows - 1) * 0.5) * depth / rows
+		loaf.position = Vector3(x, 1.03, z) if _compact else Vector3(0.75 + z, 0.94, 0.41 - x)
+		loaf.scale = Vector3.ONE * (spacing / 0.45)
+		loaf.rotation.y = float(i) * 0.6
 
 
 func _build_visuals() -> void:
@@ -93,21 +106,7 @@ func _build_visuals() -> void:
 	_oven_mesh.mesh = LoopMeshes.build_bakery_oven_mesh()
 	_visual_root.add_child(_oven_mesh)
 
-	# Pooled baladi bread loaves stacked on the right-front wooden rack
-	var loaf_mesh := LoopMeshes.build_bread_mesh(0.75)
-	for i in MAX_VISUAL_BREAD:
-		var loaf := MeshInstance3D.new()
-		loaf.name = "RackBread%d" % i
-		loaf.mesh = loaf_mesh
-		var col := i / 6
-		var row := i % 6
-		var lx := 0.38
-		var lz := 0.02 if col == 0 else 0.30
-		loaf.position = Vector3(lx, 0.94 + float(row) * BREAD_LAYER_H, lz)
-		loaf.rotation.y = float(i) * 0.6
-		loaf.visible = false
-		_visual_root.add_child(loaf)
-		_bread_meshes.append(loaf)
+	_loaf_mesh = LoopMeshes.build_baladi_loaf()
 
 	# Reachable standing spot in front of the bakery (outside BakeryCollider)
 	_standing_marker = Marker3D.new()
@@ -124,7 +123,7 @@ func _build_visuals() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _bounce > 0.0:
+	if _bounce > 0.0 and not _compact:
 		_bounce = maxf(0.0, _bounce - delta * 6.0)
 		var s := 1.0 + sin(_bounce * PI) * 0.05
 		_visual_root.scale = Vector3(s, 2.0 - s, s)
@@ -229,6 +228,12 @@ func take_bread_for_helper(max_n: int) -> int:
 	return taken
 
 
+func return_bread(count: int) -> void:
+	# Cancelling a trip on a branch visit must not discard freshly baked stock.
+	_bread_count += count
+	_refresh_bread_visuals()
+
+
 func _is_player_in_range(p: Node3D) -> bool:
 	var loop_node := _get_loop()
 	if loop_node != null and loop_node.has_method("is_any_zone_active"):
@@ -271,6 +276,9 @@ func _try_give_bread(p: Node3D) -> void:
 
 
 func _refresh_bread_visuals() -> void:
+	var capacity := maxi(get_capacity(), _bread_count)
+	if capacity != _rack_capacity:
+		_layout_rack(capacity)
 	for i in _bread_meshes.size():
 		_bread_meshes[i].visible = i < _bread_count
 

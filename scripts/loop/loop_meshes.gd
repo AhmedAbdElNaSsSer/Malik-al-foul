@@ -320,6 +320,17 @@ static func finish_surface(st: SurfaceTool, mat: Material) -> ArrayMesh:
 
 
 ## Builds a flat-round baladi bread loaf (عيش بلدي). Base sits at y = 0.
+static func build_baladi_loaf() -> ArrayMesh:
+	var bread := begin_surface()
+	add_cyl(bread, 0.20, 0.19, 0.09, 10, Color("#ce7529"), Vector3.UP * 0.045)
+	add_sph(bread, 0.208, 10, Color("#ffca72"), Vector3.UP * 0.089, Vector3(1, 0.45, 1))
+	for mark in 5:
+		var a := mark * 2.4
+		var spot := Vector3(cos(a) * 0.11, 0.165, sin(a) * 0.11)
+		add_box(bread, Vector3(0.044, 0.012, 0.04), Color("#a0561c"), spot)
+	return finish_surface(bread, get_matte_material())
+
+
 static func build_bread_mesh(scale_val: float = 0.85) -> ArrayMesh:
 	var st := begin_surface()
 	add_cyl(st, 0.27 * scale_val, 0.28 * scale_val, 0.045 * scale_val, 10, COL_BREAD, Vector3(0, 0.0225 * scale_val, 0))
@@ -381,9 +392,10 @@ static func build_bakery_oven_mesh() -> ArrayMesh:
 	add_box(st, Vector3(0.32, 0.24, 0.18), COL_OVEN_DARK, Vector3(-0.18, 1.04, 0.34))
 	add_box(st, Vector3(0.26, 0.08, 0.19), COL_OVEN_EMBER, Vector3(-0.18, 0.96, 0.35))
 	# Wooden bread rack tray on right-front of counter
-	add_box(st, Vector3(0.56, 0.04, 0.62), COL_WOOD, Vector3(0.38, 0.92, 0.16))
-	add_box(st, Vector3(0.58, 0.06, 0.04), COL_WOOD_DARK, Vector3(0.38, 0.94, 0.47))
-	add_box(st, Vector3(0.58, 0.06, 0.04), COL_WOOD_DARK, Vector3(0.38, 0.94, -0.15))
+	add_box(st, Vector3(0.84, 0.04, 1.18), COL_WOOD, Vector3(0.75, 0.92, 0.41))
+	for side in [-1, 1]:
+		add_box(st, Vector3(0.86, 0.06, 0.04), COL_WOOD_DARK, Vector3(0.75, 0.94, 0.41 + side * 0.59))
+		add_box(st, Vector3(0.08, 0.90, 0.08), COL_WOOD_DARK, Vector3(1.08, 0.45, 0.41 + side * 0.49))
 	return finish_surface(st, get_matte_material())
 
 

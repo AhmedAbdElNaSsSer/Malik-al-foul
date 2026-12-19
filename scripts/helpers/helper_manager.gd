@@ -136,6 +136,8 @@ func refresh_helpers() -> void:
 				conv_lvl = int(game.call("helper_level", "conveyor"))
 		_conveyor.set_active(conv_unlocked, conv_lvl)
 		_sync_bakery_boy(conv_unlocked and _current_stage >= 3)
+		if _bakery_boy != null:
+			_bakery_boy.update_level(conv_lvl)
 
 
 func _sync_bakery_boy(show_boy: bool) -> void:
@@ -148,6 +150,7 @@ func _sync_bakery_boy(show_boy: bool) -> void:
 		_bakery_boy.start_route(StageLayoutsScript.get_layout(_current_stage))
 	elif not show_boy and _bakery_boy != null:
 		_runner_stage = 0
+		_bakery_boy.stop_route()
 		remove_child(_bakery_boy)
 		_bakery_boy.queue_free()
 		_bakery_boy = null

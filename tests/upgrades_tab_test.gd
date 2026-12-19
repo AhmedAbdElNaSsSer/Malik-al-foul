@@ -24,6 +24,71 @@ func _wait_frames(count: int) -> void:
 		await physics_frame
 
 
+func _rack_count(bakery: Node) -> int:
+	var visible := 0
+	for loaf in bakery.get_node("Visuals").get_children():
+		if loaf.name.begins_with("RackBread") and loaf.is_visible_in_tree():
+			visible += 1
+	return visible
+
+
+func _check_bread_trip(stage: int, boy: Node3D, transfers: Node) -> void:
+	# Step only the runner and legacy simulation: no baking or assembly between samples.
+	var loop := get_first_node_in_group("loop")
+	var bakery: Node = loop.get_bakery()
+	var cart: Node = loop.get_cooking()
+	var tray: MultiMesh = boy.find_child("BaladiBread", true, false).multimesh
+	var game := root.get_node("Game")
+	var label := "Stage %d: " % stage
+	var dt := 1.0 / 60.0
+	bakery.take_bread_for_helper(bakery.get_bread_count())
+	cart._bread_buffer = 0
+	cart._refresh_all_meshes()
+	for i in 180:
+		boy._physics_process(dt)
+	_check(boy.position.is_equal_approx(boy._oven) and boy.get_carry_count() == 0 and tray.visible_instance_count == 0, label + "wait at empty oven")
+	var ready: int = [8, 1, 2, 3, 4, 5, 6, 30][stage - 3]
+	game.bakery_capacity = maxi(6, ready)
+	if stage == 10:
+		game.assembly_max_bread = 20
+	for i in ready:
+		bakery.boost_from_manager()
+	var before := _rack_count(bakery)
+	var taken := mini(6, ready)
+	boy._physics_process(dt)
+	_check(before == ready and bakery.get_bread_count() == ready - taken and _rack_count(bakery) == before - taken, label + "oven and rack lose exactly %d" % taken)
+	_check(boy.get_carry_count() == taken and tray.visible_instance_count == taken and transfers.get_in_flight_bread_count() == taken, label + "real load and board match pickup")
+	var room: int = game.assembly_max_bread - taken
+	_check(cart.deposit_bread_from_helper(game.assembly_max_bread) == room and cart.is_bread_buffer_full(), label + "other deposits cannot take the board's space")
+	var unchanged := true
+	for i in 200:
+		transfers._physics_process(dt)
+		boy._physics_process(dt)
+		if boy.get_carry_count() == 0:
+			break
+		unchanged = unchanged and cart.get_bread_buffer() == room and tray.visible_instance_count == taken
+	_check(unchanged and boy.position.is_equal_approx(boy._shop) and cart.get_bread_buffer() == room + taken, label + "shop gains the full load only on arrival")
+	var displayed: int = cart._bread_meshes.filter(func(m): return m.is_visible_in_tree()).size()
+	_check(displayed == room + taken, label + "counter displays every deposited loaf")
+	_check(boy.get_carry_count() == 0 and tray.visible_instance_count == 0 and transfers.get_in_flight_bread_count() == 0, label + "board clears immediately")
+	cart.boost_bread_from_manager()
+	var remaining: int = bakery.get_bread_count()
+	_check(remaining == ready - taken + 1 and _rack_count(bakery) == remaining, label + "manager boost bakes at the oven")
+	cart._bread_buffer = game.assembly_max_bread - 2
+	cart._refresh_all_meshes()
+	var empty_return := true
+	for i in 200:
+		transfers._physics_process(dt)
+		boy._physics_process(dt)
+		if boy.get_carry_count() > 0:
+			break
+		empty_return = empty_return and tray.visible_instance_count == 0 and bakery.get_bread_count() == remaining
+	_check(empty_return and boy.position.is_equal_approx(boy._oven) and cart.get_bread_buffer() == game.assembly_max_bread - 2 and boy.get_carry_count() == mini(remaining, 2), label + "empty return, next pickup respects available space")
+	bakery.take_bread_for_helper(bakery.get_bread_count())
+	for i in 320:
+		boy._physics_process(dt)
+
+
 func _run() -> void:
 	if FileAccess.file_exists("user://save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
@@ -73,6 +138,9 @@ func _run() -> void:
 	var arrow := get_first_node_in_group("loop").get_node("GuideArrow/ArrowMesh") as Node3D
 	for s in range(1, 11):
 		game.debug_jump_to_stage(s)
+		boy = helpers.get_helper("bakery_boy")
+		if boy != null:
+			_check_bread_trip(s, boy, transfers)
 		await _wait_frames(5)
 		_check(transfers.is_lane2_active() and not transfers.visible and transfers.get_child_count() == 0, "stage %d transfers have no geometry or moving items" % s)
 		var belt_nodes := main.find_children("*Belt*", "GeometryInstance3D", true, false)

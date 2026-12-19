@@ -1,6 +1,5 @@
 extends Node3D
-## Simulation only. Keep the original conveyor ID, transfer rates and in-flight
-## inventory independent of the bakery boy's round trip.
+## Legacy upgrade ID. Only level 2+ taameya is simulated here.
 
 const POOL_SIZE: int = 8
 
@@ -8,22 +7,17 @@ var _active: bool = false
 var _level: int = 0
 
 # Zero-allocation slot pools (-1.0 = empty, 0.0..1.0 = progress along belt)
-var _lane1_slots: PackedFloat32Array = PackedFloat32Array()
 var _lane2_slots: PackedFloat32Array = PackedFloat32Array()
-var _lane1_spawn_timer: float = 0.0
 var _lane2_spawn_timer: float = 0.0
-var _lane1_active_count: int = 0
 var _lane2_active_count: int = 0
 
 var _loop: Node = null
-var _bakery: Node = null
 var _taameya: Node = null
 var _cooking: Node = null
 var _game: Node = null
 
 
 func _ready() -> void:
-	_lane1_slots.resize(POOL_SIZE)
 	_lane2_slots.resize(POOL_SIZE)
 	_clear_slots()
 	set_physics_process(false)
@@ -33,11 +27,10 @@ func _ready() -> void:
 func set_active(active: bool, helper_level: int = 1) -> void:
 	_active = active
 	_level = maxi(0, helper_level) if active else 0
-	set_physics_process(_active)
+	set_physics_process(is_lane2_active())
 
-	if not _active:
+	if not is_lane2_active():
 		_clear_slots()
-		_lane1_spawn_timer = 0.0
 		_lane2_spawn_timer = 0.0
 
 
@@ -50,7 +43,9 @@ func is_lane2_active() -> bool:
 
 
 func get_in_flight_bread_count() -> int:
-	return _lane1_active_count
+	if _ensure_loop_refs() and _cooking != null and _cooking.bakery_runner != null:
+		return _cooking.bakery_runner.get_carry_count()
+	return 0
 
 
 func get_in_flight_taameya_count() -> int:
@@ -58,7 +53,7 @@ func get_in_flight_taameya_count() -> int:
 
 
 func _physics_process(delta: float) -> void:
-	if not _active:
+	if not is_lane2_active():
 		return
 	if not _ensure_loop_refs():
 		return
@@ -69,46 +64,11 @@ func _physics_process(delta: float) -> void:
 	var travel_time := maxf(0.55, 1.15 - float(maxi(1, _level) - 1) * 0.12)
 	var step_t := delta / travel_time
 
-	# Lane 1: Bakery -> Bread Drop-off
-	_lane1_spawn_timer -= delta
-	if _lane1_spawn_timer <= 0.0:
-		_lane1_spawn_timer = interval
-		_try_spawn_bread()
-
-	_advance_lane1(step_t)
-
-	# Lane 2 (level 2+): Taameya -> Cart Assembly
-	if _level >= 2:
-		_lane2_spawn_timer -= delta
-		if _lane2_spawn_timer <= 0.0:
-			_lane2_spawn_timer = interval
-			_try_spawn_taameya()
-		_advance_lane2(step_t)
-	elif _lane2_active_count > 0:
-		for i in POOL_SIZE:
-			_lane2_slots[i] = -1.0
-		_lane2_active_count = 0
-
-
-func _try_spawn_bread() -> void:
-	if _bakery == null or _cooking == null:
-		return
-	if _lane1_active_count >= POOL_SIZE:
-		return
-	if not bool(_bakery.call("has_bread")):
-		return
-	var cur_b: int = int(_cooking.call("get_bread_buffer"))
-	var max_b := _get_max_bread()
-	if cur_b + _lane1_active_count >= max_b:
-		return
-
-	var free_idx := _find_free_slot(_lane1_slots)
-	if free_idx < 0:
-		return
-	var taken: int = int(_bakery.call("take_bread_for_helper", 1))
-	if taken > 0:
-		_lane1_slots[free_idx] = 0.0
-		_lane1_active_count += 1
+	_lane2_spawn_timer -= delta
+	if _lane2_spawn_timer <= 0.0:
+		_lane2_spawn_timer = interval
+		_try_spawn_taameya()
+	_advance_lane2(step_t)
 
 
 func _try_spawn_taameya() -> void:
@@ -128,23 +88,6 @@ func _try_spawn_taameya() -> void:
 	if taken > 0:
 		_lane2_slots[free_idx] = 0.0
 		_lane2_active_count += 1
-
-
-func _advance_lane1(step_t: float) -> void:
-	var count := 0
-	for i in POOL_SIZE:
-		var t := _lane1_slots[i]
-		if t < 0.0:
-			continue
-		t += step_t
-		if t >= 1.0:
-			if _cooking != null and int(_cooking.call("deposit_bread_from_helper", 1)) > 0:
-				_lane1_slots[i] = -1.0
-				continue
-			t = 0.98
-		_lane1_slots[i] = t
-		count += 1
-	_lane1_active_count = count
 
 
 func _advance_lane2(step_t: float) -> void:
@@ -173,9 +116,7 @@ func _find_free_slot(slots: PackedFloat32Array) -> int:
 
 func _clear_slots() -> void:
 	for i in POOL_SIZE:
-		_lane1_slots[i] = -1.0
 		_lane2_slots[i] = -1.0
-	_lane1_active_count = 0
 	_lane2_active_count = 0
 
 
@@ -193,21 +134,10 @@ func _refresh_loop_refs() -> void:
 	_loop = tree.get_first_node_in_group("loop")
 	if _loop == null:
 		return
-	if _loop.has_method("get_bakery"):
-		_bakery = _loop.call("get_bakery")
 	if _loop.has_method("get_taameya"):
 		_taameya = _loop.call("get_taameya")
 	if _loop.has_method("get_cooking"):
 		_cooking = _loop.call("get_cooking")
-
-
-func _get_max_bread() -> int:
-	var g := _get_game()
-	if g != null:
-		var v: Variant = g.get("assembly_max_bread")
-		if v != null:
-			return maxi(1, int(v))
-	return 12
 
 
 func _get_max_taameya() -> int:

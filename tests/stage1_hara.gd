@@ -263,6 +263,13 @@ func _check_bakery_boy(game: Node, shop: Dictionary) -> void:
 	var transfers: Node = helpers.get_helper("conveyor")
 	_check(helpers.get_helper("bakery_boy") == null and not transfers.is_active(), "no runner before purchase")
 	_check(transfers.find_children("*", "GeometryInstance3D", true, false).is_empty(), "no belt geometry before purchase")
+	var bakery: Node = loop.get_bakery()
+	var cart: Node = loop.get_cooking()
+	cart._bread_buffer = 0
+	cart._refresh_all_meshes()
+	while bakery.boost_from_manager():
+		pass
+	var initial: int = bakery.get_bread_count()
 	game.add_cash(175)
 	_check(game.buy_stage_upgrade("unlock_conveyor"), "buy bakery boy from Stage 3 slot")
 	await _wait_frames(2)
@@ -271,7 +278,10 @@ func _check_bakery_boy(game: Node, shop: Dictionary) -> void:
 	if boy == null:
 		return
 	var board := boy.find_child("BreadBoard", true, false) as MeshInstance3D
-	var bread := boy.find_child("BaladiBread", true, false) as MeshInstance3D
+	var bread := boy.find_child("BaladiBread", true, false) as MultiMeshInstance3D
+	var taken: int = initial - bakery.get_bread_count()
+	_check(taken == 6 and bakery._bread_meshes.all(func(m): return not m.visible), "full pickup removes six real and visible hara loaves")
+	_check(boy.get_carry_count() == taken and bread.multimesh.visible_instance_count == taken, "board displays exactly the full pickup")
 	# Envelope the hara worktops, including the tallest loaf on the bakery table.
 	var table := AABB(shop.bakery_pos - Vector3(1.68, 0, 0.57), Vector3(3.36, 1.24, 1.14))
 	var counter := AABB(shop.cart_pos - Vector3(0.91, 0, 2.40), Vector3(2.70, 1.04, 4.20))
@@ -288,12 +298,12 @@ func _check_bakery_boy(game: Node, shop: Dictionary) -> void:
 		for slot: Vector3 in shop.counter_slots:
 			clear = clear and p.distance_to(slot) > 1.0
 		no_arrow = no_arrow and not loop.get_node("GuideArrow/ArrowMesh").is_visible_in_tree()
-		if board.is_visible_in_tree() and bread.is_visible_in_tree() and p.x > shop.cart_pos.x - 0.6:
+		if board.is_visible_in_tree() and bread.multimesh.visible_instance_count > 0 and p.x > shop.cart_pos.x - 0.6:
 			delivered = true
-		if delivered and board.is_visible_in_tree() and not bread.visible and p.x < 0:
+		if delivered and board.is_visible_in_tree() and bread.multimesh.visible_instance_count == 0 and p.x < 0:
 			returned = true
 		await physics_frame
-	_check(delivered and returned and bread.visible, "loaded to shop, empty back to oven, then reload")
+	_check(delivered and returned and bread.multimesh.visible_instance_count > 0, "loaded to shop, empty back to oven, then reload")
 	_check(clear, "runner stays off bread table, shop counter and queue")
 	_check(board_clear, "bread board clears both worktops during turns")
 	_check(no_arrow, "no green guide arrow during the round trip")

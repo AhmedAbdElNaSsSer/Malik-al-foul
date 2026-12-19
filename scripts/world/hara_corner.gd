@@ -419,16 +419,7 @@ func _counter() -> void:
 			_box(Vector3(1.54 * s, 0.5, t * 0.46), Vector3(0.12, 1, 0.12), OAK)
 	_box(Vector3(0, 0.955, 0), Vector3(3.36, 0.15, 1.14), "#bb7f45")
 	_box(Vector3(0, 0.14, 0.49), Vector3(3.26, 0.12, 0.08), "#75411c")
-	for i in 5:
-		var p := Vector3((i - 2) * 0.64, 1.03, 0.205)
-		var h := 0.123 if i == 1 or i == 4 else 0.054
-		_disc(p + Vector3.UP * h * 0.5, 0.299, h, "#b46b2b")
-		p.y += h
-		matte.add_sphere(0.319, 12, 5, Color("#f6c577"), Vector3(1, 0.26, 1), frame * Transform3D(Basis.IDENTITY, p))
-		for j in 13:
-			var a := j * 2.4
-			var r := 0.02 * j
-			_face(p + Vector3(cos(a) * r, 0.085 - r * r * 0.5, sin(a) * r), 0.054, 0.048, Color("#ab5c23"), true)
+	# The bakery station supplies every loaf on this worktop.
 
 
 func _small_shop(pots: Array[Vector3]) -> void:

@@ -51,19 +51,24 @@ func configure(bakery: Node, taameya: Node, cooking: Node, customers: Node, cash
 		global_position = _target_pos
 		_initialized = true
 		if _arrow_mesh != null:
-			_arrow_mesh.visible = true
+			_arrow_mesh.visible = _should_show_arrow()
 
 
 func get_current_step() -> String:
 	return _current_step
 
 
+func _should_show_arrow() -> bool:
+	# The shop's runner takes over the route, including the hint that would
+	# switch to the fryer as soon as the first automatic bread arrives.
+	return _has_target and not (shop_counter and (_current_step == "bakery" or Game.is_helper_unlocked("conveyor")))
+
+
 func _process(delta: float) -> void:
 	_phase += delta
 	_update_target()
 
-	# Keep the shop's idle bread display clear, retaining delivery and service hints.
-	if not _has_target or (shop_counter and _current_step == "bakery"):
+	if not _should_show_arrow():
 		_arrow_mesh.visible = false
 		return
 

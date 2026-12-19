@@ -29,6 +29,16 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
 
 	var game := root.get_node("Game")
+	# Boot the scene with the original helper key, without a completed pad.
+	var old_shop := {
+		"current_stage": 3, "max_stage_unlocked": 3,
+		"helper_levels": {"conveyor": 2},
+		"completed_pads": {"stage_1_transform": true, "stage_2_transform": true},
+	}
+	var old_file := FileAccess.open("user://save.json", FileAccess.WRITE)
+	old_file.store_string(JSON.stringify(old_shop))
+	old_file.close()
+	game.load_game()
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await _wait_frames(4)
@@ -36,6 +46,28 @@ func _run() -> void:
 	var hud: Node = main.get_node("UI")
 	var drawer: Control = hud.call("get_upgrades_drawer")
 	var pads: Array = get_first_node_in_group("pad_manager").get_pads()
+	var helpers := get_first_node_in_group("helpers")
+	var boy: Node3D = helpers.get_helper("bakery_boy")
+	_check(game.helper_level("conveyor") == 2 and boy != null and boy.is_visible_in_tree(), "legacy conveyor level restores bakery boy on boot")
+	_check(game.get_stage_upgrade_count("stage_3_transform") == 1 and hud._stage_progress._bar.value == 1 and not game.buy_stage_upgrade("unlock_conveyor"), "legacy helper gets one gate credit without repurchase")
+	for earlier in [2, 1]:
+		game.switch_stage(earlier)
+		await _wait_frames(2)
+		_check(helpers.get_helper("bakery_boy") == null and helpers.get_helper("conveyor").get_child_count() == 0, "no boy or belt on earlier branch %d" % earlier)
+	game.reset_save()
+	old_shop.erase("helper_levels")
+	old_shop.completed_pads.unlock_conveyor = true
+	old_file = FileAccess.open("user://save.json", FileAccess.WRITE)
+	old_file.store_string(JSON.stringify(old_shop))
+	old_file.close()
+	game.load_game()
+	game.switch_stage(2)
+	game.switch_stage(3)
+	await _wait_frames(2)
+	boy = helpers.get_helper("bakery_boy")
+	_check(game.helper_level("conveyor") == 1 and boy != null and boy.is_visible_in_tree() and game.get_stage_upgrade_count("stage_3_transform") == 1, "pad-only save restores boy and single credit on revisit")
+	game.reset_save()
+	await _wait_frames(2)
 
 	# 1. Verify no ground pads are visible or monitoring in any stage 1..10.
 	for s in range(1, 11):
@@ -225,6 +257,9 @@ func _check_shop_requirements(game: Node, hud: Node, drawer: Control, next_btn: 
 	game.add_cash(game.helper_upgrade_cost("server"))
 	_check(game.buy_helper_upgrade("server") and game.helper_level("server") == 2 and game.cash == 1400, "worker upgrade strengthens existing server")
 	_check(not game.buy_stage_upgrade("stage_3_transform"), "only required upgrades are purchasable here")
+	var runner_button := card.find_child("BuyStage_unlock_conveyor", true, false) as Button
+	_check(game.get_pad_label("unlock_conveyor") == "صبي فرن" and game._helpers_cfg.conveyor.label == "صبي فرن", "bakery boy label in both upgrade paths")
+	_check(runner_button.tooltip_text == "صبي فرن ينقل العيش السخن من الفرن للمحل", "bakery boy description")
 	var costs := {"upgrade_bakery_s3": 350, "unlock_conveyor": 175, "upgrade_counter_s3": 700}
 	var n := 0
 	for id in costs:

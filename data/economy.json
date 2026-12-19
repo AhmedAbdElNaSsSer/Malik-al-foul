@@ -147,7 +147,7 @@
           "id": "unlock_conveyor",
           "cost": 175,
           "helper_id": "conveyor",
-          "label": "سير متحرك"
+          "label": "صبي فرن"
         },
         {
           "id": "upgrade_bakery_s3",
@@ -708,12 +708,12 @@
       "role": "ينقل الساندوتشات من الصينية إلى الكاونتر"
     },
     "conveyor": {
-      "label": "سير متحرك",
+      "label": "صبي فرن",
       "intro_stage": 3,
       "unlock_level": 3,
       "base_cost": 220,
       "max_level": 5,
-      "role": "ينقل العيش تلقائياً من الفرن إلى التحضير"
+      "role": "صبي فرن ينقل العيش السخن من الفرن للمحل"
     },
     "waiter": {
       "label": "جرسون",
@@ -851,7 +851,7 @@
     "unlock_foul_oil": { "cost": 150, "upgrade_id": "foul_oil", "label": "زيت حار" },
     "unlock_server": { "cost": 300, "helper_id": "server", "label": "عامل تقديم" },
     "stage_2_transform": { "cost": 600, "is_transform": true, "next_stage": 3, "label": "المحل الصغير" },
-    "unlock_conveyor": { "cost": 175, "helper_id": "conveyor", "label": "سير متحرك" },
+    "unlock_conveyor": { "cost": 175, "helper_id": "conveyor", "label": "صبي فرن" },
     "upgrade_bakery_s3": { "cost": 350, "station_id": "bakery", "axis": "speed", "label": "فرن العيش" },
     "upgrade_counter_s3": { "cost": 700, "station_id": "counter", "axis": "quality", "label": "كاونتر أوسع" },
     "stage_3_transform": { "cost": 1400, "requires_pads": ["unlock_conveyor", "upgrade_bakery_s3", "upgrade_counter_s3"], "is_transform": true, "next_stage": 4, "label": "محل الحي" },

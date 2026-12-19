@@ -1088,6 +1088,11 @@ static func _build_role_meshes(role_id: String) -> Dictionary:
 	var shoe_col := LoopMeshes.COL_SHOE
 
 	match role_id:
+		"bakery_boy":
+			scale_val = 0.91
+			shirt_col = Color("#fff1ce")
+			sleeve_col = shirt_col
+			trouser_col = Color("#30405a")
 		"shop_boy":
 			scale_val = 0.90
 			shirt_col = LoopMeshes.COL_CART_CREAM
@@ -1135,6 +1140,10 @@ static func _build_role_meshes(role_id: String) -> Dictionary:
 
 	# Role-specific torso details (apron / vest / jacket / badge / tie)
 	match role_id:
+		"bakery_boy":
+			_add_apron(body_st, W, TORSO_H, Color("#bb3925"), Color("#84251c"))
+			LoopMeshes.add_cyl(body_st, 0.252, 0.255, 0.08, 8, Color("#bb3925"), Vector3(0, 0.12, 0))
+			LoopMeshes.add_box(body_st, Vector3(0.19, 0.22, 0.06), shirt_col, Vector3(0, 0.04, -0.24))
 		"shop_boy":
 			_add_apron(body_st, W, TORSO_H, LoopMeshes.COL_CART_TEAL, LoopMeshes.COL_CART_TEAL_DARK)
 		"server":
@@ -1168,6 +1177,13 @@ static func _build_role_meshes(role_id: String) -> Dictionary:
 
 	# Role-specific headwear
 	match role_id:
+		"bakery_boy":
+			# Dark curls peeking out from a red-banded cotton skullcap.
+			for i in 9:
+				var a := 0.84 + i * 0.575
+				LoopMeshes.add_sph(body_st, 0.093, 6, LoopMeshes.COL_HAIR_EFFENDI, Vector3(sin(a) * 0.19, head_y + 0.05, cos(a) * 0.19))
+			LoopMeshes.add_cyl(body_st, 0.26, 0.263, 0.065, 10, Color("#bb3925"), Vector3(0, head_y + 0.135, 0))
+			LoopMeshes.add_cyl(body_st, 0.215, 0.26, 0.115, 10, shirt_col, Vector3(0, head_y + 0.225, 0))
 		"shop_boy":
 			_add_cap(body_st, head_y, hr, LoopMeshes.COL_CART_TEAL, LoopMeshes.COL_CART_TEAL_DARK)
 		"server":

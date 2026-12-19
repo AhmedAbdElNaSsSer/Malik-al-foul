@@ -1047,6 +1047,9 @@ func load_game() -> void:
 
 	if data.has("completed_pads") and data["completed_pads"] is Dictionary:
 		_completed_pads = (data["completed_pads"] as Dictionary).duplicate()
+		# Some legacy saves record only the paid Stage 3 slot.
+		if is_pad_completed("unlock_conveyor") and not is_helper_unlocked("conveyor"):
+			_helper_levels["conveyor"] = 1
 	if data.has("pad_paid") and data["pad_paid"] is Dictionary:
 		var saved_paid: Dictionary = data["pad_paid"]
 		for key in saved_paid.keys():

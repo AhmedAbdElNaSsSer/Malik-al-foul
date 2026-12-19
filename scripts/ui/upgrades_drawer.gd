@@ -106,7 +106,7 @@ const AXIS_LABELS := {
 const HELPER_FALLBACK_LABELS := {
 	"shop_boy": "صبي المحل",
 	"server": "عامل التقديم",
-	"conveyor": "سير متحرك",
+	"conveyor": "صبي فرن",
 	"waiter": "جرسون",
 	"delivery_rider": "الدليفري",
 	"manager_bakery": "معلم الفرن",
@@ -991,6 +991,8 @@ func _refresh_stage_upgrades(pid: String) -> void:
 			var widgets := _make_price_button(Vector2(180, 68))
 			var button: Button = widgets.button
 			button.name = "BuyStage_" + id
+			if id == "unlock_conveyor":
+				button.tooltip_text = Game._helpers_cfg.conveyor.role
 			button.pressed.connect(Game.buy_stage_upgrade.bind(id))
 			column.add_child(button)
 			_required_buttons[id] = widgets
@@ -1140,18 +1142,14 @@ func _focus_pending_helper_if_any() -> void:
 	var helpers_node := get_tree().get_first_node_in_group("helpers")
 	if helpers_node == null or not helpers_node.has_method("get_helper"):
 		return
+	if h_id == "conveyor" and Game.current_stage == 3:
+		h_id = "bakery_boy"
 	var h_node := helpers_node.call("get_helper", h_id) as Node3D
 	if h_node == null or not h_node.is_visible_in_tree():
 		return
 	if "_bounce_timer" in h_node:
 		h_node.set("_bounce_timer", 0.55)
 	var focus_pos: Vector3 = h_node.global_position
-	if h_id == "conveyor":
-		var loop_node := get_tree().get_first_node_in_group("loop")
-		if loop_node != null and loop_node.has_method("get_cooking"):
-			var cooking_node := loop_node.call("get_cooking") as Node3D
-			if cooking_node != null:
-				focus_pos = cooking_node.global_position
 	var cam_rig := get_tree().get_first_node_in_group("camera_rig")
 	if cam_rig != null and cam_rig.has_method("pan_briefly_to"):
 		cam_rig.call("pan_briefly_to", focus_pos, 0.50)

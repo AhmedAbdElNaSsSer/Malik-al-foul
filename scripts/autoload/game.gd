@@ -247,6 +247,10 @@ func upgrade_cost(id: String) -> int:
 	var cfg: Dictionary = _upgrades_cfg.get(id, {})
 	if cfg.is_empty():
 		return 0
+	if upgrade_level(id) == _initial_upgrade_level(id):
+		var pid := _pending_unlock_pad("upgrade_id", id)
+		if not pid.is_empty():
+			return get_pad_remaining_cost(pid)
 	var base_cost: float = float(cfg.get("base_cost", 40))
 	var cfg_growth: float = float(cfg.get("growth", 1.35))
 	var growth: float = maxf(cfg_growth, _get_stage_growth_g(current_stage)) if bool(cfg.get("is_player_track", false)) else cfg_growth
@@ -285,7 +289,7 @@ func buy_upgrade(id: String) -> bool:
 		return false
 	var prev_lvl: int = upgrade_level(id)
 	_apply_upgrade(id)
-	if prev_lvl == 0:
+	if prev_lvl == _initial_upgrade_level(id):
 		_sync_upgrade_unlock_pads(id)
 	save_game()
 	return true
@@ -321,6 +325,9 @@ func station_level(station_id: String, axis: String) -> int:
 
 
 func station_upgrade_cost(station_id: String, axis: String) -> int:
+	var pid := _pending_unlock_pad("station_id", station_id, axis)
+	if not pid.is_empty():
+		return get_pad_remaining_cost(pid)
 	var st_cfg: Dictionary = _stations_cfg.get(station_id, {})
 	var axes: Dictionary = st_cfg.get("axes", {})
 	var axis_cfg: Dictionary = axes.get(axis, {})
@@ -359,6 +366,9 @@ func buy_station_upgrade(station_id: String, axis: String) -> bool:
 		return false
 	if is_station_upgrade_maxed(station_id, axis):
 		return false
+	var pid := _pending_unlock_pad("station_id", station_id, axis)
+	if not pid.is_empty():
+		return buy_stage_upgrade(pid)
 	var cost: int = station_upgrade_cost(station_id, axis)
 	if not try_spend(cost):
 		return false
@@ -431,8 +441,10 @@ func helper_level(helper_id: String) -> int:
 
 
 func helper_upgrade_cost(helper_id: String) -> int:
-	if current_stage == 3 and helper_id == "conveyor" and not is_helper_unlocked(helper_id):
-		return get_pad_remaining_cost("unlock_conveyor")
+	if not is_helper_unlocked(helper_id):
+		var pid := _pending_unlock_pad("helper_id", helper_id)
+		if not pid.is_empty():
+			return get_pad_remaining_cost(pid)
 	var cfg: Dictionary = _helpers_cfg.get(helper_id, {})
 	if cfg.is_empty():
 		return 0
@@ -605,7 +617,7 @@ func get_pad_remaining_cost(id: String) -> int:
 
 
 func get_stage_transform_pad_id(stage_num: int = current_stage) -> String:
-	for p_var in get_stage_pads(stage_num):
+	for p_var in get_stage_config(stage_num).get("pads", []):
 		if p_var is Dictionary:
 			var p: Dictionary = p_var
 			if bool(p.get("is_transform", false)):
@@ -656,19 +668,47 @@ func get_transform_requirements(pid: String) -> Array:
 	return _pads_cfg.get(pid, {}).get("requires_pads", [])
 
 
+func _pending_unlock_pad(field: String, item_id: String, axis: String = "") -> String:
+	# The regular tab and stage card sell the same first level, including any deposit.
+	for id in get_transform_requirements(get_pending_stage_transform()):
+		var cfg: Dictionary = _pads_cfg[id]
+		if cfg.get(field, "") != item_id or cfg.get("axis", "") != axis:
+			continue
+		if not axis.is_empty() and int(cfg.get("credit_level", 0)) != station_level(item_id, axis) + 1:
+			continue
+		if not is_stage_upgrade_done(id):
+			return id
+	return ""
+
+
+func _initial_upgrade_level(id: String) -> int:
+	return 0 if _is_specialty_upgrade(id) else 1
+
+
 func is_stage_upgrade_done(id: String) -> bool:
 	if is_pad_completed(id):
 		return true
-	# Credit a previously owned conveyor or a station with no level left to buy.
 	var cfg: Dictionary = _pads_cfg.get(id, {})
+	if cfg.has("upgrade_id"):
+		return upgrade_level(cfg.upgrade_id) > _initial_upgrade_level(cfg.upgrade_id) or is_upgrade_maxed(cfg.upgrade_id)
+	if cfg.has("station_unlock") and is_station_unlocked(cfg.station_unlock):
+		return true
 	if cfg.has("helper_id"):
 		return is_helper_unlocked(cfg.helper_id)
-	return cfg.has("station_id") and is_station_upgrade_maxed(cfg.station_id, cfg.axis)
+	if cfg.has("station_id"):
+		# Stage 3 sells an extra level even to players who improved the cart earlier.
+		if cfg.has("credit_level") and station_level(cfg.station_id, cfg.axis) >= cfg.credit_level:
+			return true
+		return is_station_upgrade_maxed(cfg.station_id, cfg.axis)
+	return false
 
 
 func get_stage_upgrade_count(pid: String) -> int:
+	var requirements := get_transform_requirements(pid)
+	if is_pad_completed(pid):
+		return requirements.size()
 	var done := 0
-	for id in get_transform_requirements(pid):
+	for id in requirements:
 		if is_stage_upgrade_done(id):
 			done += 1
 	return done
@@ -714,6 +754,8 @@ func set_pad_paid(id: String, paid: int) -> void:
 
 func is_pad_soft_gate_met(id: String) -> bool:
 	var cfg: Dictionary = _pads_cfg.get(id, {})
+	if cfg.get("is_transform", false) and is_pad_completed(id):
+		return true
 	for required_id in get_transform_requirements(id):
 		if not is_stage_upgrade_done(required_id):
 			return false
@@ -1047,13 +1089,11 @@ func load_game() -> void:
 
 	if data.has("completed_pads") and data["completed_pads"] is Dictionary:
 		_completed_pads = (data["completed_pads"] as Dictionary).duplicate()
-		# Some legacy saves record only the paid Stage 3 slot.
-		if is_pad_completed("unlock_conveyor") and not is_helper_unlocked("conveyor"):
-			_helper_levels["conveyor"] = 1
 	if data.has("pad_paid") and data["pad_paid"] is Dictionary:
 		var saved_paid: Dictionary = data["pad_paid"]
 		for key in saved_paid.keys():
 			_pad_paid[str(key)] = maxi(0, int(saved_paid[key]))
+	_restore_stage_purchases()
 
 	if data.has("daily_streak"):
 		_daily_streak = maxi(0, int(data["daily_streak"]))
@@ -1072,6 +1112,7 @@ func load_game() -> void:
 
 	_recalculate_stats()
 	cash_changed.emit(cash)
+	stage_changed.emit(current_stage, _stage_name, false)
 
 	if data.has("last_save_unix_time"):
 		var last_ts: int = int(data["last_save_unix_time"])
@@ -1083,6 +1124,37 @@ func load_game() -> void:
 				_pending_offline_cash = amount
 				_pending_offline_elapsed = mini(elapsed, _get_offline_cap_seconds())
 				offline_earnings_ready.emit.call_deferred(_pending_offline_cash, _pending_offline_elapsed)
+
+
+func _restore_stage_purchases() -> void:
+	# Old saves can contain only a receipt, only the resulting level, or both.
+	# Never replay complete_pad: it would increment levels and trigger transitions.
+	for stage in range(1, 10):
+		var pid := get_stage_transform_pad_id(stage)
+		if pid.is_empty():
+			continue
+		if is_pad_completed(pid) or get_pad_remaining_cost(pid) == 0:
+			max_stage_unlocked = maxi(max_stage_unlocked, stage + 1)
+		if stage < max_stage_unlocked:
+			_completed_pads[pid] = true
+		for id in get_transform_requirements(pid):
+			var cfg: Dictionary = _pads_cfg[id]
+			var paid := is_pad_completed(id) or get_pad_remaining_cost(id) == 0
+			# Delivery is a single unlock, even if only one half was saved.
+			if cfg.has("helper_id") and cfg.has("station_unlock"):
+				paid = paid or is_stage_upgrade_done(id)
+			if not paid:
+				continue
+			_completed_pads[id] = true
+			if cfg.has("helper_id"):
+				_helper_levels[cfg.helper_id] = maxi(1, int(_helper_levels.get(cfg.helper_id, 0)))
+			if cfg.has("station_unlock"):
+				_unlocked_stations[cfg.station_unlock] = true
+			if cfg.has("upgrade_id"):
+				_upgrade_levels[cfg.upgrade_id] = maxi(upgrade_level(cfg.upgrade_id), _initial_upgrade_level(cfg.upgrade_id) + 1)
+			if cfg.has("station_id"):
+				var key := _station_axis_key(cfg.station_id, cfg.axis)
+				_station_levels[key] = maxi(2, station_level(cfg.station_id, cfg.axis))
 
 
 func reset_save() -> void:

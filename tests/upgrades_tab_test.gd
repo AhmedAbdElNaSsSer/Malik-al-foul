@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless verification for Tasks 031 and 033: ground upgrade pads removed across all stages
+## Headless verification of all stage gates, legacy saves and automatic supply:
 ## and moved into UpgradesDrawer with exact prices, unlock rules, effects, no duplicates,
 ## and save compatibility.
 
@@ -66,14 +66,21 @@ func _run() -> void:
 	await _wait_frames(2)
 	boy = helpers.get_helper("bakery_boy")
 	_check(game.helper_level("conveyor") == 1 and boy != null and boy.is_visible_in_tree() and game.get_stage_upgrade_count("stage_3_transform") == 1, "pad-only save restores boy and single credit on revisit")
-	game.reset_save()
-	await _wait_frames(2)
-
-	# 1. Verify no ground pads are visible or monitoring in any stage 1..10.
+	# Walk the real layouts with both ingredient transfers active, including revisits.
+	game.add_cash(game.helper_upgrade_cost("conveyor"))
+	_check(game.buy_helper_upgrade("conveyor"), "enable second automatic ingredient")
+	var transfers: Node = helpers.get_helper("conveyor")
+	var arrow := get_first_node_in_group("loop").get_node("GuideArrow/ArrowMesh") as Node3D
 	for s in range(1, 11):
-		if s > 1:
-			game.debug_jump_to_stage(s, 0)
-			await _wait_frames(2)
+		game.debug_jump_to_stage(s)
+		await _wait_frames(5)
+		_check(transfers.is_lane2_active() and not transfers.visible and transfers.get_child_count() == 0, "stage %d transfers have no geometry or moving items" % s)
+		var belt_nodes := main.find_children("*Belt*", "GeometryInstance3D", true, false)
+		belt_nodes.append_array(main.find_children("*Conveyor*", "GeometryInstance3D", true, false))
+		belt_nodes.append_array(main.find_children("*Roller*", "GeometryInstance3D", true, false))
+		_check(belt_nodes.is_empty() and not arrow.is_visible_in_tree(), "stage %d no belt, rollers or guide arrow" % s)
+		boy = helpers.get_helper("bakery_boy")
+		_check((boy != null and boy.is_visible_in_tree()) if s >= 3 else boy == null, "stage %d correct runner visibility" % s)
 		var all_hidden: bool = pads.all(func(p):
 			var chip := p.get_node_or_null("ChipLayer/ChipRoot") as Control
 			return not p.visible and not p.monitoring and (chip == null or not chip.visible)
@@ -100,7 +107,7 @@ func _run() -> void:
 		if s == 3:
 			await _check_shop_requirements(game, hud, drawer, next_btn)
 		else:
-			_check(not hud._stage_progress.visible, "no shop progress outside Stage 3: %d" % s)
+			await _check_stage_requirements(game, hud, drawer, next_btn, s)
 		_check(not next_btn.disabled, "stage %d transform button enabled with exact cash" % s)
 		next_btn.pressed.emit()
 		await _wait_frames(2)
@@ -119,7 +126,13 @@ func _run() -> void:
 	await _wait_frames(2)
 	var stage_card: Control = drawer.find_child("NextStageCard", true, false) as Control
 	_check(stage_card != null and not stage_card.visible, "NextStageCard hidden at stage 10")
+	_check(not hud._stage_progress.visible and not game.can_buy_stage_transform() and not game.buy_stage_transform(), "stage 10 hides HUD progress and has no transform")
 
+	# The gated run now owns several recipes. Test the menu independently.
+	game.reset_save()
+	game.debug_jump_to_stage(10)
+	drawer.open_drawer("menu")
+	await _wait_frames(2)
 	# 3. Verify all 9 specialty/menu upgrades in Menu tab (unlocked at stage 10) + exact costs & price bonus.
 	var expected_menu := {
 		"foul_oil": 150,
@@ -217,6 +230,7 @@ func _run() -> void:
 	_check(game.is_station_unlocked("potato") and not game.is_station_unlocked("egg"), "saved unlocked stations preserved")
 	_check(game.get_station_unlock_cost("egg") == 1000, "partial pad_paid credited on station unlock (1740 - 740 = 1000)")
 	_check(game.get_pad_remaining_cost("stage_4_transform") == 3000, "partial pad_paid credited on stage transform (3480 - 480 = 3000)")
+	_check(game.get_stage_upgrade_count("stage_4_transform") == 1 and hud._stage_progress._bar.value == 1, "load restores partial progress without replaying purchases")
 
 	game.switch_stage(3)
 	await _wait_frames(2)
@@ -226,7 +240,7 @@ func _run() -> void:
 	game.debug_jump_to_stage(2, 5000)
 	for i in 3:
 		game.buy_helper_upgrade("server")
-	game.buy_stage_transform()
+	_check(game.buy_helper_upgrade("shop_boy") and game.buy_upgrade("foul_oil") and game.buy_stage_transform(), "regular helper and menu purchases satisfy Stage 2")
 	_check(game.helper_level("server") == 3, "experienced server retains his level")
 	game.set_pad_paid("unlock_conveyor", 50)
 	var before: int = game.cash
@@ -237,11 +251,84 @@ func _run() -> void:
 	_check(game.buy_stage_upgrade("upgrade_counter_s3") and game.cash == before - 500, "credit partial shop upgrade")
 	game.load_game()
 	_check(game.get_stage_upgrade_count("stage_3_transform") == 2 and not game.can_buy_stage_transform(), "save reload retains partial progress")
+	_check_legacy_gates(game, hud, drawer)
 
 	if FileAccess.file_exists("user://save.json"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
 	print("UPGRADES_TAB_SUMMARY passed=%d failed=%d total=%d" % [passed, failed, passed + failed])
 	quit(0 if failed == 0 else 1)
+
+
+func _check_stage_requirements(game: Node, hud: Node, drawer: Control, next_btn: Button, stage: int) -> void:
+	var card := drawer.find_child("NextStageCard", true, false)
+	var progress := card.find_child("StageProgressPanel", true, false)
+	var pid: String = game.get_pending_stage_transform()
+	var expected: Array = game.get_stage_pads(stage).slice(0, 3)
+	var price: int = game.cash
+	_check(card.visible and card.find_children("BuyStage_*", "Button", true, false).size() == 3, "stage %d has exactly three current cards" % stage)
+	for n in range(4):
+		for panel in [hud._stage_progress, progress]:
+			_check(panel.visible and panel._count.text == "%d / 3" % n and panel._bar.value == n and panel._bar.max_value == 3, "stage %d matching bar %d/3" % [stage, n])
+		if n == 3:
+			break
+		_check(next_btn.disabled and not game.can_buy_stage_transform() and not game.buy_stage_transform() and game.cash == price, "stage %d locked with cash at %d/3" % [stage, n])
+		game.complete_pad(pid)
+		game.advance_stage()
+		_check(game.current_stage == stage and not game.is_pad_completed(pid), "stage %d direct calls respect gate at %d/3" % [stage, n])
+		var pad: Dictionary = expected[2 - n]
+		var btn := card.find_child("BuyStage_" + pad.id, true, false) as Button
+		game.add_cash(int(pad.cost))
+		_check(btn != null and not btn.disabled and game.get_pad_remaining_cost(pad.id) == pad.cost, "stage card price: " + pad.id)
+		if btn == null:
+			return
+		btn.pressed.emit()
+		await _wait_frames(2)
+		_check(btn.disabled and game.cash == price and game.is_pad_completed(pad.id) and not game.buy_stage_upgrade(pad.id), "charged once: " + pad.id)
+	_check(game.can_buy_stage_transform(), "stage %d ready at 3/3" % stage)
+	game.try_spend(1)
+	_check(next_btn.disabled and not game.buy_stage_transform(), "stage %d still requires full transform price" % stage)
+	game.add_cash(1)
+
+
+func _load_legacy(game: Node, data: Dictionary) -> void:
+	var file := FileAccess.open("user://save.json", FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	game.load_game()
+
+
+func _check_legacy_gates(game: Node, hud: Node, drawer: Control) -> void:
+	drawer.open_drawer("player")
+	_load_legacy(game, {"current_stage": 1, "cash": 70, "upgrade_levels": {"capacity": 4},
+		"pad_paid": {"upgrade_bakery_speed": 30, "upgrade_production_speed": 50}})
+	_check(hud._stage_progress._bar.value == 2 and game.upgrade_level("bakery_speed") == 2 and not game.buy_stage_upgrade("upgrade_capacity"), "existing levels and fully paid pads count once")
+	_check(game.upgrade_cost("production_speed") == 70 and game.buy_upgrade("production_speed") and game.cash == 0 and game.can_buy_stage_transform(), "regular player tab honors deposit")
+	game.load_game()
+	_check(game.upgrade_level("bakery_speed") == 2 and game.upgrade_level("capacity") == 4, "reload never stacks pad effects")
+	_load_legacy(game, {"current_stage": 2, "cash": 200, "helper_levels": {"shop_boy": 3},
+		"upgrade_levels": {"foul_oil": 1}, "pad_paid": {"unlock_server": 100}})
+	_check(game.get_stage_upgrade_count("stage_2_transform") == 2 and game.buy_helper_upgrade("server") and game.cash == 0 and game.can_buy_stage_transform(), "helper and menu ownership plus partial hire")
+	_load_legacy(game, {"current_stage": 3, "station_levels": {"bakery:speed": 99, "counter:quality": 99},
+		"pad_paid": {"unlock_conveyor": 175}})
+	_check(game.can_buy_stage_transform() and game.helper_level("conveyor") == 1, "capped shop axes and paid runner cannot block progress")
+	_load_legacy(game, {"current_stage": 4, "unlocked_stations": {"egg": true, "potato": true},
+		"completed_pads": {"unlock_waiter": true}})
+	_check(game.can_buy_stage_transform() and game.helper_level("waiter") == 1, "station-only and helper receipt credit")
+	_load_legacy(game, {"current_stage": 6, "unlocked_stations": {"delivery": true}})
+	_check(game.is_helper_unlocked("delivery_rider") and game.get_stage_upgrade_count("stage_6_transform") == 1, "old delivery station restores its rider")
+	_load_legacy(game, {"current_stage": 7, "station_levels": {"assembly:quality": 13},
+		"helper_levels": {"branch_manager_7": 2}, "upgrade_levels": {"shakshuka_menu": 1}})
+	_check(game.can_buy_stage_transform() and game.helper_level("branch_manager_7") == 2, "branch manager, menu and capped assembly credited")
+	_load_legacy(game, {"current_stage": 7, "cash": 7000, "pad_paid": {"upgrade_branch_7": 1060}})
+	_check(game.station_upgrade_cost("assembly", "quality") == 7000 and game.buy_station_upgrade("assembly", "quality") and game.cash == 0, "station shortcut credits the branch deposit")
+	_check(game.is_pad_completed("upgrade_branch_7") and hud._stage_progress._bar.value == 1, "station shortcut counts once")
+	_load_legacy(game, {"current_stage": 7, "station_levels": {"assembly:quality": 2}})
+	_check(game.is_stage_upgrade_done("upgrade_branch_7") and not game.buy_stage_upgrade("upgrade_branch_7"), "existing assembly upgrade cannot be charged again")
+	_load_legacy(game, {"current_stage": 8, "max_stage_unlocked": 10})
+	_check(not hud._stage_progress.visible and not game.buy_stage_transform() and game.is_pad_completed("stage_9_transform"), "later branch save keeps all past transitions")
+	_check(game.get_stage_upgrade_count("stage_8_transform") == 3 and game.is_pad_soft_gate_met("stage_8_transform"), "passed stages remain complete without old receipts")
+	_load_legacy(game, {"current_stage": 9, "completed_pads": {"stage_9_transform": true}})
+	_check(game.max_stage_unlocked == 10 and not hud._stage_progress.visible, "completed transform restores missing destination access")
 
 
 func _check_shop_requirements(game: Node, hud: Node, drawer: Control, next_btn: Button) -> void:

@@ -22,6 +22,7 @@ var _workers: Dictionary = {}
 var _conveyor: ConveyorBeltScript = null
 var _bakery_boy: BakeryBoyScript
 var _current_stage: int = 1
+var _runner_stage := 0
 
 
 func _ready() -> void:
@@ -134,7 +135,7 @@ func refresh_helpers() -> void:
 			if game.has_method("helper_level"):
 				conv_lvl = int(game.call("helper_level", "conveyor"))
 		_conveyor.set_active(conv_unlocked, conv_lvl)
-		_sync_bakery_boy(conv_unlocked and _current_stage == 3)
+		_sync_bakery_boy(conv_unlocked and _current_stage >= 3)
 
 
 func _sync_bakery_boy(show_boy: bool) -> void:
@@ -142,8 +143,11 @@ func _sync_bakery_boy(show_boy: bool) -> void:
 		_bakery_boy = BakeryBoyScript.new()
 		_bakery_boy.name = "BakeryBoy"
 		add_child(_bakery_boy)
+	if show_boy and _runner_stage != _current_stage:
+		_runner_stage = _current_stage
 		_bakery_boy.start_route(StageLayoutsScript.get_layout(_current_stage))
 	elif not show_boy and _bakery_boy != null:
+		_runner_stage = 0
 		remove_child(_bakery_boy)
 		_bakery_boy.queue_free()
 		_bakery_boy = null

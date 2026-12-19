@@ -38,3 +38,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 032 | Stage 2 hara and two-pot cart | [032-stage2-hara-approved-design.md](032-stage2-hara-approved-design.md) | (this commit) |
 | 033 | Stage 3 small shop, upgrade progress and stage transitions | [033-stage3-small-shop.md](033-stage3-small-shop.md) | (this commit) |
 | 034 | Stage 3 bakery boy and bread deliveries | [034-stage3-bakery-boy.md](034-stage3-bakery-boy.md) | (this commit) |
+| 035 | Stage progress and bakery deliveries across all stages | [035-stage-progress.md](035-stage-progress.md) | (this commit) |

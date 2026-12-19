@@ -144,11 +144,12 @@ func _run() -> void:
 	drawer.call("open_drawer", "player")
 	await _wait_frames(2)
 	var next_btn: Button = drawer.find_child("NextStageButton", true, false) as Button
-	_check(next_btn != null and next_btn.visible and not next_btn.disabled, "stage transform buyable in Upgrades tab")
+	_check(next_btn != null and next_btn.visible and next_btn.disabled, "stage transform waits for all three upgrades")
 	var before_bakery: int = game.upgrade_level("bakery_speed")
 	_check(game.buy_upgrade("bakery_speed") and game.upgrade_level("bakery_speed") == before_bakery + 1, "buy bakery_speed in Upgrades tab")
 	_check(game.buy_upgrade("capacity") and game.upgrade_level("capacity") == 2, "buy capacity in Upgrades tab")
 	_check(game.buy_upgrade("production_speed") and game.upgrade_level("production_speed") == 2, "buy production_speed in Upgrades tab")
+	_check(not next_btn.disabled and hud._stage_progress._bar.value == 3, "regular upgrades fill the Stage 1 gate")
 	next_btn.pressed.emit()
 	await _wait_frames(2)
 	_check(game.current_stage == 2, "transformation via Upgrades tab")
@@ -193,9 +194,15 @@ func _run() -> void:
 	cart.take_sandwich_for_helper(cart.get_output_count())
 	_check(not cart.get_node("OutputTray").visible, "empty tray clears the countertop")
 
-	game.add_cash(600)
+	game.add_cash(1125)
 	drawer.call("open_drawer", "player")
+	for id in ["unlock_shop_boy", "unlock_foul_oil", "unlock_server"]:
+		_check(game.buy_stage_upgrade(id), "Stage 2 requirement: " + id)
 	next_btn.pressed.emit()
+	# Keep the queue waiting until the manual ingredient deposit below.
+	var shop_boy: Node = get_first_node_in_group("helpers").get_helper("shop_boy")
+	_check(shop_boy.is_active(), "shop boy stays hired on entering the small shop")
+	shop_boy.process_mode = Node.PROCESS_MODE_DISABLED
 	await _wait_frames(2)
 	var shop := Layouts.get_layout(3)
 	var worker: Node3D = get_first_node_in_group("helpers").get_helper("server")
@@ -232,10 +239,12 @@ func _run() -> void:
 		await _wait_frames(100)
 	_check(next_buyer != null and next_buyer.get_remaining_qty() == 0, "player can still serve at the shop front")
 	_check(player.global_position.distance_to(serve) < 0.08, "shop counter collision clears the service point")
+	shop_boy.process_mode = Node.PROCESS_MODE_INHERIT
 	await _check_bakery_boy(game, shop)
 	game.debug_jump_to_stage(4)
 	await _wait_frames(60)
-	_check(get_first_node_in_group("helpers").get_helper("bakery_boy") == null, "runner stays in the hara")
+	var indoor_boy: Node3D = get_first_node_in_group("helpers").get_helper("bakery_boy")
+	_check(indoor_boy != null and indoor_boy.is_visible_in_tree() and indoor_boy.position.z < 0, "runner moves to the indoor kitchen")
 	_check(cart.rotation.y == 0 and not main.has_node("World/GeneratedArt/Filaments"), "shop art and station restored")
 	_check(is_equal_approx(cam.size, Layouts.get_layout(4).camera_ortho_size), "shop camera restored")
 	_check(customers.get_total_stool_count() > 0 and not second.visible and first_pot.get_node("QidraBody").visible, "Stage 4 dining restored without second pot")

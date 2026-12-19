@@ -30,7 +30,7 @@ func _ready() -> void:
 	_bar.add_theme_stylebox_override("fill", UIStyle.make_plaque_style(UIStyle.GOLD, UIStyle.GOLD, 9, 0, 0, 0))
 	row.add_child(_bar)
 	var title := Label.new()
-	title.text = "تطوير المحل"
+	title.text = "تطوير المرحلة"
 	UIStyle.style_label(title, fonts.cairo, 25, UIStyle.CREAM, true)
 	row.add_child(title)
 	Game.stage_changed.connect(_refresh.unbind(3))

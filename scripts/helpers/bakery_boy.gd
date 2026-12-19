@@ -1,5 +1,5 @@
 extends "res://scripts/helpers/helper_worker.gd"
-## The visible Stage 3 runner. Ingredient accounting stays in conveyor_belt.gd.
+## Bakery runner for the small shop and indoor kitchens. Transfers run separately.
 
 const WALK_TIME := 1.85
 const TURN_TIME := 0.76
@@ -9,30 +9,44 @@ var _oven: Vector3
 var _shop: Vector3
 var _oven_control: Vector3
 var _shop_control: Vector3
+var _oven_yaw: float
+var _shop_yaw: float
 var _elapsed := 0.0
 var _board: MeshInstance3D
 var _loaves: MeshInstance3D
+var _fill: StandardMaterial3D
 
 
 func _ready() -> void:
 	role = "bakery_boy"
 	super()
 	_build_bread_board()
-	# The route is in deep shade. Give only this rig a little reflected
-	# warmth; don't change the shared character material or add a light.
-	var fill := LoopMeshes.get_matte_material().duplicate() as StandardMaterial3D
-	fill.albedo_color = Color(1.45, 1.42, 1.36)
+	_fill = LoopMeshes.get_matte_material().duplicate() as StandardMaterial3D
 	for part: MeshInstance3D in [_body_mesh, _arm_l, _arm_r, _leg_l, _leg_r, _board, _loaves]:
-		part.material_override = fill
+		part.material_override = _fill
 
 
 func start_route(layout: Dictionary) -> void:
-	# Approach the short end of the bread table and the back of the shop's
-	# bread basket. Bow away from the queue and the shop boy's waiting spot.
-	_oven = layout.bakery_pos + Vector3(2.60, 0, -0.05)
-	_shop = layout.cart_pos + Vector3(-0.36, 0, -3.66)
-	_oven_control = _oven + Vector3(0.91, 0, -0.73)
-	_shop_control = _shop + Vector3(-0.66, 0, -0.55)
+	_elapsed = 0.0
+	if layout.get("shop_counter", false):
+		_fill.albedo_color = Color(1.45, 1.42, 1.36) # Deep shade under the awning.
+		# Approach the short end of the bread table, clear of the queue.
+		_oven = layout.bakery_pos + Vector3(2.60, 0, -0.05)
+		_shop = layout.cart_pos + Vector3(-0.36, 0, -3.66)
+		_oven_control = _oven + Vector3(0.91, 0, -0.73)
+		_shop_control = _shop + Vector3(-0.66, 0, -0.55)
+		_oven_yaw = -PI * 0.5
+		_shop_yaw = 0.0
+	else:
+		_fill.albedo_color = Color.WHITE
+		# Indoors the oven is on the right. Cross the back aisle, stopping
+		# just inside the two managers' positions, away from the dining room.
+		_oven = layout.bakery_standing + Vector3(-0.56, 0, -0.52)
+		_shop = layout.cook_spot + Vector3(1.45, 0, 0)
+		_oven_control = _oven + Vector3(-1.1, 0, -0.85)
+		_shop_control = _shop + Vector3(1.2, 0, 0)
+		_oven_yaw = PI * 0.5
+		_shop_yaw = PI
 	_home_pos = _oven
 	set_active(true)
 	_pose()
@@ -56,7 +70,7 @@ func _pose() -> void:
 	var yaw := atan2(tangent.x, tangent.z)
 	var turn := clampf((time - WALK_TIME) / TURN_TIME, 0.0, 1.0)
 	# Turn to the table, pause for the handoff, then face the next leg.
-	var facing := -PI * 0.5 if returning else 0.0
+	var facing := _oven_yaw if returning else _shop_yaw
 	rotation.y = lerp_angle(yaw + (PI if returning else 0.0), facing, smoothstep(0.0, 0.4, turn))
 	rotation.y = lerp_angle(rotation.y, yaw + (0.0 if returning else PI), smoothstep(0.6, 1.0, turn))
 	_loaves.visible = turn >= 0.5 if returning else turn < 0.5

@@ -141,6 +141,7 @@ var _stage_sub_lbl: Label
 var _stage_buy_widgets: Dictionary = {}
 var _required_row := HBoxContainer.new()
 var _required_buttons := {}
+var _required_transform := ""
 var _refresh_callbacks: Array[Callable] = []
 var _unlocked_seen: Dictionary = {}
 var _pending_focus_helper_id: String = ""
@@ -974,10 +975,13 @@ func _build_next_stage_card(parent: VBoxContainer) -> void:
 
 func _refresh_stage_upgrades(pid: String) -> void:
 	var ids := Game.get_transform_requirements(pid)
+	if pid != _required_transform:
+		_required_transform = pid
+		_required_buttons.clear()
+		for column in _required_row.get_children():
+			_required_row.remove_child(column)
+			column.queue_free()
 	_required_row.visible = not ids.is_empty()
-	if ids.is_empty():
-		return
-	_stage_sub_lbl.text = "كمّل الترقيات دي عشان تفتح المحل" if not Game.is_pad_soft_gate_met(pid) else "جاهز تفتح محل الحي"
 	for id in ids:
 		if not _required_buttons.has(id):
 			var column := VBoxContainer.new()
@@ -1011,6 +1015,7 @@ func _refresh_next_stage_card() -> void:
 	if _stage_card == null:
 		return
 	var pid := Game.get_pending_stage_transform()
+	_refresh_stage_upgrades(pid)
 	if pid.is_empty():
 		_stage_card.visible = false
 		return
@@ -1021,10 +1026,10 @@ func _refresh_next_stage_card() -> void:
 	if stage_label.is_empty():
 		stage_label = str(Game.get_stage_config(next_stage).get("name", ""))
 	_stage_title_lbl.text = "المرحلة الجاية: %s" % stage_label
-	_stage_sub_lbl.text = "فتح المرحلة %s وتطوير المحل" % Game.format_number(next_stage)
-	_refresh_stage_upgrades(pid)
+	var ready_to_advance := Game.can_buy_stage_transform()
+	_stage_sub_lbl.text = "جاهز تفتح المرحلة الجاية" if ready_to_advance else "كمّل الترقيات دي عشان تفتح المرحلة الجاية"
 	var cost: int = Game.get_pad_remaining_cost(pid)
-	var affordable: bool = Game.is_pad_soft_gate_met(pid) and (Game.cash >= cost)
+	var affordable: bool = ready_to_advance and Game.cash >= cost
 	_update_price_button(_stage_buy_widgets, false, affordable, cost)
 
 
@@ -1142,7 +1147,7 @@ func _focus_pending_helper_if_any() -> void:
 	var helpers_node := get_tree().get_first_node_in_group("helpers")
 	if helpers_node == null or not helpers_node.has_method("get_helper"):
 		return
-	if h_id == "conveyor" and Game.current_stage == 3:
+	if h_id == "conveyor":
 		h_id = "bakery_boy"
 	var h_node := helpers_node.call("get_helper", h_id) as Node3D
 	if h_node == null or not h_node.is_visible_in_tree():

@@ -41,3 +41,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 035 | Stage progress and bakery deliveries across all stages | [035-stage-progress.md](035-stage-progress.md) | (this commit) |
 | 036 | Bakery boy bread sync | [036-bakery-boy-bread-sync.md](036-bakery-boy-bread-sync.md) | (this commit) |
 | 037 | Stage 4 neighborhood shop | [037-stage4-neighborhood-shop.md](037-stage4-neighborhood-shop.md) | (this commit) |
+| 038 | Stage 4 reference polish and empty locked bays | [038-stage4-reference-polish.md](038-stage4-reference-polish.md) | (this commit) |

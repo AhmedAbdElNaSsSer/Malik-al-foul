@@ -257,6 +257,9 @@ func _run() -> void:
 	_check(indoor.extra_stations.size() == 2 and indoor.extra_stations.potato.pos.x > indoor.taameya_pos.x and indoor.extra_stations.egg.pos.z > indoor.taameya_pos.z, "right-hand fryer pair and front egg bay, no sixth room")
 	_check(indoor.counter_slots.all(func(p): return p.z > indoor.cart_pos.z) and worker.global_position == indoor.helper_homes.server, "customers in front, server stays behind display")
 	_check(indoor.pad_positions.is_empty() and not main.has_node("World/WorldCollision/PartLeft_1"), "no ground pad locations or old partitions")
+	_check(art.has_node("FryerTiles") and art.has_node("FryerSplash") and art.has_node("EggFront") and art.has_node("EggSplash"), "Stage 4: terracotta fryer and matching ceramic walls after both unlocks")
+	_check(main.has_node("World/WorldCollision/BakeryLeftJamb") and main.has_node("World/WorldCollision/BakeryRightJamb"), "Stage 4: partition with bakery doorway")
+	_check(loop.get_active_zone_id() != "station_egg" and not loop.get_extra_station("egg").get_node("FloorRing").is_visible_in_tree(), "Stage 4: arriving at the entrance does not trigger egg pickup")
 	var fryer_approach := Transform3D(Basis.IDENTITY, Vector3(0, 0, -0.24))
 	_check(not player.test_move(fryer_approach, Vector3(4.39, 0, 0)), "open aisle from kitchen to potato fryer")
 	for kind in ["potato", "egg"]:

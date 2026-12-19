@@ -73,6 +73,10 @@ func refresh_unlock_state() -> void:
 	var changed := unlocked_now != _unlocked
 	_unlocked = unlocked_now
 	visible = _unlocked
+	# Stage 4 batches its cookware and food with the tiled bays. Restore the
+	# freestanding models when leaving, even if ownership hasn't changed.
+	var game := _get_game()
+	_visual_root.visible = game == null or game.get_stage_number() != 4
 	if _unlocked:
 		if changed and _item_count == 0:
 			_item_count = mini(2, get_capacity())

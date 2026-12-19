@@ -207,7 +207,6 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	elif s == 4:
 		var shop := preload("res://scripts/world/neighborhood_shop.gd").new()
 		shop.build(root, matte, metal, glass, layout, EnvTiersScript._get_halo_tex())
-		surface = shop.weathered_material()
 	else:
 		EnvTiersScript.build(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal)
 
@@ -230,8 +229,8 @@ func _apply_tier_ambient(tier: int) -> void:
 		if tier == 1 or _current_stage == 4:
 			we.environment.ambient_light_color = Color("#ffebdc")
 			we.environment.ambient_light_sky_contribution = 0.12
-			we.environment.ambient_light_energy = 0.33
-			we.environment.tonemap_exposure = 0.8
+			we.environment.ambient_light_energy = 0.39 if _current_stage == 4 else 0.33
+			we.environment.tonemap_exposure = 0.76 if _current_stage == 4 else 0.8
 		elif tier >= 5:
 			we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
 			we.environment.ambient_light_sky_contribution = 0.85
@@ -255,7 +254,7 @@ func _apply_tier_ambient(tier: int) -> void:
 		if tier == 1 or _current_stage == 4:
 			sun.basis = Basis.looking_at(Vector3(1.0, -1.41, 0.37) if tier == 1 else Vector3(0.65, -1.6, -0.84))
 			sun.light_color = Color("#fff2e0")
-			sun.light_energy = 1.28
+			sun.light_energy = 1.10 if _current_stage == 4 else 1.28
 			sun.shadow_normal_bias = 0.25
 			sun.shadow_blur = 1.65
 			sun.directional_shadow_max_distance = 44.0
@@ -1162,12 +1161,19 @@ func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 
 	if layout.stage == 4:
 		_add_collider(wc, "BakeryCollider", Vector3(3.91, 1.6, 2.27), Vector3(-3.50, 0.80, -3.86))
-		_add_collider(wc, "PrepBench", Vector3(2.53, 1.1, 0.91), Vector3(-3.95, 0.55, -1.14))
-		_add_collider(wc, "FulHearth", Vector3(4.02, 1.6, 2.02), Vector3(3.44, 0.8, -3.99))
+		_add_collider(wc, "PrepBench", Vector3(2.53, 1.1, 0.91), Vector3(-3.95, 0.55, -1.49))
+		_add_collider(wc, "BakeryLeftJamb", Vector3(0.65, 1.8, 0.21), Vector3(-5.08, 0.90, -0.36))
+		_add_collider(wc, "BakeryRightJamb", Vector3(1.62, 1.8, 0.21), Vector3(-2.61, 0.90, -0.36))
+		_add_collider(wc, "BakeryReturn", Vector3(0.20, 1.75, 0.76), Vector3(-1.90, 0.87, -0.76))
+		_add_collider(wc, "SpiceRack", Vector3(1.17, 1.1, 0.44), Vector3(-2.61, 0.55, -0.04))
+		_add_collider(wc, "BackShelf", Vector3(1.18, 1.5, 0.85), Vector3(0, 0.75, -4.84))
+		_add_collider(wc, "FulHearth", Vector3(3.84, 1.6, 1.94), Vector3(3.49, 0.8, -4.03))
+		_add_collider(wc, "FryerSplash", Vector3(3.74, 0.57, 0.17), Vector3(3.51, 0.28, -2.68))
 		_add_collider(wc, "PanStandCollider", Vector3(1.72, 1.2, 1.56), layout.taameya_pos + Vector3.UP * 0.48)
-		_add_collider(wc, "EggBacksplash", Vector3(2.30, 1.1, 0.17), Vector3(4.25, 0.55, 0.24))
 		if EnvTiersScript.is_room_open("egg"):
-			_add_collider(wc, "EggBurners", Vector3(1.42, 1, 1.04), Vector3(4.64, 0.50, 1.27))
+			_add_collider(wc, "EggBacksplash", Vector3(3.74, 1.16, 0.17), Vector3(3.51, 0.58, 0.26))
+			_add_collider(wc, "EggBurners", Vector3(1.96, 1, 1.35), Vector3(4.35, 0.50, 1.32))
+			_add_collider(wc, "EggFront", Vector3(3.74, 0.76, 0.17), Vector3(3.51, 0.38, 2.06))
 		_add_collider(wc, "HandoffCounterCollider", Vector3(4.94, 1.4, 1.04), Vector3(-2.92, 0.70, zd))
 		_add_collider(wc, "Bench", Vector3(1.65, 1, 0.50), Vector3(-3.13, 0.5, 10.68))
 		_add_collider(wc, "CrateStand", Vector3(1.52, 1, 0.65), Vector3(4.45, 0.5, 10.61))
@@ -1218,7 +1224,7 @@ func _add_furniture_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 			var ed: Dictionary = extra_cfg[kind]
 			if ed.has("pos") and ed["pos"] is Vector3:
 				var ep: Vector3 = ed["pos"]
-				_add_collider(wc, "ExtraCol_%s" % kind, Vector3(0.95, 1.4, 0.85), Vector3(ep.x, 0.7, ep.z))
+				_add_collider(wc, "ExtraCol_%s" % kind, ed.get("size", Vector3(0.95, 1.4, 0.85)), Vector3(ep.x, 0.7, ep.z))
 
 	# Tables
 	var tables: Array = layout["tables"]

@@ -3,12 +3,13 @@ extends "res://scripts/world/hara_corner.gd"
 
 const Tiles := preload("res://scripts/world/env_tiers.gd")
 const SAND := "#d9ac7f"
-const PLASTER := "#e8c296"
+const PLASTER := "#f4d7ac"
 const TILE := "#efe1bc"
 const TEAL := "#265653"
 const RED := "#a93725"
 const BRICK := ["#97432b", "#ad5332", "#bd6941", "#823e29", "#b45e3b"]
 static var _cement: ImageTexture
+static var _ceramic: ImageTexture
 
 
 func build(parent: Node3D, m: LowPolyBuilder, mt: LowPolyBuilder, g: LowPolyBuilder,
@@ -69,16 +70,19 @@ func _floors() -> void:
 	for side: int in [-1, 1]:
 		Tiles._add_floor_quad(root, "SideBorder", Vector3(5.30 * side, 0.005, 6), Vector2(7.19, 0.26), trim, Vector2(7, 1))
 		(root.get_child(-1) as Node3D).rotation.y = PI / 2
-	var rug := Tiles._get_rug_tex("shop_kilim", Color("#b32c1c"), Color("#502b28"), Color("#eda528"), Color("#efc37f"))
+	var rug := Tiles._get_rug_tex("shop_kilim", Color("#962a1f"), Color("#502b28"), Color("#d99c36"), Color("#efc37f"))
 	Tiles._add_floor_quad(root, "Kilim", Vector3(0, 0.012, 6.625), Vector2(8.26, 1.57), rug, Vector2.ONE)
 	for side: int in [-1, 1]:
 		for i in 22:
 			_face(Vector3(side * 4.18, 0.013, 5.9 + i * 0.069), 0.12, 0.03, Color(CREAM), true)
-		for x: float in [1.42, 3.14]:
+		for x: float in [1.14, 2.24, 3.36]:
 			for j in 4:
-				var a := 0.34 - j * 0.083
+				var a := 0.32 - j * 0.075
 				_box(Vector3(side * x, 0.014 + j * 0.002, 6.625), Vector3(a * 1.48, 0.002, a * 1.48),
-						[CREAM, TEAL, BRASS, RED][j], Basis(Vector3.UP, PI / 4))
+						["#e6b065", "#422d2c", TEAL, "#ecb65b"][j], Basis(Vector3.UP, PI / 4))
+		for i in 15:
+			_box(Vector3((i - 7) * 0.51, 0.016, 6.625 + side * 0.51), Vector3(0.068, 0.002, 0.068),
+					"#efc37f", Basis(Vector3.UP, PI / 4))
 
 
 func _apartments() -> void:
@@ -156,43 +160,70 @@ func _lantern(p: Vector3, hanging := true) -> void:
 
 
 func _kitchen(layout: Dictionary) -> void:
+	var tile := Tiles._get_tile_tex("wall_ceramic", Color("#e5cc9f"), Color("#ecd9af"), Color("#aa8a6a"), 4)
+	var backing := Tiles._get_pave_tex("hearth_brick", Color("#995735"), Color("#74442e"))
 	for side: int in [-1, 1]:
 		_box(Vector3(side * 5.49, 0.82, -1.43), Vector3(0.22, 1.67, 7.14), PLASTER)
-		_box(Vector3(side * 5.49, 1.66, -1.43), Vector3(0.28, 0.12, 7.14), SAND)
-		# Tile returns and capped piers define the bays without closing the aisle.
-		var tile := Tiles._get_tile_tex("wall_ceramic", Color("#e5cc9f"), Color("#ecd9af"), Color("#aa8a6a"), 4)
+		_box(Vector3(side * 5.49, 1.66, -1.43), Vector3(0.28, 0.12, 7.14), TILE)
 		Tiles._add_vertical_quad(root, "WallTiles", Vector3(5.37 * side, 0.69, -1.32), Vector2(6.86, 1.38),
 				-side * PI / 2, tile, Vector2(5, 1))
-		_box(Vector3(side * 1.47, 0.87, -4.05), Vector3(0.22, 1.74, 1.67), PLASTER)
-		_box(Vector3(side * 1.47, 1.74, -4.05), Vector3(0.26, 0.09, 1.71), SAND)
-		_box(Vector3(side * 1.47, 0.25, -4.05), Vector3(0.25, 0.50, 1.71), "#b77d55")
-		var x := 3.42 * side
-		_box(Vector3(x, 1.8, -5.20), Vector3(4.3, 3.60, 0.47), PLASTER)
-		var backing := Tiles._get_pave_tex("hearth_brick", Color("#995735"), Color("#74442e"))
-		Tiles._add_vertical_quad(root, "Recess", Vector3(x, 1.00, -4.95), Vector2(3.86, 2.00), 0, backing, Vector2(1.1, 1.0))
+		var pier := Vector3(side * 1.61, 0, -3.86)
+		_box(pier + Vector3.UP * 0.94, Vector3(0.22, 1.88, 2.34), PLASTER)
+		_box(pier + Vector3.UP * 1.88, Vector3(0.26, 0.09, 2.37), TILE)
+		_box(pier + Vector3.UP * 0.30, Vector3(0.25, 0.60, 2.37), "#b77d55")
+		Tiles._add_vertical_quad(root, "PierTiles", pier + Vector3(0, 0.59, 1.19), Vector2(0.25, 1.18), 0, _ceramic_tile(), Vector2(1, 4))
+		var x := 3.52 * side
+		_box(Vector3(x, 1.83, -5.20), Vector3(4.12, 3.66, 0.47), PLASTER)
+		if side > 0:
+			Tiles._add_vertical_quad(root, "Recess", Vector3(x, 1.00, -4.95), Vector2(3.64, 2.00), 0, backing, Vector2(1.1, 1.0))
 		for i in 24:
 			var a := i * PI / 24
 			var b := (i + 1) * PI / 24
 			var p := Vector3(x, 1.97, -4.95)
-			matte.add_tri(p, p + Vector3(cos(a) * 1.93, sin(a) * 1.27, 0),
-					p + Vector3(cos(b) * 1.93, sin(b) * 1.27, 0), Color("#985335"), Vector3.BACK)
-		_arch(Vector3(x, 1.95, -4.76), 1.91, 1.23, 0.28)
+			matte.add_tri(p, p + Vector3(cos(a) * 1.82, sin(a) * 1.27, 0),
+					p + Vector3(cos(b) * 1.82, sin(b) * 1.27, 0), Color("#985335" if side > 0 else "#ebc79b"), Vector3.BACK)
+		_arch(Vector3(x, 1.95, -4.76), 1.82, 1.23, 0.24)
 		for s: int in [-1, 1]:
 			for j in 8:
-				_box(Vector3(x + 1.91 * s, 0.124 + j * 0.248, -4.76), Vector3(0.27, 0.24, 0.42), BRICK[j % 5])
-			_lantern(Vector3(x + 1.72 * s, 2.64, -4.36))
-		_sign(Vector3(x, 3.59, -4.81), 1.98, 0.62, "الفرن" if side < 0 else "قدور الفول", CREAM, TEAL)
-	_box(Vector3(0, 1.65, -5.20), Vector3(2.65, 3.30, 0.51), PLASTER)
-	_arch(Vector3(0, 1.82, -4.78), 1.19, 1.06, 0.21)
-	for j in 3:
-		_box(Vector3(0, 0.84 + 0.57 * j, -4.73), Vector3(1.82, 0.086, 0.36), WOOD)
-		for i in 5:
-			_disc(Vector3((i - 2) * 0.32, 1.05 + 0.57 * j, -4.74), 0.114, 0.32,
-					[OAK, CREAM, BRASS, TEAL][(i + j) % 4], Basis.IDENTITY, 8)
+				_box(Vector3(x + 1.82 * s, 0.124 + j * 0.248, -4.76), Vector3(0.23, 0.24, 0.38), BRICK[j % 5])
+			if side > 0 or s > 0:
+				_lantern(Vector3(x + 1.58 * s, 2.74, -4.29))
+	_box(Vector3(0, 3.64, -5.04), Vector3(11.24, 0.13, 0.76), TILE)
+	_middle_arch()
 	_bread_oven(layout.bakery_pos)
+	_bakery_partition()
 	_ful_hearth(layout.hearth_pots)
 	_frying_bays(layout)
 	_service(layout.cart_pos, layout.cart_pots[0])
+
+
+func _middle_arch() -> void:
+	# Leave the opening clear all the way to the recessed rear wall.
+	_box(Vector3(0, 1.82, -5.39), Vector3(3.16, 3.64, 0.14), PLASTER)
+	var spring := Vector3(0, 2.20, -4.51)
+	for i in 20:
+		var a := i * PI / 20
+		var b := (i + 1) * PI / 20
+		var left := spring + Vector3(1.61 * cos(a), 1.21 * sin(a), 0)
+		var right := spring + Vector3(1.61 * cos(b), 1.21 * sin(b), 0)
+		var top := Vector3(left.x, 3.65, left.z)
+		matte.add_tri_double(left, right, top, Color(PLASTER))
+		matte.add_tri_double(top, right, Vector3(right.x, top.y, top.z), Color(PLASTER))
+	_box(Vector3(0, 3.59, -4.79), Vector3(3.27, 0.17, 0.64), TILE)
+	_arch(spring, 1.61, 1.21, 0.215)
+	for s: int in [-1, 1]:
+		for j in 9:
+			_box(Vector3(s * 1.61, 0.122 + 0.244 * j, spring.z), Vector3(0.23, 0.24, 0.32), BRICK[j % 5])
+	# Enclose the existing discard point in the lower cupboard of the shelf.
+	_box(Vector3(0, 0.515, -4.84), Vector3(1.18, 1.03, 0.84), WOOD)
+	for s: int in [-1, 1]:
+		_box(Vector3(0.28 * s, 0.49, -4.40), Vector3(0.50, 0.79, 0.07), OAK)
+		_disc(Vector3(0.12 * s, 0.64, -4.34), 0.05, 0.09, BRASS, Basis(Vector3.RIGHT, PI / 2))
+		_box(Vector3(s * 0.55, 1.27, -4.88), Vector3(0.08, 0.51, 0.67), WOOD)
+	for j in 2:
+		_box(Vector3(0, 1.03 + j * 0.49, -4.84), Vector3(1.25, 0.09, 0.88), OAK)
+		for i in 3:
+			_bowl(Vector3((i - 1) * 0.34, 1.08 + j * 0.49, -4.65), 0.156, [TEAL, BRASS, RED][i], CREAM)
 
 
 func _wood_table(p: Vector3, w: float, d: float) -> void:
@@ -207,8 +238,8 @@ func _wood_table(p: Vector3, w: float, d: float) -> void:
 
 
 func _bread_oven(table: Vector3) -> void:
-	var fire := Vector3(-4.48, 0.68, -3.42)
-	_box(fire + Vector3(0, -0.35, -0.58), Vector3(1.73, 0.69, 1.52), "#743c23")
+	var fire := Vector3(-4.48, 0.84, -3.55)
+	_box(fire + Vector3(0, -0.42, -0.58), Vector3(1.73, 0.84, 1.52), "#743c23")
 	_box(fire + Vector3(0, 0.14, -0.63), Vector3(1.45, 0.45, 1.25), "#32190e")
 	# Staggered courses follow the oven dome, with the firebox open at the front.
 	for row in 6:
@@ -223,9 +254,9 @@ func _bread_oven(table: Vector3) -> void:
 	_disc(fire + Vector3(0, 0.075, 0.17), 0.57, 0.08, "#331609", Basis(Vector3.RIGHT, PI / 2))
 	_arch(fire + Vector3(0, 0.04, 0.23), 0.68, 0.71, 0.24)
 	_box(fire + Vector3(0, -0.06, 0.24), Vector3(1.73, 0.14, 0.62), "#b4673c")
-	for i in 9:
-		var p := fire + Vector3((i - 4) * 0.094, 0.15, 0.31)
-		lights.add_cone_centered(0.11, rng.randf_range(0.28, 0.60), 5, Color("#ff6e16" if i % 2 else "#fff165"),
+	for i in 7:
+		var p := fire + Vector3((i - 3) * 0.088, 0.15, 0.31)
+		lights.add_cone_centered(0.096, rng.randf_range(0.25, 0.51), 5, Color("#ff6e16" if i % 2 else "#fff165"),
 				Transform3D(Basis(Vector3.BACK, sin(i) * 0.29), p))
 	_glow(fire + Vector3(0, 0.17, 0.49), 2.12)
 	_lamp(fire + Vector3(0, 0.32, 0.53), 1.75, 1.48)
@@ -238,67 +269,182 @@ func _bread_oven(table: Vector3) -> void:
 		_disc(sack + Vector3.UP * (h - 0.08), 0.239, 0.044, WOOD)
 	# All bread on this worktop belongs to BakeryStation's live rack.
 	_wood_table(table, 2.01, 1.10)
-	var prep := Vector3(-3.95, 0, -1.14)
+	var prep := Vector3(-3.95, 0, -1.49)
 	_wood_table(prep, 2.53, 0.91)
 	for i in 2:
-		_bowl(prep + Vector3(-0.73 + i * 0.83, 0.99, 0), 0.37, RED if i == 0 else TEAL, CREAM)
+		_bowl(prep + Vector3(-0.73 + i * 0.83, 0.99, 0), 0.37, RED if i == 0 else TEAL, CREAM if i == 0 else "#efb93f")
 	_disc(prep + Vector3(0.80, 1.07, 0), 0.088, 0.99, "#e4b679", Basis(Vector3.BACK, 1.57))
 
 
+func _bakery_partition() -> void:
+	# Straight jambs and a real opening down to the staff side of the counter.
+	var door := Vector3(-4.09, 1.00, -0.36)
+	for side: int in [-1, 1]:
+		var width := 0.65 if side < 0 else 1.62
+		var mid := Vector3(door.x + side * (0.67 + width / 2), 0.865, door.z)
+		_box(mid, Vector3(width, 1.73, 0.21), PLASTER)
+		for j in 5:
+			_box(door + Vector3(0.65 * side, -0.90 + j * 0.20, 0.08), Vector3(0.115, 0.19, 0.22), BRICK[j % 5])
+	_arch(door + Vector3.BACK * 0.08, 0.65, 0.59, 0.13)
+	for i in 18:
+		var dx := (i - 8.5) / 9.0
+		var h := 0.73 - 0.59 * sqrt(1.0 - dx * dx)
+		_box(door + Vector3(dx * 0.67, 0.73 - h * 0.5, 0), Vector3(0.076, h, 0.21), PLASTER)
+	_box(Vector3(-3.60, 1.75, -0.36), Vector3(3.65, 0.09, 0.27), TILE)
+	_box(Vector3(-1.90, 0.87, -0.76), Vector3(0.20, 1.75, 0.76), PLASTER)
+	_box(Vector3(-1.90, 1.75, -0.76), Vector3(0.27, 0.09, 0.82), TILE)
+	var rack := Vector3(-2.61, 0, -0.04)
+	for s: int in [-1, 1]:
+		_box(rack + Vector3(s * 0.54, 0.58, 0), Vector3(0.08, 1.16, 0.46), WOOD)
+	for row in 2:
+		var shelf := rack + Vector3.UP * (0.30 + 0.57 * row)
+		_box(shelf, Vector3(1.16, 0.09, 0.48), OAK)
+		for i in 3:
+			var jar := shelf + Vector3((i - 1) * 0.34, 0.22, 0)
+			_disc(jar, 0.15, 0.36, [RED, "#7c862e", "#e6ac35", TEAL, CREAM, "#975328"][i + row * 3])
+			_disc(jar + Vector3.UP * 0.19, 0.14, 0.064, BRASS)
+			_disc(jar, 0.154, 0.085, TILE)
+
+
 func _ful_hearth(pots: Array) -> void:
-	_box(Vector3(3.42, 0.43, -3.94), Vector3(3.96, 0.86, 1.62), "#764833")
-	_box(Vector3(3.42, 0.87, -3.94), Vector3(3.99, 0.14, 1.74), "#aa927c")
+	_box(Vector3(3.49, 0.57, -4.18), Vector3(3.75, 1.14, 1.34), "#aaa59d")
+	_box(Vector3(3.49, 1.16, -4.18), Vector3(3.84, 0.16, 1.47), "#d0ccc1")
+	_box(Vector3(3.49, 0.11, -3.49), Vector3(3.76, 0.17, 0.13), "#7e7367")
+	for i in 4:
+		var grate := Vector3(2.10 + i * 0.93, 0.66, -3.49)
+		_box(grate + Vector3.DOWN * 0.11, Vector3(0.59, 0.29, 0.05), "#2a201d")
+		_disc(grate, 0.292, 0.06, "#2a201d", Basis(Vector3.RIGHT, PI / 2), 16)
+		for j in 9:
+			var a := (j + 0.5) * PI / 9
+			_box(grate + Vector3(0.33 * cos(a), 0.33 * sin(a), 0.04), Vector3(0.085, 0.114, 0.09), "#827a71", Basis(Vector3.BACK, a))
+		for s: int in [-1, 1]:
+			_box(grate + Vector3(0.33 * s, -0.13, 0.04), Vector3(0.085, 0.26, 0.09), "#827a71")
+		for j in 5:
+			lights.add_cone_centered(0.078, 0.18 + (j % 2) * 0.12, 5, Color("#ff9928"),
+					Transform3D(Basis.IDENTITY, grate + Vector3((j - 2) * 0.081, -0.08, 0.09)))
+		_glow(grate + Vector3(0, -0.06, 0.14), 0.60)
+	var bowl := Vector3(2.10, 1.24, -4.18)
+	_bowl(bowl, 0.43, "#c47134", RED)
+	for j in 19:
+		_disc(bowl + Vector3(sin(j * 2.4) * sqrt(j) * 0.072, 0.20, cos(j * 2.4) * sqrt(j) * 0.072),
+				0.052, 0.05, ["#ff9738", "#9e3419", "#d95517"][j % 3], Basis.IDENTITY, 6)
 	for p: Vector3 in pots:
-		for j in 3:
-			_box(p + Vector3(0, -0.79 + j * 0.25, 0.82), Vector3(1.23, 0.23, 0.09), "#8c7361")
-		_box(p + Vector3(0, -0.53, 0.88), Vector3(0.67, 0.49, 0.10), IRON)
-		lights.add_sphere(0.16, 8, 4, Color("#ff9d24"), Vector3(1, 0.71, 0.3),
-				Transform3D(Basis.IDENTITY, p + Vector3(0, -0.59, 0.94)))
-		_glow(p + Vector3(0, -0.58, 0.99), 0.81)
-		_brass_pot(p)
-		metal.add_cylinder_centered(0.25, 0.43, 0.15, 16, Color("#ffbf42"), Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.77))
-		_disc(p + Vector3.UP * 0.91, 0.097, 0.14, "#a55915")
+		frame = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.88), p)
+		_brass_pot(Vector3.ZERO)
+		metal.add_cylinder_centered(0.25, 0.43, 0.15, 16, Color("#ffbf42"), frame.translated_local(Vector3.UP * 0.77))
+		_disc(Vector3.UP * 0.91, 0.097, 0.14, "#a55915")
+	frame = Transform3D.IDENTITY
+
+
+func _ceramic_tile() -> Texture2D:
+	if _ceramic:
+		return _ceramic
+	# Eight-point glazed stars, with ochre petals in the gaps between tiles.
+	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
+	for y in 96:
+		for x in 96:
+			var v := ((Vector2(x, y) - Vector2(47.5, 47.5)) / 48.0).abs()
+			var star := minf(maxf(v.x, v.y), (v.x + v.y) * 0.7071)
+			var c := Color(TILE)
+			if star < 0.67:
+				c = Color("#255456" if star > 0.51 else "#da9a46")
+			if star < 0.35:
+				c = Color("#f9ebca" if star > 0.19 else "#953828")
+			if (v - Vector2.ONE).length() < 0.42:
+				c = Color("#ae5932")
+			if maxf(v.x, v.y) > 0.94:
+				c = Color("#4a746c")
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	_ceramic = ImageTexture.create_from_image(img)
+	return _ceramic
+
+
+func _tile_wall(label: String, z: float, height: float) -> void:
+	var p := Vector3(3.51, height / 2, z)
+	_box(p, Vector3(3.74, height, 0.17), TILE)
+	_box(Vector3(p.x, height, z), Vector3(3.79, 0.085, 0.24), "#ae6738")
+	_box(Vector3(p.x, height - 0.083, z), Vector3(3.75, 0.055, 0.20), TEAL)
+	Tiles._add_vertical_quad(root, label, p + Vector3.BACK * 0.089, Vector2(3.74, height - 0.13),
+			0, _ceramic_tile(), Vector2(10, 2))
 
 
 func _frying_bays(layout: Dictionary) -> void:
-	var border := Tiles._get_border_tile_tex("backsplash", Color(TEAL), Color(RED), Color(BRASS), Color(CREAM))
-	for bay in 2:
-		var p := Vector3(3.50 if bay == 0 else 4.25, 0, -2.70 if bay == 0 else 0.24)
-		var w := 3.80 if bay == 0 else 2.30
-		var h := 0.41 if bay == 0 else 1.19
-		_box(p + Vector3.UP * h * 0.5, Vector3(w, h, 0.17), TILE)
-		_box(p + Vector3.UP * h, Vector3(w, 0.07, 0.21), OAK)
-		Tiles._add_vertical_quad(root, "TileFrieze", p + Vector3(0, 0.20, 0.094), Vector2(w, 0.38), 0, border, Vector2(w, 1))
-		if bay == 0:
-			_sign(Vector3(2.32, 0.62, -0.54), 1.72, 0.69, "الطعمية والبطاطس", CREAM, TEAL, 0.08)
-		else:
-			_sign(p + Vector3(-0.18, 0.94, 0.12), 1.75, 0.62, "محطة البيض", CREAM, TEAL)
-		var kind := "potato" if bay == 0 else "egg"
-		if not Tiles.is_room_open(kind):
-			# A small brass lock on the wall, never a purchase target on the floor.
-			var lock := p + Vector3(w * 0.5 - 0.26, h - 0.22, 0.18)
-			metal.add_torus(0.082, 0.026, 4, 10, TAU, Color(BRASS), Transform3D(Basis.IDENTITY, lock + Vector3.UP * 0.09))
-			_box(lock, Vector3(0.24, 0.18, 0.072), BRASS)
-			_box(lock + Vector3.BACK * 0.04, Vector3(0.047, 0.08, 0.01), WOOD)
+	# One continuous terracotta floor. No borders, fixtures or plaques for
+	# unbought stations; the front row stays plain kitchen tile.
+	var clay := Tiles._get_tile_tex("shop_fryer", Color("#bf5840"), Color("#9b3f2d"), Color("#da7757"), 4)
+	Tiles._add_floor_quad(root, "FryerTiles", Vector3(3.50, 0.005, -1.47), Vector2(3.76, 3.28), clay, Vector2(3, 2.6))
+	_tile_wall("FryerSplash", -2.68, 0.57)
+	Tiles._add_vertical_quad(root, "FryerReturn", Vector3(5.35, 0.46, -1.39), Vector2(3.02, 0.92),
+			-PI / 2, _ceramic_tile(), Vector2(8, 2))
 	var pan: Vector3 = layout.taameya_pos
-	Tiles._add_floor_quad(root, "FryerTiles", Vector3(3.47, 0.005, -1.45), Vector2(3.75, 2.51), _cement_tile(), Vector2(7, 5))
-	Tiles._add_floor_quad(root, "EggTiles", Vector3(4.13, 0.005, 1.20), Vector2(2.44, 1.88), _cement_tile(), Vector2(5, 4))
-	_box(pan + Vector3.UP * 0.41, Vector3(1.72, 0.82, 1.56), "#884726")
-	_box(pan + Vector3.UP * 0.80, Vector3(1.76, 0.10, 1.62), "#d79955")
-	_disc(pan + Vector3.UP * 0.88, 0.76, 0.19, IRON, Basis.IDENTITY, 20)
-	_disc(pan + Vector3.UP * 0.977, 0.67, 0.027, "#cd8822", Basis.IDENTITY, 20)
-	for i in 15:
+	_disc(pan + Vector3.UP * 0.21, 0.59, 0.66, "#663e31", Basis.IDENTITY, 16)
+	metal.add_lathe([Vector2(0.44, 0.44), Vector2(0.70, 0.65), Vector2(0.79, 0.96),
+			Vector2(0.72, 0.96), Vector2(0.65, 0.74)], 24, Color("#373d40"), Transform3D(Basis.IDENTITY, pan))
+	_disc(pan + Vector3.UP * 0.88, 0.714, 0.047, "#cd8822", Basis.IDENTITY, 24)
+	for s: int in [-1, 1]:
+		_box(pan + Vector3(s * 0.82, 0.86, 0), Vector3(0.25, 0.10, 0.21), IRON)
+	for i in 21:
 		var a := i * 2.4
-		_disc(pan + Vector3(cos(a), 0, sin(a)) * (sqrt(i) * 0.149) + Vector3.UP * 1.01, 0.10, 0.061, "#f5ba43", Basis.IDENTITY, 7)
+		var p := pan + Vector3(cos(a), 0, sin(a)) * (sqrt(i) * 0.13) + Vector3.UP * 0.915
+		_disc(p, 0.105, 0.061, ["#f6ba39", "#e29d28", "#f8c451"][i % 3], Basis.IDENTITY, 8)
+		_disc(p + Vector3(0.11, 0, 0.07), 0.032, 0.03, "#ffe393", Basis.IDENTITY, 5)
+	if Tiles.is_room_open("potato"):
+		_potato_fryer(layout.extra_stations.potato.pos)
 	if Tiles.is_room_open("egg"):
-		var p: Vector3 = layout.extra_stations.egg.pos + Vector3(1.32, 0, 0)
-		_box(p + Vector3.UP * 0.43, Vector3(1.29, 0.86, 1.04), "#793d29")
-		_box(p + Vector3.UP * 0.87, Vector3(1.29, 0.10, 1.04), IRON)
-		for i in 2:
-			var egg := p + Vector3(-0.32 + 0.63 * i, 0.96, 0)
-			_disc(egg, 0.284, 0.09, STEEL)
-			_disc(egg + Vector3.UP * 0.05, 0.213, 0.025, "#fff4cd")
-			_disc(egg + Vector3.UP * 0.08, 0.093, 0.054, "#ffaf13")
+		_egg_range(layout.extra_stations.egg.pos)
+
+
+func _potato_fryer(p: Vector3) -> void:
+	var steel := "#c8caca"
+	_box(p + Vector3.UP * 0.39, Vector3(1.91, 0.78, 1.18), "#8c979a", Basis.IDENTITY, true)
+	_box(p + Vector3.UP * 0.81, Vector3(1.98, 0.12, 1.22), steel, Basis.IDENTITY, true)
+	_box(p + Vector3(0, 0.98, -0.58), Vector3(1.93, 0.33, 0.11), STEEL, Basis.IDENTITY, true)
+	for side: int in [-1, 1]:
+		var tray := p + Vector3(side * 0.46, 0.89, 0)
+		_box(tray, Vector3(0.83, 0.055, 0.91), "#555653" if side < 0 else "#a7a8a1")
+		_disc(tray + Vector3(0, -0.27, 0.66), 0.089, 0.085, IRON, Basis(Vector3.RIGHT, PI / 2))
+		for s: int in [-1, 1]:
+			_box(tray + Vector3(s * 0.405, 0.085, 0), Vector3(0.042, 0.17, 0.95), steel, Basis.IDENTITY, true)
+			_box(tray + Vector3(0, 0.085, s * 0.45), Vector3(0.84, 0.17, 0.045), steel, Basis.IDENTITY, true)
+		for j in 23:
+			var fry := tray + Vector3((j % 5 - 2) * 0.131, 0.17 + 0.04 * (j % 3), (j / 5 - 2) * 0.146)
+			_box(fry, Vector3(0.065, 0.068, 0.31), ["#ffba23", "#fbe067", "#ee941c"][j % 3],
+					Basis(Vector3.UP, sin(j * 2.4)) * Basis(Vector3.RIGHT, 0.47 * cos(j)))
+	var basket := p + Vector3(-0.46, 1.12, 0.46)
+	for i in 9:
+		_box(basket + Vector3((i - 4) * 0.10, -0.059, 0), Vector3(0.023, 0.25, 0.03), steel)
+	_box(basket, Vector3(0.84, 0.035, 0.046), steel)
+	_box(basket + Vector3(0, 0, 0.225), Vector3(0.10, 0.085, 0.48), IRON)
+
+
+func _sunny_egg(p: Vector3, r: float) -> void:
+	_disc(p, r, 0.042, "#fffae9", Basis.IDENTITY, 12)
+	_disc(p + Vector3(0.055, 0, 0.035), r * 0.86, 0.04, "#fff7e3")
+	matte.add_sphere(r * 0.49, 10, 5, Color("#ffa410"), Vector3(1, 0.60, 1),
+			Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.026))
+
+
+func _egg_range(p: Vector3) -> void:
+	_tile_wall("EggSplash", 0.26, 1.16)
+	_tile_wall("EggFront", 2.06, 0.76)
+	_box(p + Vector3(0.98, 0.37, 0), Vector3(3.68, 0.97, 1.35), "#855136")
+	_box(p + Vector3(0.98, 0.85, 0), Vector3(3.69, 0.12, 1.35), "#cec4ad")
+	var skillet := p + Vector3(0, 0.975, 0.07)
+	_disc(skillet, 0.667, 0.13, IRON, Basis.IDENTITY, 24)
+	_disc(skillet + Vector3.UP * 0.069, 0.603, 0.018, "#725137", Basis.IDENTITY, 24)
+	for s: int in [-1, 1]:
+		_box(skillet + Vector3(s * 0.715, 0, 0), Vector3(0.24, 0.089, 0.12), IRON)
+	for i in 4:
+		var a := i * PI / 2 + 0.48
+		_sunny_egg(skillet + Vector3(0.333 * cos(a), 0.10, 0.333 * sin(a)), 0.218)
+	_box(p + Vector3(1.84, 0.975, 0), Vector3(1.86, 0.15, 1.12), STEEL, Basis.IDENTITY, true)
+	for i in 2:
+		var burner := p + Vector3(1.40 + 0.88 * i, 1.085, 0.08)
+		_disc(burner, 0.395, 0.078, "#1e2324", Basis.IDENTITY, 16)
+		_disc(burner + Vector3.UP * 0.086, 0.349, 0.087, "#363235", Basis.IDENTITY, 16)
+		_box(burner + Vector3(0.169, 0.104, -0.406), Vector3(0.083, 0.088, 0.46), IRON, Basis(Vector3.UP, -0.39))
+		_sunny_egg(burner + Vector3.UP * 0.15, 0.218)
 
 
 func _bowl(p: Vector3, r: float, rim: String, filling: String) -> void:
@@ -312,18 +458,23 @@ func _service(counter: Vector3, pot: Vector3) -> void:
 	for j in 10:
 		_box(center + Vector3((j - 4.5) * 0.48, 0.43, 0.53), Vector3(0.432, 0.69, 0.05), "#994c26")
 	_box(center + Vector3.UP * 0.95, Vector3(4.98, 0.13, 1.11), "#c4864a")
-	_brass_pot(counter + pot)
-	_disc(counter + pot + Vector3.UP * 0.70, 0.41, 0.03, "#63321b")
-	_line(counter + pot + Vector3.UP * 0.67, counter + pot + Vector3(0.29, 1.40, -0.25), 0.053, BRASS)
+	frame = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.21), counter + pot)
+	_brass_pot(Vector3.ZERO)
+	metal.add_torus(0.39, 0.04, 6, 20, TAU, Color("#ffcf6d"),
+			frame * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.UP * 0.71))
+	_disc(Vector3.UP * 0.70, 0.355, 0.03, "#63321b")
+	_line(Vector3.UP * 0.67, Vector3(0.29, 1.40, -0.25), 0.053, BRASS)
+	frame = Transform3D.IDENTITY
 	for j in 2:
 		_bowl(center + Vector3(-0.85 + j * 0.53, 1.02, 0.01), 0.25, CREAM, TEAL if j else RED)
 	var case_center := center + Vector3(1.13, 1.02, 0)
 	for i in 5:
-		var p := case_center + Vector3((i - 2) * 0.50, 0.05, -0.14)
-		_box(p, Vector3(0.47, 0.11, 0.49), STEEL, Basis.IDENTITY, true)
-		_box(p + Vector3.UP * 0.06, Vector3(0.39, 0.04, 0.41), [RED, "#57843a", "#f3c24a", "#a35323", TEAL][i])
-		for j in 5:
-			_disc(p + Vector3(sin(j * 2.4) * 0.12, 0.09, cos(j * 2.4) * 0.12), 0.047, 0.045, "#ebae55")
+		var p := case_center + Vector3((i - 2) * 0.50, 0.05, 0.11)
+		_box(p, Vector3(0.47, 0.11, 0.63), "#d9cabe", Basis.IDENTITY, true)
+		_box(p + Vector3.UP * 0.06, Vector3(0.39, 0.04, 0.55), [RED, "#57843a", "#f3c24a", "#a35323", TEAL][i])
+		for j in 8:
+			_disc(p + Vector3(sin(j * 2.4) * 0.129, 0.09, cos(j * 2.4) * 0.19), 0.059, 0.052,
+					["#e53414", "#a4ba41", "#ff9b1f", "#fff3c5"][j % 4])
 	for s: int in [-1, 1]:
 		_box(case_center + Vector3(s * 1.27, 0.32, 0.51), Vector3(0.041, 0.64, 0.041), BRASS)
 		_box(case_center + Vector3(0, 0.62, s * 0.51), Vector3(2.59, 0.041, 0.041), STEEL)
@@ -356,9 +507,11 @@ func _dining(tables: Array) -> void:
 		_disc(center + Vector3.UP * 0.66, 0.59, 0.145, WOOD, Basis.IDENTITY, 8)
 		_disc(center + Vector3.UP * 0.74, 0.56, 0.064, "#aa683a", Basis.IDENTITY, 8)
 		_disc(center + Vector3.UP * 0.777, 0.43, 0.018, OAK, Basis.IDENTITY, 8)
-		for j in 3:
-			var a := TAU * j / 3 + center.x
-			_bowl(center + Vector3(0.265 * sin(a), 0.79, 0.265 * cos(a)), 0.135, CREAM, [RED, "#dda444", TEAL][j])
+		for j in 4:
+			var a := TAU * j / 4 + center.x
+			var dish := center + Vector3(0.285 * sin(a), 0.79, 0.285 * cos(a))
+			_bowl(dish, 0.145, CREAM, [RED, "#dda444", TEAL, "#e6c98a"][j])
+			_disc(dish + Vector3.UP * 0.077, 0.055, 0.03, ["#f6bf61", "#c37531", "#97a54b", CREAM][j])
 		for i in table.stools.size():
 			var p: Vector3 = table.stools[i]
 			for j in 3:
@@ -392,7 +545,19 @@ func _street() -> void:
 	for i in range(-17, 18):
 		_box(Vector3(i * 0.68, -0.14, 11.99), Vector3(0.66, 0.22, 0.25), "#c5ab90")
 		_box(Vector3(i * 2.62, -0.208, 15.55), Vector3(1.45, 0.012, 0.13), "#e3d3b7")
-	var lamp := Vector3(-5.38, 0, 11.42)
+	# Sidewalk menu: two hinged boards, chalk dish icons and price strokes.
+	var menu := Vector3(-6.25, 0, 5.26)
+	for s: int in [-1, 1]:
+		var tilt := Basis(Vector3.RIGHT, s * -0.31)
+		var board := menu + Vector3(0, 0.48, s * 0.16)
+		_box(board, Vector3(0.61, 1.02, 0.078), "#984a2a", tilt)
+		if s > 0:
+			_box(board + tilt * Vector3(0, 0, 0.046), Vector3(0.48, 0.82, 0.031), "#263d36", tilt)
+			for j in 3:
+				var row := board + tilt * Vector3(-0.116, 0.22 - 0.21 * j, 0.073)
+				_disc(row, 0.056, 0.019, TILE, tilt * Basis(Vector3.RIGHT, PI / 2))
+				_box(row + Vector3.RIGHT * 0.188, Vector3(0.18, 0.031, 0.018), TILE, tilt)
+	var lamp := Vector3(-5.74, 0, 11.55)
 	_disc(lamp + Vector3.UP * 0.28, 0.15, 0.57, IRON)
 	_disc(lamp + Vector3.UP * 1.31, 0.062, 2.62, IRON)
 	_lantern(lamp + Vector3.UP * 2.83, false)
@@ -411,9 +576,9 @@ func _street() -> void:
 		for j in 6:
 			matte.add_sphere(0.102, 6, 4, Color([RED, "#779130", "#ff9322"][i]), Vector3.ONE,
 					Transform3D(Basis.IDENTITY, crate + Vector3(j % 2 * 0.20 - 0.10, 0.14, (j / 2 - 1) * 0.19)))
-	frame = Transform3D(Basis(Vector3.UP, -0.37).scaled(Vector3.ONE * 1.19), Vector3(2.56, 0, 11.12))
+	frame = Transform3D(Basis(Vector3.UP, 1.32).scaled(Vector3.ONE * 1.19), Vector3(2.56, 0, 11.12))
 	_cat()
-	frame = Transform3D(Basis(Vector3.UP, -1.08).scaled(Vector3.ONE * 0.88), Vector3(-4.48, -0.21, 13.67))
+	frame = Transform3D(Basis(Vector3.UP, -1.29).scaled(Vector3.ONE * 0.76), Vector3(-4.48, -0.21, 13.67))
 	_tuktuk()
 	_box(Vector3(0, 2.11, -0.22), Vector3(1.59, 0.20, 2.50), "#ffb91b")
 	_box(Vector3(0, 2.22, -0.22), Vector3(1.44, 0.072, 2.34), "#ffc535")

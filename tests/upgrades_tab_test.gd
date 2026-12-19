@@ -73,6 +73,7 @@ func _check_bread_trip(stage: int, boy: Node3D, transfers: Node) -> void:
 		unchanged = unchanged and cart.get_bread_buffer() == room and tray.visible_instance_count == taken
 	if stage == 4:
 		_check(crossed_aisle and unchanged and transfers.get_child_count() == 0, "Stage 4: six on the board, two on the rack through prep aisle, no belt")
+		_check(_rack_count(bakery) == bakery.get_bread_count() and _rack_count(bakery) + cart.get_bread_buffer() - room == before, "Stage 4: rack plus delivered loaves conserves the original stock")
 	_check(unchanged and boy.position.is_equal_approx(boy._shop) and cart.get_bread_buffer() == room + taken, label + "shop gains the full load only on arrival")
 	var displayed: int = cart._bread_meshes.filter(func(m): return m.is_visible_in_tree()).size()
 	_check(displayed == room + taken, label + "counter displays every deposited loaf")
@@ -159,7 +160,7 @@ func _run() -> void:
 			var chip := p.get_node_or_null("ChipLayer/ChipRoot") as Control
 			return not p.visible and not p.monitoring and (chip == null or not chip.visible)
 		)
-		_check(all_hidden, "no visible ground pads or chips in stage %d" % s)
+		_check(all_hidden and pads.all(func(p): return not p.is_visible_in_tree()), "no visible or monitoring ground pads or chips in stage %d" % s)
 
 	# 2. Reset to clean Stage 1 and test stage transform prices + progression 1 -> 10.
 	game.reset_save()
@@ -302,6 +303,7 @@ func _run() -> void:
 	_check(game.station_level("bakery", "speed") == 2, "saved station level preserved")
 	_check(game.helper_level("shop_boy") == 2, "saved helper level preserved")
 	_check(game.is_station_unlocked("potato") and not game.is_station_unlocked("egg"), "saved unlocked stations preserved")
+	_check_neighborhood_stations(false, true)
 	_check(game.get_station_unlock_cost("egg") == 1000, "partial pad_paid credited on station unlock (1740 - 740 = 1000)")
 	_check(game.get_pad_remaining_cost("stage_4_transform") == 3000, "partial pad_paid credited on stage transform (3480 - 480 = 3000)")
 	_check(game.get_stage_upgrade_count("stage_4_transform") == 1 and hud._stage_progress._bar.value == 1, "load restores partial progress without replaying purchases")
@@ -333,13 +335,34 @@ func _run() -> void:
 	quit(0 if failed == 0 else 1)
 
 
+func _has_shop_geometry(art: Node, bounds: AABB) -> bool:
+	# Inspect the baked world too: hiding ExtraStation alone leaves counters,
+	# outlines and signs in the static batches. Exclude the floor plane.
+	for part: MeshInstance3D in art.find_children("*", "MeshInstance3D", true, false):
+		if not part.is_visible_in_tree() or part.mesh == null or not bounds.intersects(part.global_transform * part.get_aabb()):
+			continue
+		var local := part.global_transform.affine_inverse() * bounds
+		for i in part.mesh.get_surface_count():
+			var vertices: PackedVector3Array = part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for point in vertices:
+				if local.has_point(point):
+					return true
+	return false
+
+
 func _check_neighborhood_stations(egg: bool, potato: bool) -> void:
 	var loop := get_first_node_in_group("loop")
 	var collision := loop.get_parent().get_node("World/WorldCollision")
+	var art := loop.get_parent().get_node("World/GeneratedArt")
+	_check(art.find_children("*", "Label3D", true, false).is_empty() and art.find_children("*", "Label", true, false).is_empty(), "Stage 4: zero kitchen sign labels")
+	_check(_has_shop_geometry(art, AABB(Vector3(3.38, 0.012, -2.54), Vector3(1.95, 2.5, 1.64))) == potato, "Stage 4: potato floor clear until the fryer is bought")
+	_check(_has_shop_geometry(art, AABB(Vector3(1.62, 0.012, 0.16), Vector3(3.70, 2.5, 1.76))) == egg, "Stage 4: egg bay clear until the range is bought")
+	_check(art.has_node("EggFront") == egg and art.has_node("EggSplash") == egg and collision.has_node("EggFront") == egg and collision.has_node("EggBacksplash") == egg and collision.has_node("EggBurners") == egg, "Stage 4: egg tile walls and stove collision follow ownership")
 	_check(loop.get_bakery().is_visible_in_tree() and loop.get_cooking().is_visible_in_tree() and loop.get_taameya().is_visible_in_tree() and loop._zone_ids.has("taameya_fryer"), "Stage 4: bakery, ful and taameya always active")
 	for kind in ["egg", "potato", "pickles", "platter"]:
 		var active: bool = (kind == "egg" and egg) or (kind == "potato" and potato)
 		var station: Node = loop.get_extra_station(kind)
+		_check(not station.get_node("Visuals").is_visible_in_tree() and (active or not station.get_node("FloorRing").is_visible_in_tree()), "Stage 4: no generic duplicate or locked ring for " + kind)
 		_check(station.is_visible_in_tree() == active and loop._zone_ids.has("station_" + kind) == active and collision.has_node("ExtraCol_" + kind) == active, "Stage 4: %s mesh, pickup and collider active=%s" % [kind, active])
 
 

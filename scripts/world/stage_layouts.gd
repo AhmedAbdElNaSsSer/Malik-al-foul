@@ -193,27 +193,29 @@ static func _neighborhood_shop(signs: Dictionary) -> Dictionary:
 		Vector3(0, 0, 3.38), Vector3(0, 0, 4.35), Vector3(0, 0, 5.32),
 	]
 	layout.merge({
-		"camera_ortho_size": 24.0, "camera_min_width": 13.35, "camera_elevation_deg": 48.0,
-		"camera_azimuth_deg": -8.0, "camera_bias_xz": Vector2(0.19, -1.67),
-		"player_spawn": Vector3(0.65, 0, 2.39),
+		"camera_ortho_size": 24.4, "camera_min_width": 13.35, "camera_elevation_deg": 50.0,
+		"camera_azimuth_deg": -9.0, "camera_bias_xz": Vector2(0.23, -1.55),
+		"player_spawn": Vector3(0.65, 0, 2.65),
 		"bakery_pos": Vector3(-2.62, 0.12, -3.28),
 		"bakery_standing": Vector3(-2.0, 0, -2.18), "bakery_rot_y": 0.0,
-		"hearth_pots": [Vector3(2.13, 0.94, -3.94), Vector3(3.40, 0.94, -3.94), Vector3(4.67, 0.94, -3.94)],
-		"taameya_pos": Vector3(2.51, 0.12, -1.41),
-		"taameya_standing": Vector3(1.02, 0, -1.41), "taameya_rot_y": 0.0,
+		"hearth_pots": [Vector3(3.03, 1.24, -4.18), Vector3(3.96, 1.24, -4.18), Vector3(4.89, 1.24, -4.18)],
+		"taameya_pos": Vector3(2.40, 0.12, -1.43),
+		"taameya_standing": Vector3(0.97, 0, -1.43), "taameya_rot_y": 0.0,
 		"extra_stations": {
-			"potato": {"pos": Vector3(4.39, 0.12, -1.53), "standing": Vector3(4.39, 0, -0.48)},
-			"egg": {"pos": Vector3(3.38, 0.12, 1.27), "standing": Vector3(2.09, 0, 1.27)},
+			"potato": {"pos": Vector3(4.34, 0.0, -1.78), "standing": Vector3(4.34, 0, -0.55),
+				"size": Vector3(1.98, 1.4, 1.22)},
+			"egg": {"pos": Vector3(2.51, 0.12, 1.32), "standing": Vector3(1.20, 0, 1.15),
+				"size": Vector3(1.72, 1.4, 1.35)},
 		},
 		"shop_counter": true, "cart_pos": counter, "cart_yaw": 0.0,
 		"cart_pots": [Vector3(-3.12, 1.05, 0)], "cart_compact_z": -1.08,
 		"cook_spot": Vector3(counter.x, 0, 0.52), "counter_slots": queue,
 		"counter_serve_spot": Vector3(-1.03, 0, 0.52),
 		"entry_path": [queue[3]],
-		"waiting_area_center": queue[1], "trash_pos": Vector3(0, 0, -4.43),
+		"waiting_area_center": queue[1], "trash_pos": Vector3(0, 0, -4.84),
 		"pad_positions": [],
 	}, true)
-	layout.helper_homes.server = Vector3(-2.73, 0, 0.56)
+	layout.helper_homes.server = Vector3(-2.06, 0.09, 0.54)
 	layout.helper_homes.shop_boy = Vector3(0.64, 0, -0.48)
 	layout.helper_homes.manager_bakery = Vector3(-3.72, 0, -2.38)
 	layout.helper_homes.manager_cart = Vector3(-4.09, 0, 0.42)

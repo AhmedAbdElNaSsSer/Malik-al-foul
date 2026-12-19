@@ -19,7 +19,7 @@ func _shot(label: String, frames: int) -> void:
 	if _bread_sync:
 		prefix = "t036"
 	if _neighborhood:
-		prefix = "t037"
+		prefix = "t038"
 	var path := "res://logs/captures/%s_%s.png" % [prefix, label]
 	var result := root.get_texture().get_image().save_png(path)
 	print(path, ": ", error_string(result))
@@ -114,16 +114,27 @@ func _capture_neighborhood(game: Node, hud: Node, drawer: Control) -> void:
 	var cart: Node = loop.get_cooking()
 	for i in 3:
 		game.buy_upgrade("more_customers")
-	# Stock the second ingredient so the server can seat the first arrivals.
+	# Work the counter during the transition so the dining room has guests.
 	cart.deposit_taameya_from_helper(6)
-	for i in 365:
+	var player := get_first_node_in_group("player") as Node3D
+	var layout := preload("res://scripts/world/stage_layouts.gd").get_layout(4)
+	var customers: Node = loop.get_customer_manager()
+	for i in 382:
+		if i > 90 and i < 310:
+			player.global_position = layout.counter_serve_spot
+			var buyer: Node = customers.get_front_customer()
+			if buyer != null and player.get_stack_count("sandwich") == 0:
+				player.add_to_stack("sandwich", buyer.get_remaining_qty())
+		elif i == 310:
+			player.global_position = layout.player_spawn
 		await process_frame
 	while bakery.boost_from_manager():
 		pass
 	await _shot("stage_04_before", 1)
 	drawer.open_drawer("player")
 	drawer.find_child("BuyStage_unlock_potato", true, false).pressed.emit()
-	await _shot("upgrades_tab", 60)
+	for i in 60:
+		await process_frame
 	drawer.find_child("BuyStage_unlock_egg", true, false).pressed.emit()
 	hud.close_all_modals()
 	for i in 60:

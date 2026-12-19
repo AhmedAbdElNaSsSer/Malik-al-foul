@@ -275,6 +275,17 @@ func open_pause_menu() -> void:
 	_pause_menu.call("open_menu")
 
 
+func open_drawer_by_id(drawer_id: String) -> void:
+	## Opens a HUD drawer directly (used by the main menu bottom bar shortcuts).
+	close_all_modals()
+	if drawer_id == "upgrades" and _upgrades_drawer != null:
+		_upgrades_drawer.call("open_drawer")
+	elif drawer_id == "daily_goals" and _daily_goals_drawer != null:
+		_daily_goals_drawer.call("open_drawer")
+	elif drawer_id == "branches" and _branch_map_drawer != null:
+		_branch_map_drawer.call("open_drawer")
+
+
 func _setup_menu_button() -> void:
 	# Top-left corner: ☰ pauses, StageTag shifts right beside it.
 	_stage_tag.offset_left = 152.0

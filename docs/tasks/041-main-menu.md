@@ -36,10 +36,20 @@ Egyptian-themed main menu overlay for «ملك الفول» matching `design/07-
 - `scripts/ui/menu_widgets.gd`: `build_modal()` (dim + centered cream panel with dark-green header and red X), `style_button()`, `make_text_button()`, `make_icon_button()` reused by the main menu, settings modal, confirm dialog and pause modal.
 - Procedural icons: `scripts/ui/gear_icon.gd`, `speaker_icon.gd`, `play_icon.gd`, `star_icon.gd`, `menu_icon.gd`.
 
+### Reference-matched redesign (`design/07-main-menu-ref.jpg`)
+
+The first pass used a simple gradient backdrop and plain rounded plaques. The menu was rebuilt to follow the mockup closely:
+
+- Backdrop: light golden-hour grade over the live hara scene (dark only at the top edge and above the bottom bar) so the street scene reads as the illustration.
+- Top bar: dark charcoal rounded-square gear/sound buttons with a top highlight; top-right dark slate capsules holding a gold coin counter (cash) and a purple faceted gem counter (`Game.decor_tokens`), each with a green «+» badge, and a brown/gold «المرحلة N» pill under them.
+- Title: `TitleCartouche` custom-drawn control — dark wood frame with gold bevel, pointed top crest, side lobes, bottom point, cream mosaic band with alternating teal/gold/orange diamond tiles, corner rivets and dark chocolate inner field; two-line extruded gold title «ملك / الفول» (dark extrusion label under the gold face) and a custom-drawn `ParchmentRibbon` with folded end tabs, highlight and creases carrying «فول وطعمية».
+- Buttons: «استمرار اللعب» now has a layered teal rim → teal panel → brown wood frame with gold trim and corner rivets (`corner_rivets.gd`) → glossy green face (top highlight strip) with play triangle, and its cream pill reads «المرحلة N - اسم المرحلة». «لعبة جديدة» has a gold/brown rim, glossy amber face and a star with sparkles (`star_icon.gd` `sparkles`). Gloss, rivets and icon colors were tuned after screenshot review.
+- Bottom bar: full-width `WoodenBottomBar` custom-drawn wooden plank footer with teal/gold top trim, grain and seams; two tan gold-trimmed buttons «المتجر» (procedural `cart_icon.gd`) and «الإنجازات» (procedural `trophy_icon.gd`). They close the menu and call `HUD.open_drawer_by_id("upgrades" | "daily_goals")`, opening the existing upgrades and missions drawers.
+
 ### Files touched
 
-- Modified: `data/economy.json`, `scenes/main.tscn`, `scripts/main.gd`, `scripts/autoload/game.gd`, `scripts/ui/hud.gd`, `docs/ui.md`, `docs/testing.md`, `docs/tasks/README.md`.
-- Added: `scenes/main_menu.tscn`, `scripts/main_menu.gd`, `scripts/ui/menu_widgets.gd`, `scripts/ui/confirm_dialog.gd`, `scripts/ui/pause_menu.gd`, `scripts/ui/menu_icon.gd`, `scripts/ui/gear_icon.gd`, `scripts/ui/speaker_icon.gd`, `scripts/ui/play_icon.gd`, `scripts/ui/star_icon.gd`, `tests/main_menu_test.gd`, `docs/tasks/041-main-menu.md`, `design/07-main-menu-ref.jpg`.
+- Modified: `data/economy.json`, `scenes/main.tscn`, `scripts/main.gd`, `scripts/autoload/game.gd`, `scripts/ui/hud.gd`, `scripts/ui/star_icon.gd`, `docs/ui.md`, `docs/testing.md`, `docs/tasks/README.md`.
+- Added: `scenes/main_menu.tscn`, `scripts/main_menu.gd`, `scripts/ui/menu_widgets.gd`, `scripts/ui/confirm_dialog.gd`, `scripts/ui/pause_menu.gd`, `scripts/ui/menu_icon.gd`, `scripts/ui/gear_icon.gd`, `scripts/ui/speaker_icon.gd`, `scripts/ui/play_icon.gd`, `scripts/ui/star_icon.gd`, `scripts/ui/gem_icon.gd`, `scripts/ui/cart_icon.gd`, `scripts/ui/trophy_icon.gd`, `scripts/ui/corner_rivets.gd`, `tests/main_menu_test.gd`, `docs/tasks/041-main-menu.md`, `design/07-main-menu-ref.jpg`.
 
 ## How to test (headless)
 
@@ -67,7 +77,9 @@ Each run gets a fresh `APPDATA` so the real user save is never touched.
 - `HUD.close_all_modals()` calls `close_drawer()` when present, else sets `visible = false`; without an alias it would hide the pause modal without unpausing. Added `PauseMenu.close_drawer() -> close_menu()`.
 - Showing the Stage 1 arrival banner while the menu was still open would have faded behind the overlay; the new-game handlers close the menu first, then call `Game.start_new_game()`.
 - Keeping the sound preference inside `save.json` would reset it on `reset_save()` and change the save schema; moved it to `user://settings.json`.
-- Headless Godot uses the dummy renderer, so a screenshot comparison was not possible without opening a window (not allowed). Layout was verified numerically instead: at a 1080x1920 canvas the title plaque spans 88..992 x 392..877, continue frame 100..980 x 1324..1554 (stage pill 184x68), new game frame 100..980 x 1582..1752, top bar 44..1036 x 56..160, wallet pill 736..1036, settings modal 840x736, pause modal 840x672, confirm dialog 760x438; HUD ☰ is 44..140 x 74..162 and StageTag 152..400 x 74..161, clear of Wallet (736..1036), zoom (44..108 x 184..314), SideMenu (884..1036 x 184..520) and the progress bar (320..760 x 266..324).
+- Headless Godot uses the dummy renderer, so a screenshot comparison was not possible without opening a window (not allowed). Layout was verified numerically instead: at a 1080x1920 canvas the title plaque spans 88..992 x 392..877, continue frame 100..980 x 1324..1554 (stage pill 184x68), new game frame 100..980 x 1582..1752, top bar 44..1036 x 56..160, wallet pill 736..1036, settings modal 840x736, pause modal 840x672, confirm dialog 760x438; HUD ☰ is 44..140 x 74..162 and StageTag 152..400 x 74..161, clear of Wallet (736..1036), zoom (44..108 x 184..314), SideMenu (884..1036 x 184..520) and the progress bar (320..760 x 266..324). In the reference-matched redesign the final 1080x1920 layout is: title cartouche 240..840 x 132..644, ribbon 430x94 overlapping its bottom edge, top-left buttons at (36,34) and (148,34) 96x96, coin pill 631..893 and gem pill 907..1050 at y 34..126, stage badge 838..1050 x 138..204, continue frame 195..885 x 1266..1536 (pill «المرحلة N - الاسم» 348x66), new game frame 255..825 x 1544..1708, wooden bottom bar 1766..1920 with buttons 275..527 and 553..805.
+- The first `TitleCartouche` draw failed polygon triangulation (`Invalid polygon data, triangulation failed`) because the right half of the top crest was sampled in reverse order, crossing the crest outline. Sampling both halves from the apex outwards fixed it; the menu test now finishes without renderer errors.
+- After the first redesign screenshot, review fixes: removed the two side-mid rivets that crowded the green button, lowered gloss band height/alpha and matched its corner radius, reduced title outline/extrusion weight and freed space above the ribbon, lighter star fill with a thicker outline, gold-trimmed tan nav buttons on a darker wood bar, and the cartouche was narrowed to 600 px so the stage badge no longer touches its frame.
 
 ## Results
 
@@ -77,7 +89,7 @@ Godot 4.8 console, headless, fresh `APPDATA` per run:
 Load check (--headless --path . --quit): exit 0, no parse errors
 HARA_SUMMARY passed=181 failed=0 total=181
 UPGRADES_TAB_SUMMARY passed=580 failed=0 total=580
-MAIN_MENU_TEST_SUMMARY passed=69 failed=0 total=69
+MAIN_MENU_TEST_SUMMARY passed=75 failed=0 total=75
 ```
 
 `tests/main_menu_test.gd` checks: boot opens the menu with the HUD hidden; RTL title «ملك الفول»; continue disabled and stage pills hidden without a save; cash pill Latin digits; settings modal opens/closes; sound toggle mutes the Master bus, updates the speaker icon and settings label, and writes `user://settings.json`; new game without a save starts immediately and shows the Stage 1 arrival line (RTL); ☰ sits top-left with StageTag shifted and existing HUD widgets intact; pause modal pauses the tree, has the four required controls, toggles sound, resumes; drawers still open and close when pause opens; new game from pause asks for confirmation, cancel keeps progress, confirm resets to Stage 1 and shows the arrival line; pause → main menu saves, shows continue with «المرحلة 1» and cash, continue resumes; a legacy save (cash 1234, stage 4) loads unchanged with «المرحلة 4» and "1,234"; new game with a save shows the confirm dialog, cancel keeps it, confirm resets and rewrites the save with Stage 1.

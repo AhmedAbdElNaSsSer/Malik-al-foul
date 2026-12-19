@@ -50,6 +50,7 @@ var _arm_r: MeshInstance3D
 var _held_item: MeshInstance3D
 var _vip_ring: MeshInstance3D
 var _bubble: Sprite3D
+var _front_order_only := false
 
 var _char_type: String = "effendi"
 var _ordered_item: String = "sandwich"
@@ -370,9 +371,10 @@ func accept_item_from_helper(item_kind: String) -> bool:
 	return true
 
 
-func set_street_service(enabled: bool) -> void:
+func set_street_service(enabled: bool, compact_queue := false) -> void:
 	_street_service = enabled
-	_bubble.pixel_size = 0.0046 if enabled else 0.0062
+	_front_order_only = enabled or compact_queue
+	_bubble.pixel_size = 0.0046 if _front_order_only else 0.0062
 
 
 func _build_order_bubble() -> void:
@@ -391,7 +393,7 @@ func _update_bubble() -> void:
 	_update_vip_ring()
 	if _bubble == null:
 		return
-	if _state == State.WAITING_AT_COUNTER and _remaining_qty > 0 and (not _street_service or _queue_index == 0):
+	if _state == State.WAITING_AT_COUNTER and _remaining_qty > 0 and (not _front_order_only or _queue_index == 0):
 		_bubble.visible = true
 		var qty := clampi(_remaining_qty, 1, 4)
 		_bubble.texture = _get_bubble_texture(_ordered_item, qty, _char_type == "vip")

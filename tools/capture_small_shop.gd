@@ -4,6 +4,7 @@ extends SceneTree
 var _bakery_boy := OS.get_cmdline_user_args().has("--bakery-boy")
 var _all_stages := OS.get_cmdline_user_args().has("--stage-progress")
 var _bread_sync := OS.get_cmdline_user_args().has("--bread-sync")
+var _neighborhood := OS.get_cmdline_user_args().has("--neighborhood")
 
 
 func _initialize() -> void:
@@ -17,6 +18,8 @@ func _shot(label: String, frames: int) -> void:
 	var prefix := "t035" if _all_stages else ("t034" if _bakery_boy else "t033")
 	if _bread_sync:
 		prefix = "t036"
+	if _neighborhood:
+		prefix = "t037"
 	var path := "res://logs/captures/%s_%s.png" % [prefix, label]
 	var result := root.get_texture().get_image().save_png(path)
 	print(path, ": ", error_string(result))
@@ -34,6 +37,11 @@ func _capture() -> void:
 	var hud := main.get_node("UI")
 	var drawer: Control = hud.get_upgrades_drawer()
 	await process_frame
+	if _neighborhood:
+		hud.close_all_modals()
+		await _capture_neighborhood(game, hud, drawer)
+		quit()
+		return
 	if _bread_sync:
 		hud.close_all_modals()
 		hud.visible = false
@@ -90,6 +98,53 @@ func _capture() -> void:
 	else:
 		await _shot("upgrades_tab", 80)
 	quit()
+
+
+func _capture_neighborhood(game: Node, hud: Node, drawer: Control) -> void:
+	# Use the normal transition: debug_jump_to_stage(4) already owns both unlocks.
+	game.add_cash(11200)
+	for stage in [1, 2, 3]:
+		for id in game.get_transform_requirements(game.get_stage_transform_pad_id(stage)):
+			if not game.is_stage_upgrade_done(id):
+				game.buy_stage_upgrade(id)
+		game.buy_stage_transform()
+	var boy: Node = get_first_node_in_group("helpers").get_helper("bakery_boy")
+	var loop := get_first_node_in_group("loop")
+	var bakery: Node = loop.get_bakery()
+	var cart: Node = loop.get_cooking()
+	for i in 3:
+		game.buy_upgrade("more_customers")
+	# Stock the second ingredient so the server can seat the first arrivals.
+	cart.deposit_taameya_from_helper(6)
+	for i in 365:
+		await process_frame
+	while bakery.boost_from_manager():
+		pass
+	await _shot("stage_04_before", 1)
+	drawer.open_drawer("player")
+	drawer.find_child("BuyStage_unlock_potato", true, false).pressed.emit()
+	await _shot("upgrades_tab", 60)
+	drawer.find_child("BuyStage_unlock_egg", true, false).pressed.emit()
+	hud.close_all_modals()
+	for i in 60:
+		await process_frame
+	# Allow one complete trip with an unblocked counter and a full oven.
+	var prepared := false
+	for i in 450:
+		if not prepared and boy._returning and boy.get_carry_count() == 0:
+			prepared = true
+			cart._bread_buffer = 0
+			cart._refresh_all_meshes()
+			while bakery.boost_from_manager():
+				pass
+		if prepared and not boy._returning and boy.get_carry_count() > 0 and boy._elapsed >= 0.84:
+			for loaf in 3:
+				bakery.boost_from_manager()
+			print("Stage 4: rack ", bakery.get_bread_count(), ", board ", boy.get_carry_count())
+			await _shot("stage_04_after", 1)
+			return
+		await physics_frame
+	push_error("No loaded bakery trip")
 
 
 func _capture_bread(game: Node, main: Node) -> void:

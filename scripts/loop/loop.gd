@@ -29,6 +29,7 @@ signal cash_collected(amount: int, world_pos: Vector3)
 @onready var guide_arrow: GuideArrowScript = $GuideArrow
 
 var _extra_stations: Dictionary = {}
+var _shop_markers: Dictionary = {}
 var _delivery_station: DeliveryStationScript = null
 var _player: Node3D
 var _stage_layouts_script: Script = null
@@ -117,6 +118,11 @@ func _physics_process(_delta: float) -> void:
 			best_sq = dsq
 			best_id = _zone_ids[i]
 
+	if not _shop_markers.is_empty() and _active_zone_id != best_id:
+		if _shop_markers.has(_active_zone_id):
+			_shop_markers[_active_zone_id].visible = false
+		if _shop_markers.has(best_id):
+			_shop_markers[best_id].visible = true
 	_active_zone_id = best_id
 
 
@@ -265,7 +271,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		var brot: float = float(layout.get("bakery_rot_y", 0.0))
 		bakery_station.rotation.y = brot
 		if bakery_station.has_method("set_compact_stage1"):
-			bakery_station.call("set_compact_stage1", hara)
+			bakery_station.call("set_compact_stage1", hara or stage_num == 4, 1.90 if stage_num == 4 else 3.24)
 		if bakery_station.has_method("set_standing_offset"):
 			if layout.has("bakery_standing") and layout["bakery_standing"] is Vector3:
 				var world_off: Vector3 = (layout["bakery_standing"] as Vector3) - bakery_station.global_position
@@ -281,7 +287,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		var trot: float = float(layout.get("taameya_rot_y", 0.0))
 		taameya_station.rotation.y = trot
 		if taameya_station.has_method("set_compact_stage1"):
-			taameya_station.call("set_compact_stage1", hara)
+			taameya_station.call("set_compact_stage1", hara or stage_num == 4)
 		if taameya_station.has_method("set_standing_offset"):
 			if layout.has("taameya_standing") and layout["taameya_standing"] is Vector3:
 				var world_off: Vector3 = (layout["taameya_standing"] as Vector3) - taameya_station.global_position
@@ -357,6 +363,20 @@ func _apply_stage_layout(stage_num: int) -> void:
 
 	if customer_manager != null and customer_manager.has_method("configure_for_stage"):
 		customer_manager.call("configure_for_stage", stage_num, layout)
+	# Keep the shop floor clear except for the pickup currently underfoot.
+	for ring in _shop_markers.values():
+		ring.visible = true
+	_shop_markers.clear()
+	if stage_num == 4:
+		_shop_markers = {
+			"bakery": bakery_station.get_node("FloorRing"),
+			"taameya_fryer": taameya_station.get_node("FloorRing"),
+			"trash_bin": trash_bin.get_node("FloorRing"),
+			"station_egg": get_extra_station("egg").get_node("FloorRing"),
+			"station_potato": get_extra_station("potato").get_node("FloorRing"),
+		}
+		for id in _shop_markers:
+			_shop_markers[id].visible = id == _active_zone_id
 
 
 func _fetch_stage_layout(stage_num: int) -> Dictionary:

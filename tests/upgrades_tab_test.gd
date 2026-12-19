@@ -47,7 +47,7 @@ func _check_bread_trip(stage: int, boy: Node3D, transfers: Node) -> void:
 	for i in 180:
 		boy._physics_process(dt)
 	_check(boy.position.is_equal_approx(boy._oven) and boy.get_carry_count() == 0 and tray.visible_instance_count == 0, label + "wait at empty oven")
-	var ready: int = [8, 1, 2, 3, 4, 5, 6, 30][stage - 3]
+	var ready: int = [1, 8, 2, 3, 4, 5, 6, 30][stage - 3]
 	game.bakery_capacity = maxi(6, ready)
 	if stage == 10:
 		game.assembly_max_bread = 20
@@ -61,12 +61,18 @@ func _check_bread_trip(stage: int, boy: Node3D, transfers: Node) -> void:
 	var room: int = game.assembly_max_bread - taken
 	_check(cart.deposit_bread_from_helper(game.assembly_max_bread) == room and cart.is_bread_buffer_full(), label + "other deposits cannot take the board's space")
 	var unchanged := true
+	var crossed_aisle := false
 	for i in 200:
 		transfers._physics_process(dt)
 		boy._physics_process(dt)
 		if boy.get_carry_count() == 0:
 			break
+		if stage == 4 and boy.position.z > -1.6 and boy.position.z < -0.7:
+			crossed_aisle = true
+			unchanged = unchanged and boy.position.x > -2.0 and _rack_count(bakery) == 2 and tray.visible_instance_count == 6
 		unchanged = unchanged and cart.get_bread_buffer() == room and tray.visible_instance_count == taken
+	if stage == 4:
+		_check(crossed_aisle and unchanged and transfers.get_child_count() == 0, "Stage 4: six on the board, two on the rack through prep aisle, no belt")
 	_check(unchanged and boy.position.is_equal_approx(boy._shop) and cart.get_bread_buffer() == room + taken, label + "shop gains the full load only on arrival")
 	var displayed: int = cart._bread_meshes.filter(func(m): return m.is_visible_in_tree()).size()
 	_check(displayed == room + taken, label + "counter displays every deposited loaf")
@@ -327,6 +333,16 @@ func _run() -> void:
 	quit(0 if failed == 0 else 1)
 
 
+func _check_neighborhood_stations(egg: bool, potato: bool) -> void:
+	var loop := get_first_node_in_group("loop")
+	var collision := loop.get_parent().get_node("World/WorldCollision")
+	_check(loop.get_bakery().is_visible_in_tree() and loop.get_cooking().is_visible_in_tree() and loop.get_taameya().is_visible_in_tree() and loop._zone_ids.has("taameya_fryer"), "Stage 4: bakery, ful and taameya always active")
+	for kind in ["egg", "potato", "pickles", "platter"]:
+		var active: bool = (kind == "egg" and egg) or (kind == "potato" and potato)
+		var station: Node = loop.get_extra_station(kind)
+		_check(station.is_visible_in_tree() == active and loop._zone_ids.has("station_" + kind) == active and collision.has_node("ExtraCol_" + kind) == active, "Stage 4: %s mesh, pickup and collider active=%s" % [kind, active])
+
+
 func _check_stage_requirements(game: Node, hud: Node, drawer: Control, next_btn: Button, stage: int) -> void:
 	var card := drawer.find_child("NextStageCard", true, false)
 	var progress := card.find_child("StageProgressPanel", true, false)
@@ -334,7 +350,12 @@ func _check_stage_requirements(game: Node, hud: Node, drawer: Control, next_btn:
 	var expected: Array = game.get_stage_pads(stage).slice(0, 3)
 	var price: int = game.cash
 	_check(card.visible and card.find_children("BuyStage_*", "Button", true, false).size() == 3, "stage %d has exactly three current cards" % stage)
+	if stage == 4:
+		_check(game.get_pad_remaining_cost("unlock_potato") == 435 and game.get_pad_remaining_cost("unlock_egg") == 1740, "Stage 4 fryer and egg upgrade prices")
 	for n in range(4):
+		if stage == 4:
+			# This walk buys the card in reverse order: egg, waiter, potato.
+			_check_neighborhood_stations(n >= 1, n == 3)
 		for panel in [hud._stage_progress, progress]:
 			_check(panel.visible and panel._count.text == "%d / 3" % n and panel._bar.value == n and panel._bar.max_value == 3, "stage %d matching bar %d/3" % [stage, n])
 		if n == 3:
@@ -379,9 +400,11 @@ func _check_legacy_gates(game: Node, hud: Node, drawer: Control) -> void:
 	_load_legacy(game, {"current_stage": 3, "station_levels": {"bakery:speed": 99, "counter:quality": 99},
 		"pad_paid": {"unlock_conveyor": 175}})
 	_check(game.can_buy_stage_transform() and game.helper_level("conveyor") == 1, "capped shop axes and paid runner cannot block progress")
-	_load_legacy(game, {"current_stage": 4, "unlocked_stations": {"egg": true, "potato": true},
+	_load_legacy(game, {"current_stage": 4, "unlocked_stations": {"egg": true, "potato": true, "pickles": true, "platter": true},
 		"completed_pads": {"unlock_waiter": true}})
 	_check(game.can_buy_stage_transform() and game.helper_level("waiter") == 1, "station-only and helper receipt credit")
+	_check_neighborhood_stations(true, true)
+	_check(game.is_station_unlocked("pickles") and game.is_station_unlocked("platter"), "Stage 4 keeps later unlock receipts without spawning extra rooms")
 	_load_legacy(game, {"current_stage": 6, "unlocked_stations": {"delivery": true}})
 	_check(game.is_helper_unlocked("delivery_rider") and game.get_stage_upgrade_count("stage_6_transform") == 1, "old delivery station restores its rider")
 	_load_legacy(game, {"current_stage": 7, "station_levels": {"assembly:quality": 13},

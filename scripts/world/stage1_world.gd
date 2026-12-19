@@ -204,6 +204,10 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	if layout.tier == 1:
 		EnvTiersScript.build_tier_1(root, matte, metal, glass, layout)
 		surface = preload("res://scripts/world/hara_corner.gd").weathered_material()
+	elif s == 4:
+		var shop := preload("res://scripts/world/neighborhood_shop.gd").new()
+		shop.build(root, matte, metal, glass, layout, EnvTiersScript._get_halo_tex())
+		surface = shop.weathered_material()
 	else:
 		EnvTiersScript.build(self, root, matte, metal, glass, layout, _mat_matte, _mat_metal)
 
@@ -223,7 +227,7 @@ func _apply_tier_ambient(tier: int) -> void:
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
 		var base_col := Color(0.95, 0.86, 0.75, 1.0)
-		if tier == 1:
+		if tier == 1 or _current_stage == 4:
 			we.environment.ambient_light_color = Color("#ffebdc")
 			we.environment.ambient_light_sky_contribution = 0.12
 			we.environment.ambient_light_energy = 0.33
@@ -248,8 +252,8 @@ func _apply_tier_ambient(tier: int) -> void:
 	if sun != null:
 		if not sun.has_meta("shop_basis"):
 			sun.set_meta("shop_basis", sun.basis)
-		if tier == 1:
-			sun.basis = Basis.looking_at(Vector3(1.0, -1.41, 0.37))
+		if tier == 1 or _current_stage == 4:
+			sun.basis = Basis.looking_at(Vector3(1.0, -1.41, 0.37) if tier == 1 else Vector3(0.65, -1.6, -0.84))
 			sun.light_color = Color("#fff2e0")
 			sun.light_energy = 1.28
 			sun.shadow_normal_bias = 0.25
@@ -1156,6 +1160,20 @@ func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 	_add_collider(wc, "SidewalkLeftBound", Vector3(0.5, 2.0, 2.4), Vector3(-half_w - 0.45, 1.0, z_front + 1.0))
 	_add_collider(wc, "SidewalkRightBound", Vector3(0.5, 2.0, 2.4), Vector3(half_w + 0.45, 1.0, z_front + 1.0))
 
+	if layout.stage == 4:
+		_add_collider(wc, "BakeryCollider", Vector3(3.91, 1.6, 2.27), Vector3(-3.50, 0.80, -3.86))
+		_add_collider(wc, "PrepBench", Vector3(2.53, 1.1, 0.91), Vector3(-3.95, 0.55, -1.14))
+		_add_collider(wc, "FulHearth", Vector3(4.02, 1.6, 2.02), Vector3(3.44, 0.8, -3.99))
+		_add_collider(wc, "PanStandCollider", Vector3(1.72, 1.2, 1.56), layout.taameya_pos + Vector3.UP * 0.48)
+		_add_collider(wc, "EggBacksplash", Vector3(2.30, 1.1, 0.17), Vector3(4.25, 0.55, 0.24))
+		if EnvTiersScript.is_room_open("egg"):
+			_add_collider(wc, "EggBurners", Vector3(1.42, 1, 1.04), Vector3(4.64, 0.50, 1.27))
+		_add_collider(wc, "HandoffCounterCollider", Vector3(4.94, 1.4, 1.04), Vector3(-2.92, 0.70, zd))
+		_add_collider(wc, "Bench", Vector3(1.65, 1, 0.50), Vector3(-3.13, 0.5, 10.68))
+		_add_collider(wc, "CrateStand", Vector3(1.52, 1, 0.65), Vector3(4.45, 0.5, 10.61))
+		_add_furniture_collision(wc, layout)
+		return
+
 	# Kitchen partitions between rooms (0.45m low walls)
 	for div_i: int in [1, 2]:
 		var pz: float = z_back + rd * float(div_i)
@@ -1184,7 +1202,15 @@ func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 	_add_collider(wc, "CartCollider", Vector3(2.2, 2.0, 1.0), Vector3(cart_pos.x, 1.0, cart_pos.z))
 	_add_collider(wc, "BakeryCollider", Vector3(1.1, 1.5, 1.1), Vector3(bakery_pos.x, 0.75, bakery_pos.z))
 	_add_collider(wc, "PanStandCollider", Vector3(1.1, 1.5, 1.1), Vector3(taameya_pos.x, 0.75, taameya_pos.z))
+	_add_furniture_collision(wc, layout)
 
+	if tier == 5:
+		var vip_z: float = zd + 9.10
+		for mx: float in [-3.40, 3.40]:
+			_add_collider(wc, "MashrabiyaCol_%d" % int(signf(mx)), Vector3(0.18, 1.5, 1.30), Vector3(mx, 0.75, vip_z))
+
+
+func _add_furniture_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 	# Extra station colliders (only when unlocked)
 	var extra_cfg: Dictionary = layout.get("extra_stations", {})
 	for kind: String in ["egg", "potato", "pickles", "platter", "delivery"]:
@@ -1202,11 +1228,6 @@ func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 		var is_vip: bool = bool(t_dict.get("is_vip", false))
 		var t_size: Vector3 = Vector3(1.48, 1.2, 0.94) if is_vip else Vector3(1.18, 1.2, 1.18)
 		_add_collider(wc, "TableCollider_%d" % i, t_size, Vector3(tc.x, 0.6, tc.z))
-
-	if tier == 5:
-		var vip_z: float = zd + 9.10
-		for mx: float in [-3.40, 3.40]:
-			_add_collider(wc, "MashrabiyaCol_%d" % int(signf(mx)), Vector3(0.18, 1.5, 1.30), Vector3(mx, 0.75, vip_z))
 
 
 func _add_striped_umbrella(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, radius: float, height: float) -> void:

@@ -17,6 +17,7 @@ var _floor_ring: MeshInstance3D
 var _bread_meshes: Array[MeshInstance3D] = []
 var _loaf_mesh: ArrayMesh
 var _compact := false
+var _table_width := 3.24
 var _rack_capacity := 0
 var _player: Node3D
 var _loop: Node
@@ -63,8 +64,9 @@ func update_zones() -> void:
 		loop_node.call("register_zone", "bakery_side", global_position, side_pickup_radius)
 
 
-func set_compact_stage1(compact: bool) -> void:
+func set_compact_stage1(compact: bool, table_width := 3.24) -> void:
 	_compact = compact
+	_table_width = table_width
 	if _oven_mesh != null:
 		_oven_mesh.visible = not compact
 	_layout_rack(maxi(get_capacity(), _bread_count))
@@ -82,9 +84,9 @@ func _layout_rack(capacity: int) -> void:
 		loaf.visible = false
 		_visual_root.add_child(loaf)
 		_bread_meshes.append(loaf)
-	var width := 3.24 if _compact else 1.14
+	var width := _table_width if _compact else 1.14
 	var depth := 1.06 if _compact else 0.80
-	var columns := maxi(6 if _compact else 3, ceili(sqrt(capacity * width / depth)))
+	var columns := maxi(6 if width >= 3.0 else 3, ceili(sqrt(capacity * width / depth)))
 	var rows := ceili(float(capacity) / columns)
 	var spacing := minf(width / columns, depth / rows)
 	for i in capacity:

@@ -174,6 +174,8 @@ func _sync_active_pool_count() -> void:
 func _spawn_one_from_pool() -> void:
 	if _active_customers.size() >= _active_pool_count:
 		return
+	if _stage_num == 4 and _counter_queue.size() >= _counter_slots.size():
+		return
 	for c in _pool:
 		if not _active_customers.has(c):
 			c.visible = true
@@ -364,6 +366,8 @@ func _reset_active_customers() -> void:
 			_enqueue_customer(c, false, _street_entry, true)
 		elif i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
+		elif _stage_num == 4:
+			_enqueue_customer(c, true, _counter_slots[i], false)
 		else:
 			_enqueue_customer(c, false, Vector3(3.2, 0.0, -0.4), false)
 
@@ -431,12 +435,12 @@ func _enqueue_customer(c: CustomerScript, immediate: bool, start_pos: Vector3, i
 	var char_type := _pick_character_type(is_initial_front)
 	var item_kind := _pick_ordered_item(is_initial_front, char_type)
 	c.set_character_type(char_type)
-	c.set_street_service(_street_service)
+	c.set_street_service(_street_service, _stage_num == 4)
 	var slot_pos := _counter_slots[idx]
 	c.start_at_counter(idx, slot_pos, _slot_yaw(slot_pos), immediate, start_pos, item_kind)
 	if _face_cart:
 		c.set_face_anchor(_cart_pos)
-	if _street_service and not immediate:
+	if (_street_service or _stage_num == 4) and not immediate:
 		c.set_approach_path(_street_approach(slot_pos))
 
 
@@ -467,13 +471,14 @@ func _pick_ordered_item(is_initial_front: bool, char_type: String = "") -> Strin
 		return "sandwich"
 	var game := _get_game()
 	if char_type == "vip":
-		if game != null and game.has_method("is_station_unlocked") and bool(game.call("is_station_unlocked", "platter")):
+		if _stage_num != 4 and game != null and game.has_method("is_station_unlocked") and bool(game.call("is_station_unlocked", "platter")):
 			return "platter" if _rng.randf() < 0.60 else "sandwich"
 		return "sandwich"
 	if game == null or not game.has_method("is_station_unlocked"):
 		return "sandwich"
 	var pool: Array[String] = ["sandwich", "sandwich"]
-	for kind in ["potato", "egg", "pickles", "platter"]:
+	# A later branch can own stations which have no room in the neighborhood shop.
+	for kind in (["potato", "egg"] if _stage_num == 4 else ["potato", "egg", "pickles", "platter"]):
 		if bool(game.call("is_station_unlocked", kind)):
 			pool.append(kind)
 	return pool[_rng.randi_range(0, pool.size() - 1)]

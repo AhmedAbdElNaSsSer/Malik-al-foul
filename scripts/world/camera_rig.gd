@@ -80,7 +80,7 @@ func _ready() -> void:
 			var layout: Dictionary = StageLayoutsScript.get_layout(s)
 			# Orthographic framing is controlled by layout["camera_use_ortho"] (enabled for Stage 1 and Tiers 2-5).
 			_use_ortho = bool(layout.get("camera_use_ortho", true))
-			_base_ortho_size = float(layout.get("camera_ortho_size", 22.0))
+			_base_ortho_size = _framed_height(layout)
 			elevation_deg = float(layout.get("camera_elevation_deg", 50.0))
 			azimuth_deg = float(layout.get("camera_azimuth_deg", 22.0))
 			target_y = float(layout.get("camera_target_y", 0.6))
@@ -194,13 +194,22 @@ func pan_briefly_to(world_pos: Vector3, hold_sec: float = 0.7) -> void:
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
+func _framed_height(layout: Dictionary) -> float:
+	# KEEP_HEIGHT otherwise crops the cutaway's opposite corners on tall phones.
+	var height := float(layout.get("camera_ortho_size", 22.0))
+	if not layout.has("camera_min_width"):
+		return height
+	var size := get_viewport().get_visible_rect().size
+	return maxf(height, layout.camera_min_width * size.y / maxf(size.x, 1.0))
+
+
 func _on_stage_changed(stage_number: int, _stage_name: String, _is_transformation: bool) -> void:
 	if not is_inside_tree():
 		return
 	var layout: Dictionary = StageLayoutsScript.get_layout(stage_number)
 	var was_ortho: bool = _use_ortho
 	_use_ortho = bool(layout.get("camera_use_ortho", true))
-	var target_ortho: float = float(layout.get("camera_ortho_size", 22.0))
+	var target_ortho := _framed_height(layout)
 	var target_elev: float = float(layout.get("camera_elevation_deg", 50.0))
 	var target_az: float = float(layout.get("camera_azimuth_deg", 22.0))
 	var target_ty: float = float(layout.get("camera_target_y", 0.6))

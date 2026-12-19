@@ -116,8 +116,10 @@ func _query_is_unlocked() -> bool:
 	var game := _get_game()
 	if game == null:
 		return false
-	if game.has_method("get_stage_number") and int(game.call("get_stage_number")) < 4:
-		return false
+	if game.has_method("get_stage_number"):
+		var stage := int(game.call("get_stage_number"))
+		if stage < 4 or (stage == 4 and station_kind not in ["potato", "egg"]):
+			return false
 	if game.has_method("is_station_unlocked"):
 		return bool(game.call("is_station_unlocked", station_kind))
 	return false

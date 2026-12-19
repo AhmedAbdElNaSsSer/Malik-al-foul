@@ -35,7 +35,16 @@ func start_route(layout: Dictionary) -> void:
 	if not is_active():
 		_returning = true
 		_elapsed = WALK_TIME + TURN_TIME * 0.5
-	if layout.get("shop_counter", false):
+	if layout.stage == 4:
+		_fill.albedo_color = Color.WHITE
+		# Round the end of the prep bench and deliver beside the server.
+		_oven = layout.bakery_standing
+		_shop = layout.cook_spot + Vector3(0.36, 0, 0)
+		_oven_control = _oven + Vector3(1.22, 0, 0.24)
+		_shop_control = _shop + Vector3(0.72, 0, -1.17)
+		_oven_yaw = PI
+		_shop_yaw = 0.0
+	elif layout.get("shop_counter", false):
 		_fill.albedo_color = Color(1.45, 1.42, 1.36) # Deep shade under the awning.
 		# Approach the short end of the bread table, clear of the queue.
 		_oven = layout.bakery_pos + Vector3(2.60, 0, -0.05)

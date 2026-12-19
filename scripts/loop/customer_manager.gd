@@ -44,6 +44,7 @@ var _counter_serve_radius: float = COUNTER_SERVE_RADIUS
 var _counter_yaw: float = DEFAULT_COUNTER_YAW
 var _cart_pos: Vector3 = Vector3.ZERO
 var _street_service: bool = true
+var _neighborhood := false
 var _face_cart: bool = false
 var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
@@ -174,7 +175,7 @@ func _sync_active_pool_count() -> void:
 func _spawn_one_from_pool() -> void:
 	if _active_customers.size() >= _active_pool_count:
 		return
-	if _stage_num == 4 and _counter_queue.size() >= _counter_slots.size():
+	if _neighborhood and _counter_queue.size() >= _counter_slots.size():
 		return
 	for c in _pool:
 		if not _active_customers.has(c):
@@ -217,6 +218,7 @@ func update_zones() -> void:
 func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_stage_num = maxi(1, stage_num)
 	_street_service = layout.tier == 1 if layout.has("tier") else _stage_num <= 2
+	_neighborhood = _stage_num in [4, 5]
 
 	# Counter spots
 	if layout.has("counter_slots") and layout["counter_slots"] is Array and not (layout["counter_slots"] as Array).is_empty():
@@ -366,7 +368,7 @@ func _reset_active_customers() -> void:
 			_enqueue_customer(c, false, _street_entry, true)
 		elif i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
-		elif _stage_num == 4:
+		elif _neighborhood:
 			_enqueue_customer(c, true, _counter_slots[i], false)
 		else:
 			_enqueue_customer(c, false, Vector3(3.2, 0.0, -0.4), false)
@@ -435,12 +437,12 @@ func _enqueue_customer(c: CustomerScript, immediate: bool, start_pos: Vector3, i
 	var char_type := _pick_character_type(is_initial_front)
 	var item_kind := _pick_ordered_item(is_initial_front, char_type)
 	c.set_character_type(char_type)
-	c.set_street_service(_street_service, _stage_num == 4)
+	c.set_street_service(_street_service, _neighborhood)
 	var slot_pos := _counter_slots[idx]
 	c.start_at_counter(idx, slot_pos, _slot_yaw(slot_pos), immediate, start_pos, item_kind)
 	if _face_cart:
 		c.set_face_anchor(_cart_pos)
-	if (_street_service or _stage_num == 4) and not immediate:
+	if (_street_service or _neighborhood) and not immediate:
 		c.set_approach_path(_street_approach(slot_pos))
 
 
@@ -471,14 +473,16 @@ func _pick_ordered_item(is_initial_front: bool, char_type: String = "") -> Strin
 		return "sandwich"
 	var game := _get_game()
 	if char_type == "vip":
-		if _stage_num != 4 and game != null and game.has_method("is_station_unlocked") and bool(game.call("is_station_unlocked", "platter")):
+		if not _neighborhood and game != null and game.has_method("is_station_unlocked") and bool(game.call("is_station_unlocked", "platter")):
 			return "platter" if _rng.randf() < 0.60 else "sandwich"
 		return "sandwich"
 	if game == null or not game.has_method("is_station_unlocked"):
 		return "sandwich"
 	var pool: Array[String] = ["sandwich", "sandwich"]
 	# A later branch can own stations which have no room in the neighborhood shop.
-	for kind in (["potato", "egg"] if _stage_num == 4 else ["potato", "egg", "pickles", "platter"]):
+	for kind in ["potato", "egg", "pickles", "platter"]:
+		if (_stage_num == 4 and kind == "pickles") or (_neighborhood and kind == "platter"):
+			continue
 		if bool(game.call("is_station_unlocked", kind)):
 			pool.append(kind)
 	return pool[_rng.randi_range(0, pool.size() - 1)]

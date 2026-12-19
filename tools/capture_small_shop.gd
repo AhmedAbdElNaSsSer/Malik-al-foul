@@ -5,6 +5,7 @@ var _bakery_boy := OS.get_cmdline_user_args().has("--bakery-boy")
 var _all_stages := OS.get_cmdline_user_args().has("--stage-progress")
 var _bread_sync := OS.get_cmdline_user_args().has("--bread-sync")
 var _taameya_counter := OS.get_cmdline_user_args().has("--taameya-counter")
+var _restaurant := OS.get_cmdline_user_args().has("--restaurant")
 var _neighborhood := _taameya_counter or OS.get_cmdline_user_args().has("--neighborhood")
 
 
@@ -21,6 +22,8 @@ func _shot(label: String, frames: int) -> void:
 		prefix = "t036"
 	if _neighborhood:
 		prefix = "t039" if _taameya_counter else "t038"
+	if _restaurant:
+		prefix = "t040"
 	var path := "res://logs/captures/%s_%s.png" % [prefix, label]
 	var result := root.get_texture().get_image().save_png(path)
 	print(path, ": ", error_string(result))
@@ -38,6 +41,10 @@ func _capture() -> void:
 	var hud := main.get_node("UI")
 	var drawer: Control = hud.get_upgrades_drawer()
 	await process_frame
+	if _restaurant:
+		hud.close_all_modals()
+		await _capture_restaurant(game, hud, drawer)
+		return
 	if _neighborhood:
 		hud.close_all_modals()
 		await _capture_neighborhood(game, hud, drawer)
@@ -158,6 +165,75 @@ func _capture_neighborhood(game: Node, hud: Node, drawer: Control) -> void:
 			return
 		await physics_frame
 	push_error("No loaded bakery trip")
+
+
+func _capture_restaurant(game: Node, hud: Node, drawer: Control) -> void:
+	game.add_cash(45000)
+	for stage in range(1, 5):
+		for id in game.get_transform_requirements(game.get_stage_transform_pad_id(stage)):
+			if not game.is_stage_upgrade_done(id):
+				game.buy_stage_upgrade(id)
+		game.buy_stage_transform()
+	if game.current_stage != 5 or game.is_station_unlocked("pickles"):
+		quit(2)
+		return
+	var layout := preload("res://scripts/world/stage_layouts.gd").get_layout(5)
+	var helpers := get_first_node_in_group("helpers")
+	var loop := get_first_node_in_group("loop")
+	var cart: Node = loop.get_cooking()
+	var bakery: Node = loop.get_bakery()
+	var customers: Node = loop.get_customer_manager()
+	var player := get_first_node_in_group("player") as Node3D
+	for i in 4:
+		game.buy_upgrade("more_customers")
+	for i in 6:
+		if bakery.get_capacity() >= 12 or not game.buy_station_upgrade("bakery", "capacity"):
+			break
+	cart.deposit_taameya_from_helper(6)
+	# Serve the first few orders to seat guests on the terrace.
+	for i in 390:
+		if i > 80 and i < 294:
+			player.global_position = layout.counter_serve_spot
+			var buyer: Node = customers.get_front_customer()
+			if buyer != null and player.get_stack_count(buyer.get_ordered_item()) == 0:
+				player.add_to_stack(buyer.get_ordered_item(), buyer.get_remaining_qty())
+		elif i == 294:
+			player.global_position = layout.player_spawn
+		await process_frame
+	while bakery.boost_from_manager():
+		pass
+	hud.visible = false
+	await _shot("stage_05_before", 1)
+	hud.visible = true
+	drawer.open_drawer("player")
+	for id in ["unlock_pickles", "unlock_manager_bakery", "unlock_manager_cart"]:
+		drawer.find_child("BuyStage_" + id, true, false).pressed.emit()
+		for i in 6:
+			await process_frame
+	hud.close_all_modals()
+	hud.visible = false
+	if not game.is_station_unlocked("pickles") or not helpers.get_helper("manager_bakery").is_active() or not helpers.get_helper("manager_cart").is_active():
+		quit(2)
+		return
+	var boy: Node = helpers.get_helper("bakery_boy")
+	var prepared := false
+	for i in 480:
+		if not prepared and boy._returning and boy.get_carry_count() == 0:
+			prepared = true
+			cart._bread_buffer = 0
+			cart._refresh_all_meshes()
+			while bakery.boost_from_manager():
+				pass
+		if prepared and not boy._returning and boy.get_carry_count() > 0 and boy._elapsed >= 0.60:
+			while bakery.boost_from_manager():
+				pass
+			print("Stage 5: rack ", bakery.get_bread_count(), ", board ", boy.get_carry_count())
+			await _shot("stage_05_after", 1)
+			quit()
+			return
+		await physics_frame
+	push_error("No loaded bakery trip")
+	quit(2)
 
 
 func _capture_bread(game: Node, main: Node) -> void:

@@ -261,6 +261,7 @@ func _refresh_station_unlocks() -> void:
 func _apply_stage_layout(stage_num: int) -> void:
 	var layout := _fetch_stage_layout(stage_num)
 	var hara: bool = layout.get("tier", 1) == 1
+	var neighborhood := stage_num in [4, 5]
 	var shop_counter: bool = layout.get("shop_counter", false)
 	if guide_arrow != null:
 		guide_arrow.shop_counter = shop_counter
@@ -271,7 +272,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		var brot: float = float(layout.get("bakery_rot_y", 0.0))
 		bakery_station.rotation.y = brot
 		if bakery_station.has_method("set_compact_stage1"):
-			bakery_station.call("set_compact_stage1", hara or stage_num == 4, 1.90 if stage_num == 4 else 3.24)
+			bakery_station.call("set_compact_stage1", hara or neighborhood, 1.90 if neighborhood else 3.24, stage_num == 5)
 		if bakery_station.has_method("set_standing_offset"):
 			if layout.has("bakery_standing") and layout["bakery_standing"] is Vector3:
 				var world_off: Vector3 = (layout["bakery_standing"] as Vector3) - bakery_station.global_position
@@ -287,7 +288,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 		var trot: float = float(layout.get("taameya_rot_y", 0.0))
 		taameya_station.rotation.y = trot
 		if taameya_station.has_method("set_compact_stage1"):
-			taameya_station.call("set_compact_stage1", hara or stage_num == 4)
+			taameya_station.call("set_compact_stage1", hara or neighborhood)
 		if taameya_station.has_method("set_standing_offset"):
 			if layout.has("taameya_standing") and layout["taameya_standing"] is Vector3:
 				var world_off: Vector3 = (layout["taameya_standing"] as Vector3) - taameya_station.global_position
@@ -367,7 +368,7 @@ func _apply_stage_layout(stage_num: int) -> void:
 	for ring in _shop_markers.values():
 		ring.visible = true
 	_shop_markers.clear()
-	if stage_num == 4:
+	if neighborhood:
 		_shop_markers = {
 			"bakery": bakery_station.get_node("FloorRing"),
 			"taameya_fryer": taameya_station.get_node("FloorRing"),
@@ -375,6 +376,8 @@ func _apply_stage_layout(stage_num: int) -> void:
 			"station_egg": get_extra_station("egg").get_node("FloorRing"),
 			"station_potato": get_extra_station("potato").get_node("FloorRing"),
 		}
+		if stage_num == 5:
+			_shop_markers["station_pickles"] = get_extra_station("pickles").get_node("FloorRing")
 		for id in _shop_markers:
 			_shop_markers[id].visible = id == _active_zone_id
 

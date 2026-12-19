@@ -35,7 +35,7 @@ func start_route(layout: Dictionary) -> void:
 	if not is_active():
 		_returning = true
 		_elapsed = WALK_TIME + TURN_TIME * 0.5
-	if layout.stage == 4:
+	if layout.stage in [4, 5]:
 		_fill.albedo_color = Color.WHITE
 		# Round the end of the prep bench and deliver beside the server.
 		_oven = layout.bakery_standing

@@ -178,15 +178,15 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 	if tier == 1:
 		return _get_hara_layout(s, signs)
-	if s == 4:
-		return _neighborhood_shop(signs)
+	if s in [4, 5]:
+		return _neighborhood_shop(s, signs)
 
 	return _get_tier_shop_layout(s, tier, signs)
 
 
-static func _neighborhood_shop(signs: Dictionary) -> Dictionary:
+static func _neighborhood_shop(stage: int, signs: Dictionary) -> Dictionary:
 	# Share the medium shop's footprint, dining seats and street entrance, not its six rooms.
-	var layout := _get_tier_shop_layout(4, 3, signs)
+	var layout := _get_tier_shop_layout(stage, 3, signs)
 	var counter := Vector3(-1.45, 0.12, 1.60)
 	var queue: Array[Vector3] = [
 		Vector3(-2.80, 0, 2.59), Vector3(-1.87, 0, 2.85), Vector3(-0.94, 0, 3.11),
@@ -219,6 +219,17 @@ static func _neighborhood_shop(signs: Dictionary) -> Dictionary:
 	layout.helper_homes.shop_boy = Vector3(0.64, 0, -0.48)
 	layout.helper_homes.manager_bakery = Vector3(-3.72, 0, -2.38)
 	layout.helper_homes.manager_cart = Vector3(-4.09, 0, 0.42)
+	if stage == 5:
+		# The counter itself owns the collision, even before torshi is bought.
+		layout.counter_extension = 0.90
+		layout.player_spawn = Vector3(0.81, 0, 2.65)
+		layout.extra_stations.pickles = {
+			"pos": counter + Vector3(1.47, 0, 0),
+			"standing": Vector3(0.02, 0, 0.52),
+			"on_counter": true,
+		}
+		layout.helper_homes.manager_bakery = Vector3(-3.55, 0, -2.34)
+		layout.helper_homes.manager_cart = Vector3(-3.65, 0, 0.47)
 	return layout
 
 

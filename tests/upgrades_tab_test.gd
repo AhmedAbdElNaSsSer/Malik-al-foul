@@ -374,6 +374,21 @@ func _check_neighborhood_stations(egg: bool, potato: bool) -> void:
 		_check(station.is_visible_in_tree() == active and loop._zone_ids.has("station_" + kind) == active and collision.has_node("ExtraCol_" + kind) == active, "Stage 4: %s mesh, pickup and collider active=%s" % [kind, active])
 
 
+func _check_restaurant(game: Node, unlocked: bool) -> void:
+	var loop := get_first_node_in_group("loop")
+	var art := loop.get_parent().get_node("World/GeneratedArt") as Node3D
+	var station: Node = loop.get_extra_station("pickles")
+	var deck := AABB(Vector3(-0.41, 1.15, 1.04), Vector3(0.86, 1.10, 1.12))
+	_check(_has_shop_geometry(art, deck) == unlocked, "Stage 5: bare counter until jars and bowls bought, unlocked=%s" % unlocked)
+	_check(game.is_station_unlocked("pickles") == unlocked and station.is_visible_in_tree() == unlocked and loop._zone_ids.has("station_pickles") == unlocked, "Stage 5: pickles receipt, station and pickup agree")
+	_check(not station.get_node("Visuals").is_visible_in_tree() and not station.get_node("FloorRing").is_visible_in_tree(), "Stage 5: no generic stand or idle marker")
+	_check(art.has_node("BakeryMosaic") and art.has_node("CupboardMosaic") and art.has_node("EggFront") and art.find_children("*", "Label3D", true, false).is_empty(), "Stage 5: mosaic kitchen with egg grill and no signs")
+	for role in ["manager_cart", "manager_bakery"]:
+		var worker: Node3D = get_first_node_in_group("helpers").get_helper(role)
+		var hired: bool = game.is_pad_completed("unlock_" + role)
+		_check(worker != null and worker.is_active() == hired and worker.is_visible_in_tree() == hired, "Stage 5: %s hired=%s" % [role, hired])
+
+
 func _check_stage_requirements(game: Node, hud: Node, drawer: Control, next_btn: Button, stage: int) -> void:
 	var card := drawer.find_child("NextStageCard", true, false)
 	var progress := card.find_child("StageProgressPanel", true, false)
@@ -383,10 +398,14 @@ func _check_stage_requirements(game: Node, hud: Node, drawer: Control, next_btn:
 	_check(card.visible and card.find_children("BuyStage_*", "Button", true, false).size() == 3, "stage %d has exactly three current cards" % stage)
 	if stage == 4:
 		_check(game.get_pad_remaining_cost("unlock_potato") == 435 and game.get_pad_remaining_cost("unlock_egg") == 1740, "Stage 4 fryer and egg upgrade prices")
+	elif stage == 5:
+		_check(pid == "stage_5_transform" and expected.map(func(p): return p.id) == ["unlock_pickles", "unlock_manager_bakery", "unlock_manager_cart"], "Stage 5: torshi and both managers gate transformation")
 	for n in range(4):
 		if stage == 4:
 			# This walk buys the card in reverse order: egg, waiter, potato.
 			_check_neighborhood_stations(n >= 1, n == 3)
+		elif stage == 5:
+			_check_restaurant(game, n == 3)
 		for panel in [hud._stage_progress, progress]:
 			_check(panel.visible and panel._count.text == "%d / 3" % n and panel._bar.value == n and panel._bar.max_value == 3, "stage %d matching bar %d/3" % [stage, n])
 		if n == 3:

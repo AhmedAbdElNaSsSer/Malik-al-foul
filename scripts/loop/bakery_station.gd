@@ -17,6 +17,7 @@ var _floor_ring: MeshInstance3D
 var _bread_meshes: Array[MeshInstance3D] = []
 var _loaf_mesh: ArrayMesh
 var _compact := false
+var _double_deck := false
 var _table_width := 3.24
 var _rack_capacity := 0
 var _player: Node3D
@@ -64,8 +65,9 @@ func update_zones() -> void:
 		loop_node.call("register_zone", "bakery_side", global_position, side_pickup_radius)
 
 
-func set_compact_stage1(compact: bool, table_width := 3.24) -> void:
+func set_compact_stage1(compact: bool, table_width := 3.24, double_deck := false) -> void:
 	_compact = compact
+	_double_deck = double_deck
 	_table_width = table_width
 	if _oven_mesh != null:
 		_oven_mesh.visible = not compact
@@ -84,6 +86,25 @@ func _layout_rack(capacity: int) -> void:
 		loaf.visible = false
 		_visual_root.add_child(loaf)
 		_bread_meshes.append(loaf)
+	if _double_deck:
+		# Every third loaf goes on the front of the lower shelf. Both tiers
+		# empty with the real stock, including a partial bakery boy pickup.
+		var lower := (capacity + 1) / 3
+		for i in capacity:
+			var below := i % 3 == 1
+			var cell := i / 3 if below else i - (i + 1) / 3
+			var count := lower if below else capacity - lower
+			var columns := ceili(sqrt(count * (4.0 if below else 2.0)))
+			columns = mini(columns, count)
+			var rows := ceili(float(count) / columns)
+			var dx := (1.68 if below else _table_width) / columns
+			var dz := (0.48 if below else 1.02) / rows
+			var loaf := _bread_meshes[i]
+			loaf.position = Vector3((cell % columns - (columns - 1) * 0.5) * dx, 0.33 if below else 1.03,
+					(cell / columns - (rows - 1) * 0.5) * dz + (0.29 if below else 0.0))
+			loaf.scale = Vector3.ONE * minf(dx, dz) / 0.45
+			loaf.rotation.y = i * 0.6
+		return
 	var width := _table_width if _compact else 1.14
 	var depth := 1.06 if _compact else 0.80
 	var columns := maxi(6 if width >= 3.0 else 3, ceili(sqrt(capacity * width / depth)))

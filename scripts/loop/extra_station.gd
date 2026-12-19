@@ -73,10 +73,10 @@ func refresh_unlock_state() -> void:
 	var changed := unlocked_now != _unlocked
 	_unlocked = unlocked_now
 	visible = _unlocked
-	# Stage 4 batches its cookware and food with the tiled bays. Restore the
+	# The neighborhood shops batch their cookware and food. Restore the
 	# freestanding models when leaving, even if ownership hasn't changed.
 	var game := _get_game()
-	_visual_root.visible = game == null or game.get_stage_number() != 4
+	_visual_root.visible = game == null or game.get_stage_number() not in [4, 5]
 	if _unlocked:
 		if changed and _item_count == 0:
 			_item_count = mini(2, get_capacity())
@@ -110,7 +110,14 @@ func update_zones() -> void:
 		return
 	if _unlocked:
 		if loop_node.has_method("register_zone"):
-			loop_node.call("register_zone", _zone_id, get_standing_spot(), pickup_radius)
+			var radius := pickup_radius
+			if _get_game().get_stage_number() == 5:
+				# Leave the through aisle between the two counter ends neutral.
+				if station_kind == "pickles":
+					radius = 0.45
+				elif station_kind == "egg":
+					radius = 0.36
+			loop_node.call("register_zone", _zone_id, get_standing_spot(), radius)
 	else:
 		if loop_node.has_method("unregister_zone"):
 			loop_node.call("unregister_zone", _zone_id)
@@ -123,6 +130,8 @@ func _query_is_unlocked() -> bool:
 	if game.has_method("get_stage_number"):
 		var stage := int(game.call("get_stage_number"))
 		if stage < 4 or (stage == 4 and station_kind not in ["potato", "egg"]):
+			return false
+		if stage == 5 and station_kind == "platter":
 			return false
 	if game.has_method("is_station_unlocked"):
 		return bool(game.call("is_station_unlocked", station_kind))

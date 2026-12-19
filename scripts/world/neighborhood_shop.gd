@@ -1,5 +1,5 @@
 extends "res://scripts/world/hara_corner.gd"
-## Stage 4 cutaway. Reuse the hara's local-frame primitives, street props and light batches.
+## Neighborhood cutaway. Stage 5 adds the tiled restaurant and counter-end torshi.
 
 const Tiles := preload("res://scripts/world/env_tiers.gd")
 const SAND := "#d9ac7f"
@@ -10,6 +10,8 @@ const RED := "#a93725"
 const BRICK := ["#97432b", "#ad5332", "#bd6941", "#823e29", "#b45e3b"]
 static var _cement: ImageTexture
 static var _ceramic: ImageTexture
+static var _zellige: ImageTexture
+var _restaurant := false
 
 
 func build(parent: Node3D, m: LowPolyBuilder, mt: LowPolyBuilder, g: LowPolyBuilder,
@@ -18,11 +20,14 @@ func build(parent: Node3D, m: LowPolyBuilder, mt: LowPolyBuilder, g: LowPolyBuil
 	matte = m
 	metal = mt
 	glass = g
+	_restaurant = layout.stage == 5
 	rng.seed = 3704
 	_floors()
 	_apartments()
 	_kitchen(layout)
 	_dining(layout.tables)
+	if _restaurant:
+		_flowers(Vector3(-7.03, -0.03, 11.26))
 	_street()
 	_lighting(halo)
 	_no_shadow_batch("ShopDetails", paint, weathered_material())
@@ -135,6 +140,36 @@ func _apartments() -> void:
 	frame = Transform3D.IDENTITY
 
 
+func _mosaic() -> Texture2D:
+	if _zellige:
+		return _zellige
+	# Interlocking eight-point stars, copper crosses and turquoise corner
+	# rosettes. Fold the tile into octants for continuous diagonal grout.
+	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
+	for y in 96:
+		for x in 96:
+			var v := ((Vector2(x, y) - Vector2(47.5, 47.5)) / 48.0).abs()
+			var u := maxf(v.x, v.y)
+			var w := minf(v.x, v.y)
+			var star := v.length() + 0.11 * cos(8.0 * v.angle())
+			var corner := (Vector2.ONE - v).length()
+			var c := Color("#fff1cf")
+			if star < 0.54:
+				c = Color("#19435c" if star > 0.38 else "#308785")
+				if v.length() < 0.21:
+					c = Color("#fcd47a")
+			elif corner < 0.41:
+				c = Color("#b65830" if corner > 0.21 else "#73321e")
+			elif 1.0 - u + w < 0.37:
+				c = Color("#c48839")
+			elif absf(u - w) < 0.09 and u > 0.45:
+				c = Color("#29736e")
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	_zellige = ImageTexture.create_from_image(img)
+	return _zellige
+
+
 func _arch(p: Vector3, radius: float, rise: float, brick: float) -> void:
 	# Radial brick joints around a recessed opening, facing the camera (+Z).
 	for i in 19:
@@ -143,6 +178,12 @@ func _arch(p: Vector3, radius: float, rise: float, brick: float) -> void:
 		var center := p + Vector3(radius * cos(a), rise * sin(a), 0)
 		_box(center, Vector3(brick, w.length() * PI / 19 * 0.97, brick * 1.45),
 				BRICK[rng.randi_range(0, 4)], Basis(Vector3.BACK, atan2(w.x, w.y)))
+		if _restaurant and radius > 1.0 and p.x <= 0:
+			var tilt := Basis(Vector3.BACK, atan2(w.x, w.y))
+			var trim := center + tilt * Vector3(-0.164, 0, -0.045)
+			_box(trim, Vector3(0.13, w.length() * PI / 19, 0.16), TILE, tilt)
+			_box(trim + Vector3.BACK * 0.082, Vector3(0.087, 0.087, 0.013),
+					TEAL if i % 2 else RED, tilt * Basis(Vector3.BACK, PI / 4))
 
 
 func _lantern(p: Vector3, hanging := true) -> void:
@@ -176,6 +217,8 @@ func _kitchen(layout: Dictionary) -> void:
 		_box(Vector3(x, 1.83, -5.20), Vector3(4.12, 3.66, 0.47), PLASTER)
 		if side > 0:
 			Tiles._add_vertical_quad(root, "Recess", Vector3(x, 1.00, -4.95), Vector2(3.64, 2.00), 0, backing, Vector2(1.1, 1.0))
+		elif _restaurant:
+			Tiles._add_vertical_quad(root, "BakeryMosaic", Vector3(x, 1.79, -4.93), Vector2(3.73, 3.58), 0, _mosaic(), Vector2(10, 8))
 		for i in 24:
 			var a := i * PI / 24
 			var b := (i + 1) * PI / 24
@@ -194,12 +237,20 @@ func _kitchen(layout: Dictionary) -> void:
 	_bakery_partition()
 	_ful_hearth(layout.hearth_pots)
 	_frying_bays(layout)
-	_service(layout.cart_pos, layout.cart_pots[0])
+	_service(layout.cart_pos, layout.cart_pots[0], layout.get("counter_extension", 0.0))
+	if _restaurant and Tiles.is_room_open("pickles"):
+		_torshi(layout.extra_stations.pickles.pos + Vector3.UP * 1.015)
 
 
 func _middle_arch() -> void:
 	# Leave the opening clear all the way to the recessed rear wall.
 	_box(Vector3(0, 1.82, -5.39), Vector3(3.16, 3.64, 0.14), PLASTER)
+	if _restaurant:
+		Tiles._add_vertical_quad(root, "CupboardMosaic", Vector3(0, 1.8, -5.30), Vector2(3.16, 3.60), 0, _mosaic(), Vector2(8, 8))
+		for side: int in [-1, 1]:
+			Tiles._add_vertical_quad(root, "TileReturn", Vector3(side * 1.49, 1.10, -4.90),
+					Vector2(0.77, 2.20), -side * PI / 2, _mosaic(), Vector2(2, 6))
+			_basket(Vector3(side * 1.03, 0, -4.68))
 	var spring := Vector3(0, 2.20, -4.51)
 	for i in 20:
 		var a := i * PI / 20
@@ -224,6 +275,21 @@ func _middle_arch() -> void:
 		_box(Vector3(0, 1.03 + j * 0.49, -4.84), Vector3(1.25, 0.09, 0.88), OAK)
 		for i in 3:
 			_bowl(Vector3((i - 1) * 0.34, 1.08 + j * 0.49, -4.65), 0.156, [TEAL, BRASS, RED][i], CREAM)
+
+
+func _basket(p: Vector3) -> void:
+	var base := Transform3D(Basis.IDENTITY, p)
+	matte.add_lathe([Vector2(0.21, 0), Vector2(0.31, 0.36), Vector2(0.29, 0.62),
+			Vector2(0.25, 0.62), Vector2(0.20, 0.13)], 16, Color("#aa6934"), base)
+	_disc(p + Vector3.UP * 0.12, 0.21, 0.03, WOOD)
+	for j in 10:
+		var h := 0.07 + j * 0.061
+		var r := minf(0.22 + h * 0.26, 0.33 - h * 0.056)
+		matte.add_torus(r, 0.022 if j < 9 else 0.038, 4, 16, TAU,
+				Color("#dfaa61" if j % 2 else "#c08b49"), base * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.UP * h))
+	for i in 14:
+		var spoke := Vector3(cos(i * TAU / 14), 0, sin(i * TAU / 14))
+		_line(p + spoke * 0.22, p + spoke * 0.31 + Vector3.UP * 0.57, 0.031, "#eeb974")
 
 
 func _wood_table(p: Vector3, w: float, d: float) -> void:
@@ -269,6 +335,10 @@ func _bread_oven(table: Vector3) -> void:
 		_disc(sack + Vector3.UP * (h - 0.08), 0.239, 0.044, WOOD)
 	# All bread on this worktop belongs to BakeryStation's live rack.
 	_wood_table(table, 2.01, 1.10)
+	if _restaurant:
+		for j in 4:
+			_box(table + Vector3(0, 0.23, (j - 1.5) * 0.27), Vector3(1.99, 0.09, 0.26), OAK if j % 2 else "#b27742")
+		_box(table + Vector3(0, 0.24, 0.55), Vector3(2.02, 0.14, 0.05), WOOD)
 	var prep := Vector3(-3.95, 0, -1.49)
 	_wood_table(prep, 2.53, 0.91)
 	for i in 2:
@@ -469,12 +539,53 @@ func _bowl(p: Vector3, r: float, rim: String, filling: String) -> void:
 	_disc(p + Vector3.UP * r * 0.46, r * 0.85, 0.023, filling)
 
 
-func _service(counter: Vector3, pot: Vector3) -> void:
+func _torshi(origin: Vector3) -> void:
+	# Tall glass jars at the back; glazed serving bowls in front of them.
+	const BRINE := ["#748a26", "#dd9724", "#ad165f", "#476419", "#a29a19", "#d75314"]
+	const VEG := ["#b8ca42", "#ffe044", "#ff50aa", "#84b639", "#ede353", "#ff9123"]
+	for i in 6:
+		var p := origin + Vector3((i % 2 - 0.5) * 0.445, 0, (i / 2 - 1) * 0.36)
+		var base := Transform3D(Basis.IDENTITY, p)
+		var jar := i < 2
+		var h := (0.74 if i == 0 else 0.65) if jar else 0.145
+		if jar:
+			glass.add_lathe([Vector2(0.14, 0), Vector2(0.176, 0.04), Vector2(0.176, h - 0.04),
+					Vector2(0.145, h), Vector2(0.145, h + 0.075)], 16, Color(0.76, 0.97, 1, 0.26), base)
+			_disc(p + Vector3.UP * h * 0.5, 0.148, h - 0.03, BRINE[i], Basis.IDENTITY, 16)
+			for j in 15:
+				var a := j * 2.4
+				var piece := p + Vector3(sin(a) * 0.133, 0.07 + j * (h - 0.14) / 14, cos(a) * 0.133)
+				matte.add_sphere(0.038, 6, 4, Color(VEG[i]), Vector3(1, 1.6, 1), Transform3D(Basis.IDENTITY, piece))
+			_line(p + Vector3(-0.12, 0.07, 0.127), p + Vector3(-0.12, h - 0.04, 0.127), 0.026, "#f7ffff")
+			metal.add_torus(0.161, 0.013, 4, 16, TAU, Color("#d4eddf"),
+					base * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.UP * (h - 0.03)))
+		else:
+			matte.add_lathe([Vector2(0.11, 0), Vector2(0.16, 0.045), Vector2(0.197, h),
+					Vector2(0.17, h)], 16, Color("#fff3d7"), base)
+			_disc(p + Vector3.UP * (h - 0.033), 0.172, 0.052, BRINE[i], Basis.IDENTITY, 16)
+		metal.add_torus(0.146 if jar else 0.184, 0.017, 5, 16, TAU, Color("#daf8ff" if jar else TILE),
+				base * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.UP * (h + 0.062 if jar else h)))
+		for j in 11:
+			var r := sqrt(j) * (0.031 if jar else 0.038)
+			var pos := p + Vector3(sin(j * 2.4) * r, h + 0.044 - r * 0.28, cos(j * 2.4) * r)
+			var tilt := Basis(Vector3.UP, 1.73 * j) * Basis(Vector3.RIGHT, 0.28 * sin(j))
+			var color: String = BRINE[i] if j % 3 == 0 else VEG[i]
+			if i in [2, 5]:
+				_box(pos, Vector3(0.055, 0.052, 0.107), color, tilt)
+			else:
+				matte.add_sphere(0.04, 6, 4, Color(color), Vector3(1, 1, 1.12 if i == 3 else 1.87), Transform3D(tilt, pos))
+
+
+func _service(counter: Vector3, pot: Vector3, extension: float) -> void:
 	var center := counter + Vector3(-1.47, 0, 0)
-	_box(center + Vector3.UP * 0.43, Vector3(4.91, 0.93, 1.04), WOOD)
+	var deck := center + Vector3.RIGHT * extension * 0.5
+	_box(deck + Vector3.UP * 0.43, Vector3(4.91 + extension, 0.93, 1.04), WOOD)
 	for j in 10:
 		_box(center + Vector3((j - 4.5) * 0.48, 0.43, 0.53), Vector3(0.432, 0.69, 0.05), "#994c26")
-	_box(center + Vector3.UP * 0.95, Vector3(4.98, 0.13, 1.11), "#c4864a")
+	if _restaurant:
+		for j in 2:
+			_box(center + Vector3(2.62 + j * 0.45, 0.43, 0.53), Vector3(0.41, 0.69, 0.05), "#994c26")
+	_box(deck + Vector3.UP * 0.95, Vector3(4.98 + extension, 0.13, 1.11), "#c4864a")
 	frame = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.21), counter + pot)
 	_brass_pot(Vector3.ZERO)
 	metal.add_torus(0.39, 0.04, 6, 20, TAU, Color("#ffcf6d"),
@@ -517,6 +628,38 @@ func _plant(p: Vector3) -> void:
 		matte.add_tri_double(tip, peak - offset, peak + offset, green)
 
 
+func _fence_lights(x: float) -> void:
+	for i in 4:
+		_box(Vector3(x, 1.18, 2.10 + i * 2.56), Vector3(0.11, 0.72, 0.11), WOOD)
+	var prev := Vector3.ZERO
+	for i in 19:
+		var t := (i % 6) / 6.0
+		var p := Vector3(x, 1.53 - 0.30 * sin(t * PI), 2.10 + i * 7.68 / 18)
+		if i:
+			_line(prev, p, 0.032)
+		prev = p
+		var bulb := p + Vector3(-signf(x) * 0.076, -0.097, 0)
+		_line(p, bulb, 0.045)
+		lights.add_sphere(0.077, 7, 4, Color("#fff7ae"), Vector3(1, 1.3, 1), Transform3D(Basis.IDENTITY, bulb))
+		# Bring the additive core just in front of the bulb and the dark cable.
+		var glow := bulb + Vector3(-0.02, 0.12, 0.10)
+		_glow(glow, 1.03)
+		_glow(glow, 0.42)
+
+
+func _flowers(p: Vector3) -> void:
+	_box(p + Vector3.UP * 0.14, Vector3(1.30, 0.28, 0.49), "#cbac87")
+	_box(p + Vector3.UP * 0.28, Vector3(1.38, 0.081, 0.56), TILE)
+	_box(p + Vector3.UP * 0.32, Vector3(1.24, 0.03, 0.43), WOOD)
+	for i in 16:
+		var stem := p + Vector3((i % 8 - 3.5) * 0.15, 0.36 + 0.04 * sin(i), (i / 8 - 0.5) * 0.18)
+		for j in 4:
+			var tilt := Basis(Vector3.UP, i + j * PI / 2) * Basis(Vector3.RIGHT, -0.64)
+			matte.add_sphere(0.064, 5, 3, Color("#779632" if j % 2 else "#425c22"),
+					Vector3(1, 0.57, 1.64), Transform3D(tilt, stem + tilt.z * 0.07))
+		_disc(stem + Vector3.UP * 0.112, 0.057, 0.056, [RED, "#ffd052", TILE][i % 3], Basis.IDENTITY, 6)
+
+
 func _dining(tables: Array) -> void:
 	for table: Dictionary in tables:
 		var center: Vector3 = table.center
@@ -540,7 +683,13 @@ func _dining(tables: Array) -> void:
 			_disc(p + Vector3.UP * 0.495, 0.066, 0.018, WOOD, Basis.IDENTITY, 8)
 	for s: int in [-1, 1]:
 		var x := s * 5.48
-		_box(Vector3(x, 0.43, 5.94), Vector3(0.19, 0.89, 7.86), SAND)
+		if _restaurant:
+			_box(Vector3(x, 0.14, 5.94), Vector3(0.18, 0.28, 7.86), WOOD)
+			for i in 32:
+				_box(Vector3(x, 0.55, 2.14 + i * 0.246), Vector3(0.12, 0.76, 0.12), OAK)
+			_fence_lights(x)
+		else:
+			_box(Vector3(x, 0.43, 5.94), Vector3(0.19, 0.89, 7.86), SAND)
 		_box(Vector3(x, 0.91, 5.94), Vector3(0.25, 0.086, 7.86), WOOD)
 		for z: float in [2.56, 6.45, 9.31]:
 			_plant(Vector3(s * 5.00, 0, z))
@@ -558,7 +707,11 @@ func _dining(tables: Array) -> void:
 
 
 func _street() -> void:
-	_box(Vector3(0, -0.36, 19.98), Vector3(44, 0.29, 16), "#494242")
+	if _restaurant:
+		var paving := Tiles._get_stone_tex("restaurant_road", Color("#574e47"), Color("#655b50"), Color("#453c36"))
+		Tiles._add_floor_quad(root, "StoneRoad", Vector3(0, -0.215, 19.98), Vector2(44, 16), paving, Vector2(19, 8))
+	else:
+		_box(Vector3(0, -0.36, 19.98), Vector3(44, 0.29, 16), "#494242")
 	for i in range(-17, 18):
 		_box(Vector3(i * 0.68, -0.14, 11.99), Vector3(0.66, 0.22, 0.25), "#c5ab90")
 		_box(Vector3(i * 2.62, -0.208, 15.55), Vector3(1.45, 0.012, 0.13), "#e3d3b7")

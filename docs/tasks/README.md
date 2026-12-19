@@ -43,3 +43,4 @@ Each task has its own document, `docs/tasks/NNN-<slug>.md` (zero-padded number).
 | 037 | Stage 4 neighborhood shop | [037-stage4-neighborhood-shop.md](037-stage4-neighborhood-shop.md) | (this commit) |
 | 038 | Stage 4 reference polish and empty locked bays | [038-stage4-reference-polish.md](038-stage4-reference-polish.md) | (this commit) |
 | 039 | Stage 4 taameya counter | [039-stage4-taameya-counter.md](039-stage4-taameya-counter.md) | (this commit) |
+| 040 | Stage 5 popular restaurant | [040-stage5-popular-restaurant.md](040-stage5-popular-restaurant.md) | (this commit) |

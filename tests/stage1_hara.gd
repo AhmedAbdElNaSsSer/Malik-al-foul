@@ -275,6 +275,7 @@ func _run() -> void:
 	player.global_position = indoor.counter_serve_spot
 	await _wait_frames(4)
 	_check(loop.get_active_zone_id() == "counter_serve", "player can serve from the counter")
+	await _check_restaurant(game, customers)
 	game.debug_jump_to_stage(1)
 	await _wait_frames(60)
 	_check((second == null or not second.visible) and first_pot.position == Vector3(0.66, 1.38, -0.07), "return to original single-pot cart")
@@ -283,6 +284,74 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
 	print("HARA_SUMMARY passed=%d failed=%d total=%d" % [passed, failed, passed + failed])
 	quit(0 if failed == 0 else 1)
+
+
+func _check_restaurant(game: Node, customers: Node) -> void:
+	game.add_cash(20000)
+	for id in game.get_transform_requirements("stage_4_transform"):
+		if not game.is_stage_upgrade_done(id):
+			game.buy_stage_upgrade(id)
+	_check(game.buy_stage_transform() and game.current_stage == 5, "Stage 5: normal restaurant arrival")
+	var layout := Layouts.get_layout(5)
+	var helpers := get_first_node_in_group("helpers")
+	var station: Node3D = loop.get_extra_station("pickles")
+	var spot: Vector3 = layout.extra_stations.pickles.standing
+	await _wait_frames(60)
+	_check(not station.is_visible_in_tree() and not loop._zone_ids.has("station_pickles"), "Stage 5: locked pickup absent")
+	_check(layout.trash_pos == Vector3(0, 0, -4.84) and layout.pad_positions.is_empty() and customers.get_total_stool_count() == 32, "Stage 5: cupboard, terrace and no pads")
+	for id in ["unlock_pickles", "unlock_manager_bakery", "unlock_manager_cart"]:
+		_check(game.buy_stage_upgrade(id), "Stage 5 purchase: " + id)
+	await _wait_frames(4)
+	for role in ["manager_bakery", "manager_cart"]:
+		var manager: Node3D = helpers.get_helper(role)
+		var home: Vector3 = layout.helper_homes[role]
+		_check(manager.is_active() and manager.is_visible_in_tree() and manager.global_position.is_equal_approx(home), "Stage 5: active at home " + role)
+		_check(not player.test_move(Transform3D(Basis.IDENTITY, home), Vector3.RIGHT * 0.01), "Stage 5: clear floor for " + role)
+	var boy: Node = helpers.get_helper("bakery_boy")
+	_check(boy.is_active() and boy._oven == layout.bakery_standing and boy._shop.z < layout.cart_pos.z, "Stage 5: oven to staff counter route")
+	var bakery: Node = loop.get_bakery()
+	bakery.take_bread_for_helper(bakery.get_bread_count())
+	helpers.get_helper("manager_bakery")._apply_manager_boost()
+	_check(bakery.get_bread_count() == 1, "Stage 5: bakery manager makes bread")
+	while bakery.boost_from_manager():
+		pass
+	var upper := 0
+	var lower := 0
+	for loaf in bakery._bread_meshes:
+		if loaf.is_visible_in_tree():
+			if loaf.position.y > 0.7:
+				upper += 1
+			else:
+				lower += 1
+	_check(upper > 0 and lower > 0 and upper + lower == bakery.get_bread_count(), "Stage 5: both decks show live stock")
+	var cart: Node = loop.get_cooking()
+	cart._taameya_buffer = 0
+	helpers.get_helper("manager_cart")._apply_manager_boost()
+	_check(cart._taameya_buffer == 1, "Stage 5: cart manager replenishes assembly")
+	# Hold the server for a manual sale; the customer still consumes real stock.
+	var server: Node = helpers.get_helper("server")
+	server.process_mode = Node.PROCESS_MODE_DISABLED
+	player.remove_from_stack("", player.get_stack_count(""))
+	player.global_position = layout.player_spawn
+	var turn := Vector3(player.global_position.x, 0, spot.z)
+	_check(not player.test_move(player.global_transform, turn - player.global_position), "Stage 5: aisle from terrace to staff side")
+	for step in range(1, 31):
+		player.global_position = layout.player_spawn.lerp(turn, step / 30.0)
+		await physics_frame
+	_check(player.get_stack_count("") == 0, "Stage 5: through aisle does not collect eggs or pickles")
+	_check(station.get_standing_spot().is_equal_approx(spot) and layout.counter_slots.all(func(p): return p.distance_to(spot) > 2.0), "Stage 5: pickup behind counter away from queue")
+	await _visit(spot, "station_pickles", 6)
+	var held: int = player.get_stack_count("pickles")
+	_check(held > 0 and player.test_move(player.global_transform, Vector3.BACK), "Stage 5: take torshi without entering counter")
+	var buyer: Node = customers._counter_queue[0]
+	buyer.start_at_counter(0, layout.counter_slots[0], PI, true, layout.counter_slots[0], "pickles", 1)
+	await _visit(layout.counter_serve_spot, "counter_serve", 15)
+	_check(buyer.get_remaining_qty() == 0 and player.get_stack_count("pickles") == held - 1, "Stage 5: serve the front pickle order")
+	server.process_mode = Node.PROCESS_MODE_INHERIT
+	player.add_to_stack("pickles", 1)
+	var discarded: int = loop.trash_bin.total_discarded
+	await _visit(Vector3(0, 0, -3.9), "trash_bin", 10)
+	_check(loop.trash_bin.total_discarded > discarded, "Stage 5: discard between baskets")
 
 
 func _check_bakery_boy(game: Node, shop: Dictionary) -> void:

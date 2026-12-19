@@ -204,7 +204,7 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 	if layout.tier == 1:
 		EnvTiersScript.build_tier_1(root, matte, metal, glass, layout)
 		surface = preload("res://scripts/world/hara_corner.gd").weathered_material()
-	elif s == 4:
+	elif s in [4, 5]:
 		var shop := preload("res://scripts/world/neighborhood_shop.gd").new()
 		shop.build(root, matte, metal, glass, layout, EnvTiersScript._get_halo_tex())
 	else:
@@ -223,14 +223,15 @@ func build_stage(stage_num: int, animate_transform: bool = false) -> void:
 
 
 func _apply_tier_ambient(tier: int) -> void:
+	var neighborhood := _current_stage in [4, 5]
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null and we.environment != null:
 		var base_col := Color(0.95, 0.86, 0.75, 1.0)
-		if tier == 1 or _current_stage == 4:
+		if tier == 1 or neighborhood:
 			we.environment.ambient_light_color = Color("#ffebdc")
 			we.environment.ambient_light_sky_contribution = 0.12
-			we.environment.ambient_light_energy = 0.39 if _current_stage == 4 else 0.33
-			we.environment.tonemap_exposure = 0.76 if _current_stage == 4 else 0.8
+			we.environment.ambient_light_energy = 0.39 if neighborhood else 0.33
+			we.environment.tonemap_exposure = 0.76 if neighborhood else 0.8
 		elif tier >= 5:
 			we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
 			we.environment.ambient_light_sky_contribution = 0.85
@@ -251,10 +252,10 @@ func _apply_tier_ambient(tier: int) -> void:
 	if sun != null:
 		if not sun.has_meta("shop_basis"):
 			sun.set_meta("shop_basis", sun.basis)
-		if tier == 1 or _current_stage == 4:
+		if tier == 1 or neighborhood:
 			sun.basis = Basis.looking_at(Vector3(1.0, -1.41, 0.37) if tier == 1 else Vector3(0.65, -1.6, -0.84))
 			sun.light_color = Color("#fff2e0")
-			sun.light_energy = 1.10 if _current_stage == 4 else 1.28
+			sun.light_energy = 1.10 if neighborhood else 1.28
 			sun.shadow_normal_bias = 0.25
 			sun.shadow_blur = 1.65
 			sun.directional_shadow_max_distance = 44.0
@@ -1159,7 +1160,7 @@ func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 	_add_collider(wc, "SidewalkLeftBound", Vector3(0.5, 2.0, 2.4), Vector3(-half_w - 0.45, 1.0, z_front + 1.0))
 	_add_collider(wc, "SidewalkRightBound", Vector3(0.5, 2.0, 2.4), Vector3(half_w + 0.45, 1.0, z_front + 1.0))
 
-	if layout.stage == 4:
+	if layout.stage in [4, 5]:
 		_add_collider(wc, "BakeryCollider", Vector3(3.91, 1.6, 2.27), Vector3(-3.50, 0.80, -3.86))
 		_add_collider(wc, "PrepBench", Vector3(2.53, 1.1, 0.91), Vector3(-3.95, 0.55, -1.49))
 		_add_collider(wc, "BakeryLeftJamb", Vector3(0.65, 1.8, 0.21), Vector3(-5.08, 0.90, -0.36))
@@ -1174,7 +1175,11 @@ func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 			_add_collider(wc, "EggBacksplash", Vector3(3.74, 1.16, 0.17), Vector3(3.51, 0.58, 0.26))
 			_add_collider(wc, "EggBurners", Vector3(1.96, 1, 1.35), Vector3(4.35, 0.50, 1.32))
 			_add_collider(wc, "EggFront", Vector3(3.74, 0.76, 0.17), Vector3(3.51, 0.38, 2.06))
-		_add_collider(wc, "HandoffCounterCollider", Vector3(4.94, 1.4, 1.04), Vector3(-2.92, 0.70, zd))
+		var extension: float = layout.get("counter_extension", 0.0)
+		_add_collider(wc, "HandoffCounterCollider", Vector3(4.94 + extension, 1.4, 1.04), Vector3(-2.92 + extension / 2, 0.70, zd))
+		if layout.stage == 5:
+			for side in [-1, 1]:
+				_add_collider(wc, "Basket%d" % side, Vector3(0.59, 0.63, 0.59), Vector3(side * 1.03, 0.31, -4.68))
 		_add_collider(wc, "Bench", Vector3(1.65, 1, 0.50), Vector3(-3.13, 0.5, 10.68))
 		_add_collider(wc, "CrateStand", Vector3(1.52, 1, 0.65), Vector3(4.45, 0.5, 10.61))
 		_add_furniture_collision(wc, layout)
@@ -1222,7 +1227,7 @@ func _add_furniture_collision(wc: StaticBody3D, layout: Dictionary) -> void:
 	for kind: String in ["egg", "potato", "pickles", "platter", "delivery"]:
 		if EnvTiersScript.is_room_open(kind) and extra_cfg.has(kind):
 			var ed: Dictionary = extra_cfg[kind]
-			if ed.has("pos") and ed["pos"] is Vector3:
+			if ed.has("pos") and ed["pos"] is Vector3 and not ed.get("on_counter", false):
 				var ep: Vector3 = ed["pos"]
 				_add_collider(wc, "ExtraCol_%s" % kind, ed.get("size", Vector3(0.95, 1.4, 0.85)), Vector3(ep.x, 0.7, ep.z))
 

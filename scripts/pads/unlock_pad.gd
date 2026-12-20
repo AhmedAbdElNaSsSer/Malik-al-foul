@@ -6,10 +6,11 @@ extends Area3D
 const UIStyle := preload("res://scripts/ui/ui_style.gd")
 const CoinIcon := preload("res://scripts/ui/coin_icon.gd")
 
-const CHIP_TILE_FILL_RATIO: float = 0.88
-const CHIP_SCALE_MIN: float = 0.35
-const CHIP_SCALE_MAX: float = 1.0
+const CHIP_TILE_FILL_RATIO: float = 0.70
+const CHIP_QUAD_Y: float = 0.07
+const CHIP_VP_PADDING: int = 4
 const PAD_LABEL_MAX_WIDTH: float = 190.0
+const YAW_EPSILON: float = 0.0005
 
 enum State {
 	LOCKED = 0,
@@ -23,12 +24,13 @@ enum State {
 @export var pay_duration: float = 1.0
 
 @onready var _mesh: MeshInstance3D = $TileMesh
-@onready var _chip_layer: CanvasLayer = $ChipLayer
-@onready var _chip_root: Control = $ChipLayer/ChipRoot
-@onready var _cost_chip: PanelContainer = $ChipLayer/ChipRoot/CostChip
-@onready var _coin_icon: CoinIcon = $ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox/CoinIcon
-@onready var _cost_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox/CostLabel
-@onready var _pad_label: Label = $ChipLayer/ChipRoot/CostChip/Margin/VBox/PadLabel
+@onready var _chip_quad: MeshInstance3D = $ChipQuad
+@onready var _chip_viewport: SubViewport = $ChipViewport
+@onready var _chip_root: Control = $ChipViewport/ChipRoot
+@onready var _cost_chip: PanelContainer = $ChipViewport/ChipRoot/CostChip
+@onready var _coin_icon: CoinIcon = $ChipViewport/ChipRoot/CostChip/Margin/VBox/HBox/CoinIcon
+@onready var _cost_label: Label = $ChipViewport/ChipRoot/CostChip/Margin/VBox/HBox/CostLabel
+@onready var _pad_label: Label = $ChipViewport/ChipRoot/CostChip/Margin/VBox/PadLabel
 
 var _state: int = State.LOCKED
 var _total_cost: int = 40
@@ -38,10 +40,24 @@ var _reconfigure_cooldown: float = 0.0
 var _player_inside: bool = false
 var _player_ref: Node3D = null
 var _shader_mat: ShaderMaterial = null
+var _chip_plane: PlaneMesh = null
+var _chip_mat: StandardMaterial3D = null
 var _fonts: Dictionary = {}
 
 var _chip_style_affordable: StyleBoxFlat
 var _chip_style_poor: StyleBoxFlat
+
+var _was_shown: bool = false
+var _yaw_initialized: bool = false
+var _last_cam_yaw: float = 0.0
+var _last_pad_yaw: float = 0.0
+var _vp_render_frames: int = 0
+var _vp_size_bumps: int = 0
+var _last_vp_size: Vector2i = Vector2i.ZERO
+var _last_pad_size: float = -1.0
+var _last_cost_text: String = ""
+var _last_pad_text: String = ""
+var _last_affordable_state: int = -1
 
 
 func _ready() -> void:
@@ -84,7 +100,7 @@ func reconfigure(new_pad_id: String) -> void:
 		_paid = clampi(Game.get_pad_paid(pad_id), 0, _total_cost)
 		_state = State.FILLING if _paid > 0 else State.LOCKED
 
-	_refresh_label_text()
+	_last_affordable_state = -1
 	_update_visuals()
 
 
@@ -154,66 +170,40 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _state == State.UNLOCKED or not is_visible_in_tree():
-		_chip_root.visible = false
+	var should_show: bool = _state != State.UNLOCKED and is_visible_in_tree()
+	if not should_show:
+		if _chip_quad.visible:
+			_chip_quad.visible = false
+			_chip_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_vp_render_frames = 0
+		_was_shown = false
 		return
+
+	if not _was_shown:
+		_was_shown = true
+		_chip_quad.visible = true
+		_update_visuals()
+
+	if _vp_render_frames > 0:
+		var size_changed: bool = _sync_chip_viewport()
+		_chip_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_vp_render_frames -= 1
+		if size_changed and _vp_render_frames == 0 and _vp_size_bumps < 2:
+			_vp_render_frames = 1
+			_vp_size_bumps += 1
 
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
-		_chip_root.visible = false
 		return
 
-	var xform := _mesh.global_transform
-	var world_center := xform.origin
-	if cam.is_position_behind(world_center):
-		_chip_root.visible = false
-		return
-
-	_chip_root.visible = true
-
-	var min_size := _chip_root.get_combined_minimum_size()
-	if not _chip_root.size.is_equal_approx(min_size):
-		_chip_root.size = min_size
-
-	var block_size := _chip_root.size
-	var half_block := block_size * 0.5
-	var screen_center := cam.unproject_position(world_center)
-
-	var half_pad := pad_size * 0.5
-	var half_x := xform.basis.x * half_pad
-	var half_z := xform.basis.z * half_pad
-	var world_left := world_center - half_x
-	var world_right := world_center + half_x
-	var world_top := world_center - half_z
-	var world_bottom := world_center + half_z
-
-	var fit_scale := CHIP_SCALE_MAX
-	if (
-		not cam.is_position_behind(world_left)
-		and not cam.is_position_behind(world_right)
-		and not cam.is_position_behind(world_top)
-		and not cam.is_position_behind(world_bottom)
-	):
-		var p_left := cam.unproject_position(world_left)
-		var p_right := cam.unproject_position(world_right)
-		var p_top := cam.unproject_position(world_top)
-		var p_bottom := cam.unproject_position(world_bottom)
-		screen_center = (p_left + p_right + p_top + p_bottom) * 0.25
-		var u := (p_right - p_left) * 0.5
-		var v := (p_bottom - p_top) * 0.5
-		var abs_det := absf(u.x * v.y - u.y * v.x)
-		if abs_det > 1.0:
-			var a_norm := (absf(v.y) * half_block.x + absf(v.x) * half_block.y) / abs_det
-			var b_norm := (absf(u.y) * half_block.x + absf(u.x) * half_block.y) / abs_det
-			var max_norm := maxf(a_norm, b_norm)
-			if max_norm > 0.0001:
-				fit_scale = clampf(CHIP_TILE_FILL_RATIO / max_norm, CHIP_SCALE_MIN, CHIP_SCALE_MAX)
-		else:
-			fit_scale = CHIP_SCALE_MIN
-
-	_chip_root.pivot_offset = half_block
-	_chip_root.position = screen_center - half_block
-	_chip_root.scale = Vector2(fit_scale, fit_scale)
+	var cam_right: Vector3 = cam.global_transform.basis.x
+	var cam_yaw: float = atan2(-cam_right.z, cam_right.x)
+	var pad_yaw: float = global_rotation.y
+	if not _yaw_initialized or absf(cam_yaw - _last_cam_yaw) > YAW_EPSILON or absf(pad_yaw - _last_pad_yaw) > YAW_EPSILON:
+		_last_cam_yaw = cam_yaw
+		_last_pad_yaw = pad_yaw
+		_yaw_initialized = true
+		_chip_quad.global_rotation = Vector3(0.0, cam_yaw, 0.0)
 
 
 func _setup_material() -> void:
@@ -227,7 +217,34 @@ func _setup_material() -> void:
 
 
 func _setup_chip_ui() -> void:
-	_chip_layer.layer = 0
+	_chip_viewport.disable_3d = true
+	_chip_viewport.transparent_bg = true
+	_chip_viewport.handle_input_locally = false
+	_chip_viewport.gui_disable_input = true
+	_chip_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+	if _chip_quad.mesh is PlaneMesh:
+		_chip_plane = (_chip_quad.mesh as PlaneMesh).duplicate() as PlaneMesh
+	else:
+		_chip_plane = PlaneMesh.new()
+	_chip_quad.mesh = _chip_plane
+
+	if _chip_quad.material_override is StandardMaterial3D:
+		_chip_mat = (_chip_quad.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+	else:
+		_chip_mat = StandardMaterial3D.new()
+	_chip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_chip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_chip_mat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	_chip_mat.no_depth_test = false
+	_chip_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	_chip_mat.render_priority = 0
+	_chip_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	_chip_mat.albedo_texture = _chip_viewport.get_texture()
+	_chip_quad.material_override = _chip_mat
+	_chip_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_chip_quad.position = Vector3(0.0, CHIP_QUAD_Y, 0.0)
+
 	_chip_root.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	var cairo: Font = _fonts.get("cairo")
 	var inter: Font = _fonts.get("inter")
@@ -241,14 +258,17 @@ func _setup_chip_ui() -> void:
 	_pad_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pad_label.max_lines_visible = 2
 	_pad_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_refresh_label_text()
 
 
-func _refresh_label_text() -> void:
+func _build_pad_label_text() -> String:
 	var label_text: String = Game.get_pad_label(pad_id)
 	var req_text: String = Game.get_pad_requirement_text(pad_id)
 	if not req_text.is_empty():
 		label_text = "%s (%s)" % [label_text, req_text] if not label_text.is_empty() else req_text
+	return label_text
+
+
+func _apply_label_text(label_text: String) -> void:
 	_pad_label.text = label_text
 	var has_text: bool = not label_text.is_empty()
 	_pad_label.visible = has_text
@@ -265,7 +285,38 @@ func _refresh_label_text() -> void:
 			).x
 			target_w = clampf(ceilf(line_w + 12.0), 1.0, PAD_LABEL_MAX_WIDTH)
 		_pad_label.custom_minimum_size.x = target_w
+
+
+func _sync_chip_viewport() -> bool:
 	_chip_root.reset_size()
+	var min_size: Vector2 = _chip_root.get_combined_minimum_size()
+	var content_w: float = maxf(1.0, ceilf(min_size.x))
+	var content_h: float = maxf(1.0, ceilf(min_size.y))
+	_chip_root.position = Vector2(float(CHIP_VP_PADDING), float(CHIP_VP_PADDING))
+	_chip_root.size = Vector2(content_w, content_h)
+
+	var vp_w: int = maxi(2, int(content_w) + CHIP_VP_PADDING * 2)
+	var vp_h: int = maxi(2, int(content_h) + CHIP_VP_PADDING * 2)
+	var vp_size := Vector2i(vp_w, vp_h)
+	var size_changed: bool = _chip_viewport.size != vp_size
+	if size_changed:
+		_chip_viewport.size = vp_size
+
+	if _last_vp_size != vp_size or not is_equal_approx(_last_pad_size, pad_size):
+		_last_vp_size = vp_size
+		_last_pad_size = pad_size
+		var max_dim: float = maxf(float(vp_size.x), float(vp_size.y))
+		var scale_world: float = (pad_size * CHIP_TILE_FILL_RATIO) / max_dim
+		_chip_plane.size = Vector2(float(vp_size.x) * scale_world, float(vp_size.y) * scale_world)
+
+	return size_changed
+
+
+func _request_chip_redraw() -> void:
+	_sync_chip_viewport()
+	_vp_render_frames = 2
+	_vp_size_bumps = 0
+	_chip_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _update_visuals() -> void:
@@ -275,24 +326,47 @@ func _update_visuals() -> void:
 		_shader_mat.set_shader_parameter("progress", progress)
 
 	if _state == State.UNLOCKED or not is_visible_in_tree():
-		_chip_root.visible = false
+		_chip_quad.visible = false
+		_chip_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_vp_render_frames = 0
+		_was_shown = false
 		return
 
-	_refresh_label_text()
+	_chip_quad.visible = true
+	_was_shown = true
+
+	var label_text: String = _build_pad_label_text()
 	var remaining: int = maxi(0, _total_cost - _paid)
+	var cost_text: String = Game.format_number(remaining)
 	var gate_met: bool = Game.is_pad_soft_gate_met(pad_id)
 	var affordable: bool = gate_met and ((Game.cash >= remaining) or (_state == State.FILLING and Game.cash > 0))
+	var aff_state: int = 1 if affordable else 0
 
-	_cost_label.text = Game.format_number(remaining)
-	_coin_icon.affordable = affordable
-	_cost_chip.add_theme_stylebox_override(
-		"panel",
-		_chip_style_affordable if affordable else _chip_style_poor
-	)
-	var text_color: Color = UIStyle.INK if affordable else UIStyle.GREY_INK
-	_cost_label.add_theme_color_override("font_color", text_color)
-	_pad_label.add_theme_color_override("font_color", text_color)
-	_chip_root.reset_size()
+	var dirty: bool = _last_affordable_state == -1
+	if dirty or label_text != _last_pad_text:
+		_apply_label_text(label_text)
+		_last_pad_text = label_text
+		dirty = true
+
+	if dirty or cost_text != _last_cost_text:
+		_cost_label.text = cost_text
+		_last_cost_text = cost_text
+		dirty = true
+
+	if aff_state != _last_affordable_state:
+		_last_affordable_state = aff_state
+		_coin_icon.affordable = affordable
+		_cost_chip.add_theme_stylebox_override(
+			"panel",
+			_chip_style_affordable if affordable else _chip_style_poor
+		)
+		var text_color: Color = UIStyle.INK if affordable else UIStyle.GREY_INK
+		_cost_label.add_theme_color_override("font_color", text_color)
+		_pad_label.add_theme_color_override("font_color", text_color)
+		dirty = true
+
+	if dirty:
+		_request_chip_redraw()
 
 
 func _complete() -> void:

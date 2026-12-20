@@ -108,8 +108,21 @@ static func build(
 
 
 # ==============================================================================
-# TIER 1 / STAGE 1 («عربية الفول») — EXACT MATCH TO stage1.png
+# TIER 1 / STAGE 1 («عربية الفول») — EGYPTIAN HARA SHAABI CORNER
+# Approved reference: docs/design/env-redesign-final/stage1_hara_approved.jpg
 # ==============================================================================
+
+const C_HARA_PLASTER := Color("#C7B698")
+const C_HARA_PLASTER_DARK := Color("#B2A183")
+const C_HARA_BRICK := Color("#9C4A38")
+const C_HARA_MORTAR := Color("#CBBCA6")
+const C_HARA_CONCRETE := Color("#A9A7A1")
+const C_HARA_SHUTTER := Color("#3E6B54")
+const C_HARA_SHUTTER_DARK := Color("#33594A")
+const C_HARA_IRON := Color("#26231F")
+const C_HARA_BLUE := Color("#3E6E8C")
+const C_HARA_GREEN := Color("#3E6E5A")
+const C_HARA_INTERIOR := Color("#7A6A58")
 
 static func build_tier_1(
 	_world: Node,
@@ -118,212 +131,551 @@ static func build_tier_1(
 	metal: LowPolyBuilder,
 	glass: LowPolyBuilder,
 	layout: Dictionary,
-	mat_matte: StandardMaterial3D,
+	_mat_matte: StandardMaterial3D,
 	_mat_metal: StandardMaterial3D,
 	assembly_tier: int = 0
 ) -> void:
-	# 1. Sidewalk (x: -24..24, z: -4.0..4.2), raised curb (z = 4.2), and asphalt street (z = 4.2..16.0)
-	var pave_tex: ImageTexture = _get_pave_tex("s1_sw_pave", Color("#B7A88E"), Color("#A39479"))
-	_add_floor_quad(root, "Stage1Sidewalk", Vector3(0.0, -0.002, 0.10), Vector2(48.0, 8.2), pave_tex, Vector2(20.0, 4.0))
+	# 1. Grey square-tile cement sidewalk, black-and-white painted curb, asphalt street
+	_build_stage1_ground(root, matte)
 
-	matte.add_box_grounded(Vector3(48.0, 0.14, 0.30), Color("#C8BA9E"), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.135, 4.2)))
-	matte.add_box_grounded(Vector3(48.0, 0.015, 0.28), Color("#D2C4A9"), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.010, 4.2)))
-	matte.add_box_grounded(Vector3(48.0, 0.04, 11.8), Color("#6F675F"), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.175, 10.1)))
-	var dash_x: float = -12.0
-	while dash_x <= 12.0:
-		matte.add_box_grounded(Vector3(1.15, 0.012, 0.14), Color("#9C9386"), Transform3D(Basis.IDENTITY, Vector3(dash_x, -0.135, 7.6)))
-		dash_x += 2.30
+	# 2. Two working-class corner buildings (weathered plaster ground floors, exposed
+	#    red brick above, green shish shutters, AC units, balconies with iron railings,
+	#    narrow alley) with the open baladi bakery «فرن الحاج سيد», the «صباح الفل»
+	#    wall sign and the closed ironing shop «مكوجي الأمانة»
+	_build_stage1_hara_buildings(root, matte, metal)
 
-	# 2. Checkered tile mat (x: -3.6..3.6, z: -3.0..3.4) + 0.22m ornate border frame
-	var mat_tex: ImageTexture = _get_tile_tex("s1_mat_checker", Color("#E2D5BA"), Color("#CEBE9C"), Color("#B8A684"), 8)
-	_add_floor_quad(root, "Stage1TileMat", Vector3(0.0, 0.005, 0.20), Vector2(7.2, 6.4), mat_tex, Vector2(3.5, 3.1))
+	# 3. Concrete streetlamp on the right sidewalk edge
+	_build_stage1_streetlamp(matte, metal, Vector3(4.8, 0.0, -1.6))
 
-	var border_tex: ImageTexture = _get_border_tile_tex("s1_mat_border", Color("#406E64"), Color("#7D3B2E"), Color("#A67D46"), Color("#D8C8A8"))
-	_add_floor_quad(root, "Stage1MatBorderN", Vector3(0.0, 0.006, -3.11), Vector2(7.64, 0.22), border_tex, Vector2(15.0, 1.0))
-	_add_floor_quad(root, "Stage1MatBorderS", Vector3(0.0, 0.006, 3.51), Vector2(7.64, 0.22), border_tex, Vector2(15.0, 1.0))
-	var west_border := MeshInstance3D.new()
-	west_border.name = "Stage1MatBorderW"
-	var w_plane := PlaneMesh.new()
-	w_plane.size = Vector2(6.40, 0.22)
-	var b_mat := StandardMaterial3D.new()
-	b_mat.albedo_texture = border_tex
-	b_mat.uv1_scale = Vector3(12.5, 1.0, 1.0)
-	b_mat.roughness = 0.90
-	b_mat.metallic = 0.0
-	b_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	west_border.mesh = w_plane
-	west_border.material_override = b_mat
-	west_border.position = Vector3(-3.71, 0.006, 0.20)
-	west_border.rotation.y = PI * 0.5
-	west_border.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(west_border)
-	var east_border := west_border.duplicate() as MeshInstance3D
-	east_border.name = "Stage1MatBorderE"
-	east_border.position = Vector3(3.71, 0.006, 0.20)
-	root.add_child(east_border)
-
-	# 3. Classic Cairo stone building facade at z = -3.5, x = -12..12, h = 12.0m
-	_build_stage1_cairo_facade(root, matte, metal)
-
-	# 4. Two dark iron street lantern posts at (-3.9, 0.0, -2.9) and (3.9, 0.0, -2.9)
-	_build_stage1_lantern_posts(root, matte, metal)
-
-	# 5. Hero wooden ful cart at (-0.9, 0.0, -1.4)
+	# 4. Hero wooden ful cart «عم حسن - فول وطعمية» in front of the alley
 	var cart_pos: Vector3 = layout.get("cart_pos", Vector3(-0.9, 0.0, -1.4))
 	_build_stage1_hero_cart(root, matte, metal, glass, cart_pos, assembly_tier)
 
-	# 6. Green-and-white striped cafe umbrella at (1.9, 0.0, -1.9)
-	_build_stage1_umbrella(matte, metal, Vector3(1.9, 0.0, -1.9), 1.0, 2.25)
+	# 5. Taameya fry cook standing behind the frying station
+	_build_stage1_cook(matte, layout.get("taameya_pos", Vector3(1.5, 0.0, -2.35)))
 
-	# 7. Small red Egyptian kilim carpet (1.45m x 1.05m) at (-0.9, 0.008, 1.2)
-	var kilim_tex: ImageTexture = _get_rug_tex("s1_kilim", C_RUG_RED, C_RUG_OCHRE, C_RUG_TEAL, C_RUG_CREAM)
-	_add_floor_quad(root, "Stage1KilimCarpet", Vector3(-0.9, 0.008, 1.2), Vector2(1.45, 1.05), kilim_tex, Vector2(1.0, 1.0))
-	for fi: int in range(9):
-		var fz: float = 1.2 - 0.44 + float(fi) * 0.11
-		matte.add_box_grounded(Vector3(0.05, 0.004, 0.03), C_RUG_CREAM, Transform3D(Basis.IDENTITY, Vector3(-0.9 - 0.75, 0.006, fz)))
-		matte.add_box_grounded(Vector3(0.05, 0.004, 0.03), C_RUG_CREAM, Transform3D(Basis.IDENTITY, Vector3(-0.9 + 0.75, 0.006, fz)))
+	# 6. Overhead Ramadan zina: triangular flags, warm string bulbs, hanging brass fanous
+	_build_stage1_zina(root, matte, metal)
 
-	# 8. Two round cream cafe tables with 3 stools each & ful bowls/plates on top
-	_build_stage1_tables_and_stools(matte, layout.get("tables", []))
+	# 7. Black-and-yellow tuk-tuk parked on the street at the right corner
+	_build_stage1_tuktuk(matte, metal, glass, Vector3(3.8, 0.0, 5.75), -1.95)
 
-	# 9. Wooden crate at (-3.1, 0.0, -2.2), potted plants at (3.2, 0.0, -2.4) & (-3.2, 0.0, 2.7), ginger cat at (0.9, 0.0, 0.4)
-	_build_stage1_crate(matte, Vector3(-3.1, 0.0, -2.2))
-	var planter_xforms: Array[Transform3D] = [
-		Transform3D(Basis.IDENTITY, Vector3(3.2, 0.0, -2.4)),
-		Transform3D(Basis.IDENTITY, Vector3(-3.2, 0.0, 2.7)),
+	# 8. Ginger cat sitting near the bakery bread counter
+	_build_stage1_ginger_cat(matte, Vector3(-1.72, 0.0, -2.05))
+
+
+static func _build_stage1_ground(root: Node3D, matte: LowPolyBuilder) -> void:
+	# Wide, deep grey square-tile cement sidewalk (x: -14..14, z: -3.5..4.2, ~1.0m tiles)
+	var pave_tex: ImageTexture = _get_pave_tex("s1_hara_pave", Color("#8E8981"), Color("#77726A"))
+	_add_floor_quad(root, "Stage1Sidewalk", Vector3(0.0, -0.002, 0.35), Vector2(28.0, 7.7), pave_tex, Vector2(3.5, 0.96))
+
+	# Raised curb with an alternating black-and-white painted face
+	matte.add_box_grounded(Vector3(28.0, 0.14, 0.30), Color("#B7B2A8"), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.135, 4.2)))
+	var seg_w: float = 0.62
+	var segs: int = int(28.0 / seg_w)
+	for i: int in range(segs):
+		var sx: float = -14.0 + seg_w * (float(i) + 0.5)
+		var paint: Color = Color("#E8E4DA") if (i % 2 == 0) else Color("#2B2B28")
+		matte.add_box_grounded(Vector3(seg_w + 0.006, 0.125, 0.05), paint, Transform3D(Basis.IDENTITY, Vector3(sx, -0.135, 4.38)))
+
+	# Asphalt street with centre dashes and a manhole cover
+	matte.add_box_grounded(Vector3(28.0, 0.04, 11.0), Color("#57534D"), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.175, 9.7)))
+	var dash_x: float = -12.0
+	while dash_x <= 12.0:
+		matte.add_box_grounded(Vector3(1.15, 0.012, 0.14), Color("#8C857A"), Transform3D(Basis.IDENTITY, Vector3(dash_x, -0.135, 7.9)))
+		dash_x += 2.30
+	matte.add_cylinder_grounded(0.30, 0.30, 0.02, 12, Color("#3E3B37"), Transform3D(Basis.IDENTITY, Vector3(1.6, -0.13, 6.6)))
+
+
+static func _build_stage1_hara_buildings(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
+	var face_z: float = -3.5
+	var depth: float = 3.6
+	var brick_tex: ImageTexture = _get_brick_tex("s1_hara_brick", C_HARA_BRICK, C_HARA_MORTAR)
+	var plaster_tex: ImageTexture = _get_plaster_tex("s1_hara_plaster", C_HARA_PLASTER, C_HARA_PLASTER_DARK, Color("#D6C6A8"))
+
+	# --- LEFT BUILDING (x -12.4..-0.9): open baladi bakery on the ground floor
+	var lb_x0: float = -12.4
+	var lb_x1: float = -0.9
+	var lb_w: float = lb_x1 - lb_x0
+	var lb_cx: float = (lb_x0 + lb_x1) * 0.5
+	var lb_cz: float = face_z - depth * 0.5
+	var lb_h: float = 10.5
+	var bk_x0: float = -3.75
+	var bk_x1: float = -1.35
+	var bk_h: float = 2.65
+	# Ground-floor weathered plaster piers either side of the bakery opening
+	matte.add_box_grounded(Vector3(bk_x0 - lb_x0, 3.1, depth), C_HARA_PLASTER, Transform3D(Basis.IDENTITY, Vector3((lb_x0 + bk_x0) * 0.5, 0.0, lb_cz)))
+	matte.add_box_grounded(Vector3(lb_x1 - bk_x1, 3.1, depth), C_HARA_PLASTER, Transform3D(Basis.IDENTITY, Vector3((bk_x1 + lb_x1) * 0.5, 0.0, lb_cz)))
+	# Upper exposed red-brick mass + plaster fascia band over the shopfront + concrete cornice
+	matte.add_box_grounded(Vector3(lb_w, lb_h - bk_h, depth), C_HARA_BRICK, Transform3D(Basis.IDENTITY, Vector3(lb_cx, bk_h, lb_cz)))
+	matte.add_box_grounded(Vector3(lb_w + 0.08, 0.50, depth + 0.08), C_HARA_PLASTER_DARK, Transform3D(Basis.IDENTITY, Vector3(lb_cx, bk_h, lb_cz)))
+	matte.add_box_grounded(Vector3(lb_w + 0.16, 0.24, depth + 0.16), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, Vector3(lb_cx, lb_h, lb_cz)))
+	_add_vertical_quad(root, "S1LBrick", Vector3(lb_cx, (3.15 + lb_h) * 0.5, face_z + 0.008), Vector2(lb_w, lb_h - 3.15), 0.0, brick_tex, Vector2(lb_w / 1.30, (lb_h - 3.15) / 1.30))
+	_add_vertical_quad(root, "S1LPlasterA", Vector3((lb_x0 + bk_x0) * 0.5, 1.55, face_z + 0.008), Vector2(bk_x0 - lb_x0, 3.1), 0.0, plaster_tex, Vector2((bk_x0 - lb_x0) / 2.2, 1.4))
+	_add_vertical_quad(root, "S1LPlasterB", Vector3((bk_x1 + lb_x1) * 0.5, 1.55, face_z + 0.008), Vector2(lb_x1 - bk_x1, 3.1), 0.0, plaster_tex, Vector2((lb_x1 - bk_x1) / 2.2, 1.4))
+	# Windows with closed green shish shutters, 1st-floor balconies, AC units
+	for wx: float in [-10.9, -8.7, -6.5, -4.3, -2.2]:
+		_add_hara_window(matte, Vector3(wx, 4.9, face_z + 0.02))
+		_add_hara_window(matte, Vector3(wx, 7.6, face_z + 0.02))
+	for bx: float in [-8.7, -4.3]:
+		_add_hara_balcony(matte, metal, Vector3(bx, 4.32, face_z + 0.02), 1.7)
+	for ax: float in [-10.9, -2.2]:
+		_add_hara_ac_unit(matte, Vector3(ax, 3.75, face_z + 0.16))
+
+	# --- RIGHT BUILDING (x 0.0..12.4): closed ironing shop on the ground floor
+	var rb_x0: float = 0.0
+	var rb_x1: float = 12.4
+	var rb_w: float = rb_x1 - rb_x0
+	var rb_cx: float = (rb_x0 + rb_x1) * 0.5
+	var rb_cz: float = face_z - depth * 0.5
+	var rb_h: float = 12.0
+	var mk_x0: float = 2.1
+	var mk_x1: float = 4.7
+	var mk_h: float = 2.6
+	matte.add_box_grounded(Vector3(mk_x0 - rb_x0, 3.2, depth), C_HARA_PLASTER, Transform3D(Basis.IDENTITY, Vector3((rb_x0 + mk_x0) * 0.5, 0.0, rb_cz)))
+	matte.add_box_grounded(Vector3(rb_x1 - mk_x1, 3.2, depth), C_HARA_PLASTER, Transform3D(Basis.IDENTITY, Vector3((mk_x1 + rb_x1) * 0.5, 0.0, rb_cz)))
+	matte.add_box_grounded(Vector3(rb_w, rb_h - mk_h, depth), C_HARA_BRICK, Transform3D(Basis.IDENTITY, Vector3(rb_cx, mk_h, rb_cz)))
+	matte.add_box_grounded(Vector3(rb_w + 0.08, 0.55, depth + 0.08), C_HARA_PLASTER_DARK, Transform3D(Basis.IDENTITY, Vector3(rb_cx, mk_h, rb_cz)))
+	matte.add_box_grounded(Vector3(rb_w + 0.16, 0.24, depth + 0.16), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, Vector3(rb_cx, rb_h, rb_cz)))
+	_add_vertical_quad(root, "S1RBrick", Vector3(rb_cx, (3.25 + rb_h) * 0.5, face_z + 0.008), Vector2(rb_w, rb_h - 3.25), 0.0, brick_tex, Vector2(rb_w / 1.30, (rb_h - 3.25) / 1.30))
+	_add_vertical_quad(root, "S1RPlasterA", Vector3((rb_x0 + mk_x0) * 0.5, 1.6, face_z + 0.008), Vector2(mk_x0 - rb_x0, 3.2), 0.0, plaster_tex, Vector2((mk_x0 - rb_x0) / 2.2, 1.45))
+	_add_vertical_quad(root, "S1RPlasterB", Vector3((mk_x1 + rb_x1) * 0.5, 1.6, face_z + 0.008), Vector2(rb_x1 - mk_x1, 3.2), 0.0, plaster_tex, Vector2((rb_x1 - mk_x1) / 2.2, 1.45))
+	for wx: float in [1.15, 3.4, 5.65, 7.9, 10.15, 11.6]:
+		for wy: float in [4.9, 7.6, 10.2]:
+			_add_hara_window(matte, Vector3(wx, wy, face_z + 0.02))
+	for bx: float in [3.4, 7.9]:
+		_add_hara_balcony(matte, metal, Vector3(bx, 4.32, face_z + 0.02), 1.7)
+	for ax: float in [1.15, 5.65, 10.15]:
+		_add_hara_ac_unit(matte, Vector3(ax, 3.85, face_z + 0.16))
+
+	# --- Narrow alley between the buildings, shopfronts, and the «صباح الفل» wall sign
+	_build_stage1_alley(matte, metal)
+	_build_stage1_bakery_shop(root, matte, metal)
+	_build_stage1_makwagi_shop(root, matte, metal)
+	_add_sabah_el_ful_sign(root, matte)
+
+
+static func _add_hara_window(matte: LowPolyBuilder, pos: Vector3) -> void:
+	# Rectangular window with concrete sill/lintel and closed green louvered shish shutters
+	var w: float = 0.92
+	var h: float = 1.10
+	matte.add_box_centered(Vector3(w + 0.24, 0.09, 0.12), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -h * 0.5 - 0.06, 0.02)))
+	matte.add_box_centered(Vector3(w + 0.24, 0.11, 0.12), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, h * 0.5 + 0.07, 0.02)))
+	matte.add_box_centered(Vector3(w, h, 0.05), Color("#232A2B"), Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.0, 0.01)))
+	for sd: float in [-1.0, 1.0]:
+		var sx: float = sd * w * 0.25
+		matte.add_box_centered(Vector3(w * 0.46, h + 0.04, 0.045), C_HARA_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx, 0.0, 0.05)))
+		for li: int in range(5):
+			var ly: float = lerpf(-h * 0.40, h * 0.40, float(li) / 4.0)
+			matte.add_box_centered(Vector3(w * 0.42, 0.04, 0.02), C_HARA_SHUTTER_DARK, Transform3D(Basis(Vector3.RIGHT, 0.4), pos + Vector3(sx, ly, 0.075)))
+
+
+static func _add_hara_balcony(matte: LowPolyBuilder, metal: LowPolyBuilder, pos: Vector3, width: float) -> void:
+	# Small concrete balcony slab with a black wrought-iron railing
+	var d: float = 0.62
+	matte.add_box_grounded(Vector3(width, 0.12, d), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.12, d * 0.5 - 0.02)))
+	for sd: float in [-1.0, 1.0]:
+		matte.add_box_centered(Vector3(0.12, 0.30, 0.30), C_HARA_CONCRETE, Transform3D(Basis(Vector3.RIGHT, 0.5), pos + Vector3(sd * width * 0.38, -0.32, 0.16)))
+	var rail_z: float = d - 0.06
+	metal.add_box_centered(Vector3(width, 0.045, 0.045), C_HARA_IRON, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.52, rail_z)))
+	metal.add_box_centered(Vector3(width, 0.035, 0.035), C_HARA_IRON, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.28, rail_z)))
+	for sd: float in [-1.0, 1.0]:
+		metal.add_box_centered(Vector3(0.045, 0.56, d), C_HARA_IRON, Transform3D(Basis.IDENTITY, pos + Vector3(sd * (width * 0.5 - 0.02), 0.26, d * 0.5 - 0.03)))
+	var posts: int = int(width / 0.24)
+	for p_i: int in range(posts + 1):
+		var p_x: float = lerpf(-width * 0.48, width * 0.48, float(p_i) / float(posts))
+		metal.add_box_centered(Vector3(0.028, 0.52, 0.028), C_HARA_IRON, Transform3D(Basis.IDENTITY, pos + Vector3(p_x, 0.27, rail_z)))
+
+
+static func _add_hara_ac_unit(matte: LowPolyBuilder, pos: Vector3) -> void:
+	# White wall-mounted air conditioner with a grill and bracket
+	matte.add_box_centered(Vector3(0.52, 0.36, 0.26), Color("#D9D7D0"), Transform3D(Basis.IDENTITY, pos))
+	matte.add_box_centered(Vector3(0.54, 0.30, 0.05), Color("#B9B7B0"), Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.0, 0.12)))
+	for gi: int in range(4):
+		matte.add_box_centered(Vector3(0.46, 0.022, 0.02), Color("#8F8D86"), Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.10 + float(gi) * 0.07, 0.15)))
+	matte.add_box_centered(Vector3(0.05, 0.16, 0.05), C_HARA_IRON, Transform3D(Basis.IDENTITY, pos + Vector3(-0.18, -0.26, -0.05)))
+
+
+static func _build_stage1_alley(matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
+	# Dark passage floor, back wall with a rusty door, satellite dish, small lit window
+	matte.add_box_grounded(Vector3(0.94, 0.015, 3.9), Color("#6B655C"), Transform3D(Basis.IDENTITY, Vector3(-0.45, -0.02, -5.45)))
+	matte.add_box_grounded(Vector3(1.1, 9.5, 0.25), Color("#8A7A64"), Transform3D(Basis.IDENTITY, Vector3(-0.45, 0.0, -7.4)))
+	matte.add_box_grounded(Vector3(0.55, 1.75, 0.06), Color("#4E5A52"), Transform3D(Basis.IDENTITY, Vector3(-0.45, 0.0, -7.26)))
+	metal.add_box_centered(Vector3(0.64, 0.08, 0.10), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, Vector3(-0.45, 1.82, -7.26)))
+	_add_sat_dish(matte, Vector3(-0.82, 4.7, -5.1))
+	matte.add_box_centered(Vector3(0.06, 0.72, 0.52), Color("#5C4F42"), Transform3D(Basis.IDENTITY, Vector3(-0.87, 6.1, -4.5)))
+	matte.add_box_centered(Vector3(0.03, 0.56, 0.38), Color("#E8B060"), Transform3D(Basis.IDENTITY, Vector3(-0.86, 6.1, -4.5)))
+	metal.add_tube_quadratic(Vector3(-0.88, 5.4, -4.2), Vector3(-0.45, 5.0, -5.2), Vector3(-0.02, 5.35, -4.4), 6, 0.01, 4, C_HARA_IRON)
+
+
+static func _add_sat_dish(matte: LowPolyBuilder, pos: Vector3) -> void:
+	# Grey satellite dish on the alley wall, tilted up and out over the passage
+	var grey := Color("#B9B7B1")
+	var tilt := Basis(Vector3.BACK, 1.2)
+	var axis: Vector3 = (tilt * Vector3.UP).normalized()
+	var prof: Array[Vector2] = [
+		Vector2(0.0, 0.02),
+		Vector2(0.30, 0.0),
+		Vector2(0.27, 0.09),
+		Vector2(0.12, 0.15),
+		Vector2(0.0, 0.16),
 	]
-	_spawn_multimesh(root, "MM_Stage1Planters", _build_planter_mesh(), planter_xforms, mat_matte, true)
-	_build_stage1_ginger_cat(matte, Vector3(0.9, 0.0, 0.4))
+	matte.add_lathe(prof, 10, grey, Transform3D(tilt, pos))
+	matte.add_box_centered(Vector3(0.05, 0.05, 0.05), C_HARA_IRON, Transform3D(Basis.IDENTITY, pos + Vector3(0.05, -0.12, 0.0)))
+	matte.add_box_centered(Vector3(0.26, 0.025, 0.025), C_HARA_IRON, Transform3D(tilt, pos + axis * 0.17))
+	matte.add_sphere(0.035, 5, 4, C_HARA_IRON, Vector3.ONE, Transform3D(Basis.IDENTITY, pos + axis * 0.30))
 
 
-static func _build_stage1_cairo_facade(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
-	var facade_w: float = 24.0
-	var facade_h: float = 12.0
-	var facade_d: float = 3.6
-	var front_z: float = -3.5
-	var center_z: float = front_z - facade_d * 0.5
+static func _build_stage1_bakery_shop(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
+	# OPEN baladi bakery «فرن الحاج سيد»: warm interior with a glowing brick oven and
+	# flour sacks, raised blue rolling shutter, and the sign on the fascia band.
+	var x0: float = -3.75
+	var x1: float = -1.35
+	var cx: float = (x0 + x1) * 0.5
+	var w: float = x1 - x0
+	var open_h: float = 2.65
+	var face_z: float = -3.5
+	var back_z: float = -4.95
+	var mid_z: float = (face_z + back_z) * 0.5
 
-	# Ashlar limestone wall + dark plinth + horizontal string courses at y = 3.3 and y = 6.1
-	matte.add_box_grounded(Vector3(facade_w, facade_h, facade_d), C_STONE, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, center_z)))
-	matte.add_box_grounded(Vector3(facade_w + 0.12, 0.52, facade_d + 0.08), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, center_z)))
-	for sc_y: float in [3.3, 6.1]:
-		matte.add_box_grounded(Vector3(facade_w + 0.14, 0.15, facade_d + 0.14), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(0.0, sc_y, center_z)))
-		matte.add_box_grounded(Vector3(facade_w + 0.10, 0.07, facade_d + 0.10), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(0.0, sc_y - 0.07, center_z)))
+	# Warm dark interior shell (1.45m deep)
+	matte.add_box_grounded(Vector3(w - 0.08, 0.02, back_z - face_z + 0.05), Color("#5A5048"), Transform3D(Basis.IDENTITY, Vector3(cx, -0.02, mid_z)))
+	matte.add_box_grounded(Vector3(w, open_h, 0.10), C_HARA_INTERIOR, Transform3D(Basis.IDENTITY, Vector3(cx, 0.0, back_z)))
+	for sx: float in [x0 + 0.05, x1 - 0.05]:
+		matte.add_box_grounded(Vector3(0.10, open_h, back_z - face_z), C_HARA_INTERIOR, Transform3D(Basis.IDENTITY, Vector3(sx, 0.0, mid_z)))
+	matte.add_box_grounded(Vector3(w, 0.10, back_z - face_z + 0.05), Color("#4A4038"), Transform3D(Basis.IDENTITY, Vector3(cx, open_h, mid_z)))
 
-	# Ashlar stone block texture overlay on the front face
-	var stone_tex: ImageTexture = _get_stone_tex("s1_facade_stone", C_STONE, C_STONE_LIGHT, C_STONE_DARK)
-	_add_vertical_quad(root, "Stage1FacadeStone", Vector3(0.0, facade_h * 0.5, front_z + 0.008), Vector2(facade_w, facade_h), 0.0, stone_tex, Vector2(8.0, 4.0))
+	# Glowing brick oven at the back-left with a warm fire opening
+	var oven_pos := Vector3(x0 + 0.72, 0.0, back_z + 0.42)
+	matte.add_box_grounded(Vector3(1.2, 1.0, 0.8), Color("#8A4A38"), Transform3D(Basis.IDENTITY, oven_pos))
+	matte.add_box_grounded(Vector3(1.3, 0.10, 0.9), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, oven_pos + Vector3(0.0, 1.0, 0.0)))
+	matte.add_box_grounded(Vector3(0.24, 1.5, 0.24), Color("#8A4A38"), Transform3D(Basis.IDENTITY, oven_pos + Vector3(-0.25, 1.1, -0.1)))
+	matte.add_box_centered(Vector3(0.62, 0.52, 0.10), Color("#3A2A22"), Transform3D(Basis.IDENTITY, oven_pos + Vector3(0.0, 0.48, 0.41)))
+	_add_emissive_box(root, "S1OvenFire", Vector3(0.5, 0.38, 0.06), oven_pos + Vector3(0.0, 0.44, 0.44), Color("#FF8C3A"), 2.2)
+	_add_omni_light(root, "S1OvenLight", oven_pos + Vector3(0.0, 0.8, 0.75), Color(1.0, 0.62, 0.28), 1.5, 4.5)
+	var fire_halos: Array[Transform3D] = [Transform3D(Basis.IDENTITY, oven_pos + Vector3(0.0, 0.5, 0.5))]
+	_add_glow_halos(root, "MM_S1OvenHalo", fire_halos, 1.1, Color(1.0, 0.62, 0.30, 0.42))
 
-	# Vertical pilasters
-	for px: float in [-9.6, -4.8, 0.0, 4.8, 9.6]:
-		matte.add_box_grounded(Vector3(0.36, facade_h, 0.12), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(px, 0.0, front_z + 0.04)))
-		matte.add_box_grounded(Vector3(0.42, 0.22, 0.16), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(px, 3.08, front_z + 0.05)))
-		matte.add_box_grounded(Vector3(0.42, 0.22, 0.16), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(px, 5.88, front_z + 0.05)))
+	# White flour sacks stacked at the back-right
+	_add_burlap_sack(matte, Vector3(x1 - 0.42, 0.0, back_z + 0.38), Color("#E2D8C2"))
+	_add_burlap_sack(matte, Vector3(x1 - 0.42, 0.0, back_z + 0.74), Color("#D8CCB2"))
+	_add_burlap_sack(matte, Vector3(x1 - 0.42, 0.42, back_z + 0.56), Color("#E2D8C2"))
 
-	# Ground floor: 2 recessed arched windows with green shutters (sill y = 0.55)
-	for wx: float in [-3.2, 3.2]:
-		_add_stage1_cairo_window(matte, Vector3(wx, 0.55 + 0.65, front_z + 0.02))
+	# Wall shelf with stacked baladi bread behind the counter
+	_add_wall_shelf(matte, Vector3(cx + 0.25, 1.72, back_z + 0.10), Vector2(1.0, 0.24), 0.0)
+	for bi: int in range(3):
+		matte.add_cylinder_grounded(0.11, 0.11, 0.035, 8, C_BREAD, Transform3D(Basis.IDENTITY, Vector3(cx - 0.05 + float(bi) * 0.3, 1.76, back_z + 0.10)))
 
-	# 1st floor: full-width stone balcony (w = 8.4m, x = -0.1, y = 3.62) + wrought-iron railing
-	var bal_w: float = 8.4
-	var bal_x: float = -0.1
-	var bal_y: float = 3.62
-	var bal_d: float = 0.78
-	var bal_z: float = front_z + bal_d * 0.5
-	matte.add_box_grounded(Vector3(bal_w, 0.14, bal_d), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(bal_x, bal_y, bal_z)))
-	matte.add_box_grounded(Vector3(bal_w + 0.06, 0.06, bal_d + 0.04), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, Vector3(bal_x, bal_y + 0.10, bal_z)))
-	for ci: int in range(6):
-		var cx: float = lerpf(bal_x - bal_w * 0.45, bal_x + bal_w * 0.45, float(ci) / 5.0)
-		matte.add_box_grounded(Vector3(0.18, 0.24, 0.58), C_STONE_DARK, Transform3D(Basis.IDENTITY, Vector3(cx, bal_y - 0.24, front_z + 0.28)))
+	# Raised blue rolling shutter: roll, short slat curtain, and steel guide rails
+	metal.add_cylinder_centered(0.15, 0.15, w - 0.06, 10, C_HARA_BLUE, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(cx, open_h - 0.06, face_z - 0.03)))
+	metal.add_box_centered(Vector3(w - 0.1, 0.34, 0.055), C_HARA_BLUE, Transform3D(Basis.IDENTITY, Vector3(cx, open_h - 0.28, face_z - 0.02)))
+	for li: int in range(3):
+		metal.add_box_centered(Vector3(w - 0.14, 0.02, 0.02), Color("#32597A"), Transform3D(Basis.IDENTITY, Vector3(cx, open_h - 0.20 - float(li) * 0.09, face_z + 0.005)))
+	for sx: float in [x0 + 0.035, x1 - 0.035]:
+		metal.add_box_grounded(Vector3(0.07, open_h, 0.07), Color("#6E7276"), Transform3D(Basis.IDENTITY, Vector3(sx, 0.0, face_z + 0.03)))
 
-	var rail_z: float = front_z + bal_d - 0.04
-	metal.add_box_grounded(Vector3(bal_w, 0.05, 0.05), C_IRON, Transform3D(Basis.IDENTITY, Vector3(bal_x, bal_y + 0.74, rail_z)))
-	metal.add_box_grounded(Vector3(bal_w, 0.04, 0.04), C_IRON, Transform3D(Basis.IDENTITY, Vector3(bal_x, bal_y + 0.58, rail_z)))
-	metal.add_box_grounded(Vector3(bal_w, 0.04, 0.04), C_IRON, Transform3D(Basis.IDENTITY, Vector3(bal_x, bal_y + 0.16, rail_z)))
+	# Wooden sign «فرن الحاج سيد» on the fascia band above the opening
+	_add_sign_plaque(root, matte, matte, Vector3(cx, 2.92, face_z + 0.15), Vector2(2.15, 0.42), "فرن الحاج سيد", "", 42, 0, C_SIGN_CREAM, C_WOOD_DARK, Color("#3A2A1C"))
+
+
+static func _build_stage1_makwagi_shop(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
+	# CLOSED ironing shop «مكوجي الأمانة»: green rolling shutter, sign, striped awning
+	var x0: float = 2.1
+	var x1: float = 4.7
+	var cx: float = (x0 + x1) * 0.5
+	var w: float = x1 - x0
+	var h: float = 2.6
+	var face_z: float = -3.5
+
+	# Dark shallow recess behind the closed shutter
+	matte.add_box_grounded(Vector3(w - 0.1, 0.02, 0.5), Color("#4A443E"), Transform3D(Basis.IDENTITY, Vector3(cx, -0.02, face_z - 0.28)))
+	matte.add_box_grounded(Vector3(w, h, 0.08), Color("#5C5248"), Transform3D(Basis.IDENTITY, Vector3(cx, 0.0, face_z - 0.5)))
+
+	# Closed green rolling shutter with horizontal slat shadows + guide rails + roll
+	metal.add_box_grounded(Vector3(w - 0.12, h - 0.14, 0.07), C_HARA_GREEN, Transform3D(Basis.IDENTITY, Vector3(cx, 0.04, face_z - 0.03)))
+	var slats: int = 15
+	for li: int in range(slats):
+		var ly: float = 0.14 + float(li) * ((h - 0.30) / float(slats - 1))
+		metal.add_box_grounded(Vector3(w - 0.18, 0.026, 0.02), Color("#33584A"), Transform3D(Basis.IDENTITY, Vector3(cx, ly, face_z + 0.01)))
+	for sx: float in [x0 + 0.04, x1 - 0.04]:
+		metal.add_box_grounded(Vector3(0.07, h, 0.07), Color("#6E7276"), Transform3D(Basis.IDENTITY, Vector3(sx, 0.0, face_z + 0.03)))
+	metal.add_cylinder_centered(0.12, 0.12, w - 0.06, 10, C_HARA_GREEN, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(cx, h - 0.05, face_z - 0.03)))
+
+	# Wooden sign «مكوجي الأمانة» on the fascia band
+	_add_sign_plaque(root, matte, matte, Vector3(cx, 2.86, face_z + 0.15), Vector2(2.3, 0.42), "مكوجي الأمانة", "", 42, 0, C_SIGN_CREAM, C_WOOD_DARK, Color("#3A2A1C"))
+
+	# Small green-and-white striped awning over the doorway
+	var awn_w: float = w + 0.35
+	var stripes: int = 8
+	var sw: float = awn_w / float(stripes)
+	var awn_tilt := Basis(Vector3.RIGHT, 0.20)
+	var awn_origin := Vector3(cx, 2.42, face_z + 0.33)
+	for i: int in range(stripes):
+		var sx: float = -awn_w * 0.5 + sw * (float(i) + 0.5)
+		var scol: Color = C_HARA_GREEN if (i % 2 == 0) else C_AWN_CREAM
+		matte.add_box_centered(Vector3(sw + 0.004, 0.04, 0.85), scol, Transform3D(awn_tilt, awn_origin + Vector3(sx, 0.0, 0.0)))
+		matte.add_box_centered(Vector3(sw + 0.004, 0.13, 0.035), scol, Transform3D(Basis.IDENTITY, awn_origin + awn_tilt * Vector3(sx, -0.02, 0.44)))
+
+
+static func _add_sabah_el_ful_sign(root: Node3D, matte: LowPolyBuilder) -> void:
+	# Vertical wall sign «صباح الفل» with a small pink flower, on the pier between
+	# the bakery and the alley
+	var pos := Vector3(-1.12, 1.80, -3.36)
+	matte.add_box_centered(Vector3(0.46, 1.32, 0.05), C_WOOD_DARK, Transform3D(Basis.IDENTITY, pos))
+	matte.add_box_centered(Vector3(0.38, 1.24, 0.056), Color("#EADFC6"), Transform3D(Basis.IDENTITY, pos))
+	var title_font: Font = load(FONT_TITLE_PATH) if ResourceLoader.exists(FONT_TITLE_PATH) else null
+	var lbl := Label3D.new()
+	lbl.text = "صباح\nالفل"
+	lbl.font = title_font
+	lbl.font_size = 30
+	lbl.pixel_size = 0.0038
+	lbl.modulate = Color("#2F4F45")
+	lbl.outline_size = 0
+	lbl.shaded = false
+	lbl.double_sided = false
+	lbl.text_direction = TextServer.DIRECTION_RTL
+	lbl.position = pos + Vector3(0.0, 0.24, 0.036)
+	root.add_child(lbl)
+	var fpos := pos + Vector3(0.0, -0.42, 0.045)
+	for pi: int in range(5):
+		var a: float = TAU * float(pi) / 5.0
+		matte.add_sphere(0.036, 5, 4, Color("#D88AA8"), Vector3.ONE, Transform3D(Basis.IDENTITY, fpos + Vector3(cos(a) * 0.052, sin(a) * 0.052, 0.0)))
+	matte.add_sphere(0.026, 5, 4, Color("#E8C93A"), Vector3.ONE, Transform3D(Basis.IDENTITY, fpos))
+
+
+static func _build_stage1_streetlamp(matte: LowPolyBuilder, metal: LowPolyBuilder, pos: Vector3) -> void:
+	# Grey concrete streetlamp on the right sidewalk edge, arm reaching over the street
+	matte.add_box_grounded(Vector3(0.42, 0.5, 0.42), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, pos))
+	matte.add_cylinder_grounded(0.10, 0.13, 3.9, 10, C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.45, 0.0)))
+	matte.add_cylinder_grounded(0.085, 0.09, 0.5, 8, C_HARA_CONCRETE, Transform3D(Basis(Vector3.RIGHT, -0.18), pos + Vector3(-0.10, 4.55, 0.0)))
+	metal.add_box_centered(Vector3(0.85, 0.09, 0.11), C_HARA_CONCRETE, Transform3D(Basis.IDENTITY, pos + Vector3(-0.48, 4.82, 0.0)))
+	metal.add_box_centered(Vector3(0.55, 0.13, 0.26), Color("#8F8D88"), Transform3D(Basis.IDENTITY, pos + Vector3(-0.88, 4.72, 0.0)))
+	metal.add_box_centered(Vector3(0.5, 0.03, 0.22), Color("#D8CFB8"), Transform3D(Basis.IDENTITY, pos + Vector3(-0.88, 4.64, 0.0)))
+
+
+static func _build_stage1_cook(matte: LowPolyBuilder, station_pos: Vector3) -> void:
+	# Taameya fry cook (white shirt, black apron, white taqiyah) behind the frying station
+	var pos := station_pos + Vector3(0.0, 0.0, -0.72)
+	var xf := Transform3D(Basis.IDENTITY, pos)
+	var skin := Color("#C89468")
+	for lx: float in [-0.10, 0.10]:
+		matte.add_box_grounded(Vector3(0.15, 0.78, 0.17), Color("#3A3F45"), xf * Transform3D(Basis.IDENTITY, Vector3(lx, 0.0, 0.0)))
+	matte.add_box_grounded(Vector3(0.46, 0.58, 0.28), Color("#E8E2D4"), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.78, 0.0)))
+	matte.add_box_grounded(Vector3(0.38, 0.72, 0.045), Color("#26241F"), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.42, 0.15)))
+	matte.add_box_centered(Vector3(0.10, 0.42, 0.10), Color("#E8E2D4"), xf * Transform3D(Basis(Vector3.RIGHT, -0.95), Vector3(-0.28, 1.28, 0.10)))
+	matte.add_box_centered(Vector3(0.10, 0.40, 0.10), Color("#E8E2D4"), xf * Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0.28, 1.22, 0.02)))
+	matte.add_sphere(0.125, 8, 6, skin, Vector3.ONE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.52, 0.0)))
+	matte.add_cylinder_grounded(0.095, 0.105, 0.07, 8, Color("#F2EFE8"), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.62, 0.0)))
+
+
+static func _build_stage1_zina(root: Node3D, matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
+	# Ramadan zina strung across the street: colorful triangular flags on two strands,
+	# warm string bulbs, and one hanging brass fanous in the middle
+	var flag_cols: Array[Color] = [Color("#C8402F"), Color("#E0B23A"), Color("#3E6C86"), Color("#3E8C55")]
+	var bulb_xforms: Array[Transform3D] = []
+
+	var a0 := Vector3(-5.3, 4.85, -3.2)
+	var a2 := Vector3(5.3, 4.62, -3.2)
+	var a1 := (a0 + a2) * 0.5 + Vector3(0.0, -0.8, 0.0)
+	metal.add_tube_quadratic(a0, a1, a2, 10, 0.012, 4, C_HARA_IRON)
+	_add_zina_flags(matte, a0, a1, a2, 13, flag_cols)
+	for bi: int in range(9):
+		var t: float = (float(bi) + 0.5) / 9.0
+		bulb_xforms.append(Transform3D(Basis.IDENTITY, _bezier3(a0, a1, a2, t) + Vector3(0.0, -0.09, 0.0)))
+
+	var b0 := Vector3(-5.5, 5.35, -1.35)
+	var b2 := Vector3(5.5, 5.1, -1.35)
+	var b1 := (b0 + b2) * 0.5 + Vector3(0.0, -1.0, 0.0)
+	metal.add_tube_quadratic(b0, b1, b2, 12, 0.012, 4, C_HARA_IRON)
+	_add_zina_flags(matte, b0, b1, b2, 15, flag_cols)
+	for bi: int in range(11):
+		var t: float = (float(bi) + 0.5) / 11.0
+		bulb_xforms.append(Transform3D(Basis.IDENTITY, _bezier3(b0, b1, b2, t) + Vector3(0.0, -0.09, 0.0)))
+
+	for hp: Vector3 in [a0, a2, b0, b2]:
+		metal.add_box_centered(Vector3(0.07, 0.07, 0.07), C_HARA_IRON, Transform3D(Basis.IDENTITY, hp))
+
+	# Hanging brass fanous in the middle of strand A
+	var hang := _bezier3(a0, a1, a2, 0.5)
+	var f_base := hang + Vector3(0.0, -0.78, 0.0)
+	metal.add_tube_quadratic(hang, (hang + f_base) * 0.5 + Vector3(0.0, 0.05, 0.0), f_base + Vector3(0.0, 0.30, 0.0), 3, 0.012, 4, C_BRASS_DARK)
+	metal.add_cone_centered(0.17, 0.12, 6, C_BRASS_DARK, Transform3D(Basis.IDENTITY, f_base + Vector3(0.0, 0.36, 0.0)))
+	metal.add_cylinder_grounded(0.145, 0.165, 0.30, 6, C_BRASS, Transform3D(Basis.IDENTITY, f_base + Vector3(0.0, 0.06, 0.0)))
+	metal.add_cylinder_grounded(0.175, 0.175, 0.035, 6, C_BRASS_DARK, Transform3D(Basis.IDENTITY, f_base))
+	metal.add_cone_centered(0.055, 0.09, 4, C_BRASS, Transform3D(Basis.IDENTITY, f_base + Vector3(0.0, -0.07, 0.0)))
+	_add_emissive_cylinder(root, "S1FanousGlow", 0.115, 0.24, f_base + Vector3(0.0, 0.21, 0.0), Color("#FFC97A"), 2.4)
+	_add_omni_light(root, "S1FanousLight", f_base + Vector3(0.0, 0.2, 0.0), Color(1.0, 0.78, 0.45), 1.1, 5.5)
+	bulb_xforms.append(Transform3D(Basis.IDENTITY, f_base + Vector3(0.0, 0.2, 0.0)))
+
+	# Bulbs batched into one emissive MultiMesh + soft additive halos
+	var bulb_mat := StandardMaterial3D.new()
+	bulb_mat.albedo_color = Color("#FFD9A0")
+	bulb_mat.emission_enabled = true
+	bulb_mat.emission = Color("#FFC97A")
+	bulb_mat.emission_energy_multiplier = 2.0
+	bulb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spawn_multimesh(root, "MM_Stage1ZinaBulbs", _build_zina_bulb_mesh(), bulb_xforms, bulb_mat, false)
+	_add_glow_halos(root, "MM_S1ZinaHalos", bulb_xforms, 0.34, Color(1.0, 0.82, 0.52, 0.34))
+	_add_omni_light(root, "S1BulbsLight", _bezier3(b0, b1, b2, 0.5) + Vector3(0.0, -0.3, 0.0), Color(1.0, 0.72, 0.42), 0.7, 7.0)
+
+
+static func _add_zina_flags(matte: LowPolyBuilder, p0: Vector3, p1: Vector3, p2: Vector3, count: int, cols: Array[Color]) -> void:
+	for i: int in range(count):
+		var t: float = (float(i) + 0.5) / float(count)
+		var top := _bezier3(p0, p1, p2, t)
+		var col: Color = cols[i % cols.size()]
+		matte.add_tri_double(top + Vector3(-0.14, 0.0, 0.0), top + Vector3(0.14, 0.0, 0.0), top + Vector3(0.0, -0.32, 0.0), col)
+
+
+static func _build_zina_bulb_mesh() -> ArrayMesh:
+	var b := LowPolyBuilder.new()
+	b.add_sphere(0.05, 6, 4, Color.WHITE, Vector3.ONE, Transform3D.IDENTITY)
+	return b.commit()
+
+
+static func _build_stage1_tuktuk(matte: LowPolyBuilder, metal: LowPolyBuilder, glass: LowPolyBuilder, pos: Vector3, yaw: float) -> void:
+	# Black-and-yellow tuk-tuk parked on the street at the right corner
+	var xf := Transform3D(Basis(Vector3.UP, yaw), pos)
+	var black := Color("#23211F")
+	var yellow := Color("#E8B830")
+	matte.add_box_grounded(Vector3(0.95, 0.16, 2.05), black, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.22, 0.0)))
+	matte.add_box_grounded(Vector3(0.8, 0.30, 0.75), black, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.42, -0.55)))
+	matte.add_box_centered(Vector3(0.8, 0.35, 0.10), black, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.75, -0.9)))
+	matte.add_box_grounded(Vector3(0.85, 0.42, 0.6), yellow, xf * Transform3D(Basis(Vector3.RIGHT, -0.08), Vector3(0.0, 0.5, 0.72)))
+	matte.add_box_grounded(Vector3(0.6, 0.30, 0.28), yellow, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.42, 1.0)))
+	glass.add_box_centered(Vector3(0.78, 0.5, 0.05), Color(0.75, 0.85, 0.88, 0.4), xf * Transform3D(Basis(Vector3.RIGHT, -0.22), Vector3(0.0, 1.05, 0.52)))
+	matte.add_box_centered(Vector3(0.98, 0.07, 1.85), black, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.62, -0.15)))
+	matte.add_box_centered(Vector3(1.0, 0.05, 0.3), yellow, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.66, 0.62)))
+	for px: float in [-0.42, 0.42]:
+		for pz: float in [0.45, -0.75]:
+			matte.add_box_centered(Vector3(0.05, 0.55, 0.05), black, xf * Transform3D(Basis.IDENTITY, Vector3(px, 1.32, pz)))
+	metal.add_box_centered(Vector3(0.55, 0.04, 0.04), C_HARA_IRON, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.02, 0.78)))
+	matte.add_sphere(0.07, 6, 4, Color("#F2E3B0"), Vector3.ONE, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.72, 1.12)))
+	# Wheels: torus tyres (axle along local X) + hubs + yellow rear fenders
+	var wheel_torus_basis := Basis(Vector3.UP, PI * 0.5)
+	var wheel_hub_basis := Basis(Vector3.BACK, PI * 0.5)
+	metal.add_torus(0.24, 0.055, 6, 12, TAU, black, xf * Transform3D(wheel_torus_basis, Vector3(0.0, 0.26, 0.92)))
+	metal.add_cylinder_centered(0.07, 0.07, 0.1, 8, Color("#8F8D88"), xf * Transform3D(wheel_hub_basis, Vector3(0.0, 0.26, 0.92)))
 	for sd: float in [-1.0, 1.0]:
-		var end_x: float = bal_x + sd * (bal_w * 0.5 - 0.03)
-		metal.add_box_grounded(Vector3(0.05, 0.05, bal_d), C_IRON, Transform3D(Basis.IDENTITY, Vector3(end_x, bal_y + 0.74, bal_z)))
-		metal.add_box_grounded(Vector3(0.04, 0.04, bal_d), C_IRON, Transform3D(Basis.IDENTITY, Vector3(end_x, bal_y + 0.16, bal_z)))
-	var post_n: int = 24
-	for p_i: int in range(post_n + 1):
-		var p_x: float = lerpf(bal_x - bal_w * 0.49, bal_x + bal_w * 0.49, float(p_i) / float(post_n))
-		metal.add_box_grounded(Vector3(0.03, 0.64, 0.03), C_IRON, Transform3D(Basis.IDENTITY, Vector3(p_x, bal_y + 0.12, rail_z)))
-		if p_i < post_n:
-			var next_px: float = lerpf(bal_x - bal_w * 0.49, bal_x + bal_w * 0.49, float(p_i + 1) / float(post_n))
-			metal.add_torus(0.085, 0.015, 5, 8, TAU, C_IRON, Transform3D(Basis.IDENTITY, Vector3((p_x + next_px) * 0.5, bal_y + 0.40, rail_z)))
-
-	# 1st floor (sill y = 3.9) & 2nd floor (sill y = 6.7): 4 arched windows with green shutters
-	for row_y: float in [3.9 + 0.65, 6.7 + 0.65]:
-		for wx: float in [-3.6, -1.2, 1.2, 3.6]:
-			_add_stage1_cairo_window(matte, Vector3(wx, row_y, front_z + 0.02))
+		var wpos := Vector3(sd * 0.52, 0.28, -0.68)
+		metal.add_torus(0.26, 0.06, 6, 12, TAU, black, xf * Transform3D(wheel_torus_basis, wpos))
+		metal.add_cylinder_centered(0.08, 0.08, 0.1, 8, Color("#8F8D88"), xf * Transform3D(wheel_hub_basis, wpos))
+		matte.add_box_centered(Vector3(0.1, 0.09, 0.62), yellow, xf * Transform3D(Basis(Vector3.RIGHT, 0.25), wpos + Vector3(0.0, 0.3, 0.0)))
 
 
-static func _add_stage1_cairo_window(matte: LowPolyBuilder, pos: Vector3) -> void:
-	var arch_y: float = 0.46
-	var arch_r: float = 0.44
-	# Stone sill, recessed jambs, arched surround & keystone
-	matte.add_box_centered(Vector3(1.18, 0.11, 0.15), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.66, 0.04)))
-	matte.add_box_centered(Vector3(0.12, 1.08, 0.10), C_STONE_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(-0.50, -0.09, 0.02)))
-	matte.add_box_centered(Vector3(0.12, 1.08, 0.10), C_STONE_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.50, -0.09, 0.02)))
-	matte.add_torus(arch_r + 0.06, 0.065, 8, 14, PI, C_STONE_DARK, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, arch_y, 0.02)))
-	matte.add_box_centered(Vector3(0.15, 0.19, 0.12), C_STONE_LIGHT, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, arch_y + arch_r + 0.06, 0.04)))
-
-	# Dark recessed glass pane (rectangular + upper arch)
-	var win_dark := Color("#1D2426")
-	matte.add_box_centered(Vector3(0.88, 1.06, 0.04), win_dark, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.08, 0.03)))
-	matte.add_cylinder_centered(arch_r, arch_r, 0.04, 14, win_dark, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), pos + Vector3(0.0, arch_y, 0.03)))
-
-	# Cream mullions
-	matte.add_box_centered(Vector3(0.04, 1.44, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.10, 0.045)))
-	matte.add_box_centered(Vector3(0.88, 0.04, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 0.44, 0.045)))
-	matte.add_box_centered(Vector3(0.88, 0.036, 0.05), C_AWN_CREAM, Transform3D(Basis.IDENTITY, pos + Vector3(0.0, -0.08, 0.045)))
-
-	# Open louvered green shutters (#4D6B57) flanking the window
-	for sd: float in [-1.0, 1.0]:
-		var sx: float = sd * 0.67
-		matte.add_box_centered(Vector3(0.05, 1.18, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx - 0.14, -0.03, 0.06)))
-		matte.add_box_centered(Vector3(0.05, 1.18, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx + 0.14, -0.03, 0.06)))
-		matte.add_box_centered(Vector3(0.33, 0.06, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx, 0.53, 0.06)))
-		matte.add_box_centered(Vector3(0.33, 0.06, 0.07), C_SHUTTER, Transform3D(Basis.IDENTITY, pos + Vector3(sx, -0.59, 0.06)))
-		for sl_i: int in range(7):
-			var sy: float = lerpf(-0.45, 0.41, float(sl_i) / 6.0)
-			matte.add_box_centered(Vector3(0.25, 0.036, 0.05), C_SHUTTER, Transform3D(Basis(Vector3.RIGHT, 0.35), pos + Vector3(sx, sy, 0.06)))
+static func _add_emissive_box(root: Node3D, node_name: String, size: Vector3, pos: Vector3, col: Color, energy: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var bm := BoxMesh.new()
+	bm.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = energy
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 
 
-static func _build_stage1_lantern_posts(root: Node3D, _matte: LowPolyBuilder, metal: LowPolyBuilder) -> void:
-	var posts: Array[Vector3] = [Vector3(-3.9, 0.0, -2.9), Vector3(3.9, 0.0, -2.9)]
-	var glass_xforms: Array[Transform3D] = []
-	var halo_xforms: Array[Transform3D] = []
-	for lp: Vector3 in posts:
-		metal.add_cylinder_grounded(0.11, 0.15, 0.16, 8, C_IRON, Transform3D(Basis.IDENTITY, lp))
-		metal.add_cylinder_grounded(0.045, 0.065, 1.48, 8, C_IRON, Transform3D(Basis.IDENTITY, lp + Vector3(0.0, 0.16, 0.0)))
-		metal.add_box_centered(Vector3(0.22, 0.045, 0.22), C_IRON, Transform3D(Basis.IDENTITY, lp + Vector3(0.0, 1.66, 0.0)))
-		metal.add_cone_centered(0.14, 0.12, 6, C_IRON, Transform3D(Basis.IDENTITY, lp + Vector3(0.0, 1.92, 0.0)))
-		for ci: int in range(4):
-			var ang: float = float(ci) * PI * 0.5 + PI * 0.25
-			metal.add_box_centered(Vector3(0.02, 0.20, 0.02), C_IRON, Transform3D(Basis.IDENTITY, lp + Vector3(cos(ang) * 0.075, 1.77, sin(ang) * 0.075)))
-		glass_xforms.append(Transform3D(Basis.IDENTITY, lp + Vector3(0.0, 1.77, 0.0)))
-		halo_xforms.append(Transform3D(Basis.IDENTITY, lp + Vector3(0.0, 1.77, 0.0)))
+static func _add_emissive_cylinder(root: Node3D, node_name: String, radius: float, height: float, pos: Vector3, col: Color, energy: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = height
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = energy
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 
-	var glass_mat := StandardMaterial3D.new()
-	glass_mat.albedo_color = C_LANTERN_GLOW
-	glass_mat.emission_enabled = true
-	glass_mat.emission = C_LANTERN_GLOW
-	glass_mat.emission_energy_multiplier = 1.65
-	glass_mat.roughness = 0.3
-	_spawn_multimesh(root, "MM_Stage1LanternGlass", _build_lantern_glass_mesh(), glass_xforms, glass_mat, false)
 
+static func _add_omni_light(root: Node3D, node_name: String, pos: Vector3, col: Color, energy: float, radius: float) -> void:
+	var light := OmniLight3D.new()
+	light.name = node_name
+	light.light_color = col
+	light.light_energy = energy
+	light.omni_range = radius
+	light.shadow_enabled = false
+	light.position = pos
+	root.add_child(light)
+
+
+static func _add_glow_halos(root: Node3D, node_name: String, positions: Array[Transform3D], size: float, tint: Color) -> void:
+	if positions.is_empty():
+		return
 	var halo_quad := QuadMesh.new()
-	halo_quad.size = Vector2(0.82, 0.82)
+	halo_quad.size = Vector2(size, size)
 	var halo_mat := StandardMaterial3D.new()
 	halo_mat.albedo_texture = _get_halo_tex()
-	halo_mat.albedo_color = Color(1.0, 0.84, 0.50, 0.38)
+	halo_mat.albedo_color = tint
 	halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	halo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	halo_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_spawn_multimesh(root, "MM_Stage1LanternHalos", halo_quad, halo_xforms, halo_mat, false)
+	_spawn_multimesh(root, node_name, halo_quad, positions, halo_mat, false)
+
+
+static func _bezier3(p0: Vector3, p1: Vector3, p2: Vector3, t: float) -> Vector3:
+	var omt: float = 1.0 - t
+	return omt * omt * p0 + 2.0 * omt * t * p1 + t * t * p2
+
+
+static func _get_brick_tex(key: String, base: Color, mortar: Color) -> ImageTexture:
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var sz: int = 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(base)
+	var rows: int = 16
+	var rh: int = sz / rows
+	for j: int in range(rows):
+		var y: int = j * rh
+		img.fill_rect(Rect2i(0, y, sz, 1), mortar)
+		var x_off: int = 8 if (j % 2 == 1) else 0
+		for i: int in range(4):
+			var x: int = (i * 32 + x_off) % sz
+			img.fill_rect(Rect2i(x, y, 1, rh), mortar)
+			if (i * 7 + j * 3) % 5 == 0:
+				img.fill_rect(Rect2i(x + 1, y + 1, 31, rh - 1), base.darkened(0.10))
+			elif (i * 5 + j * 11) % 7 == 0:
+				img.fill_rect(Rect2i(x + 1, y + 1, 31, rh - 1), base.lightened(0.08))
+	img.generate_mipmaps()
+	_tex_cache[key] = ImageTexture.create_from_image(img)
+	return _tex_cache[key]
+
+
+static func _get_plaster_tex(key: String, base: Color, dark: Color, light: Color) -> ImageTexture:
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var sz: int = 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(base)
+	for k: int in range(34):
+		var px: int = (k * 37 + 11) % (sz - 14)
+		var py: int = (k * 61 + 23) % (sz - 10)
+		var pw: int = 6 + (k * 13) % 12
+		var ph: int = 3 + (k * 7) % 6
+		var col: Color = dark if (k % 3 == 0) else light
+		img.fill_rect(Rect2i(px, py, pw, ph), col)
+	for k: int in range(6):
+		var dx: int = 17 + k * 19
+		img.fill_rect(Rect2i(dx, 0, 1, 20 + (k * 9) % 18), dark)
+	img.generate_mipmaps()
+	_tex_cache[key] = ImageTexture.create_from_image(img)
+	return _tex_cache[key]
 
 
 static func _build_stage1_hero_cart(
@@ -397,12 +749,14 @@ static func _build_stage1_hero_cart(
 	var wheel_r: float = 0.38
 	var wheel_y: float = wheel_r
 	var wheel_x_basis := Basis(Vector3.BACK, PI * 0.5)
+	# Torus rings lie in the local XY plane, so rotate around Y to put the axle along X
+	var wheel_torus_basis := Basis(Vector3.UP, PI * 0.5)
 	for sd: float in [-1.0, 1.0]:
 		var wx: float = sd * (w_body * 0.5 + 0.05)
 		var wpos := Vector3(wx, wheel_y, 0.04)
 		# Outer brass/iron tire + wood rim
-		metal.add_torus(wheel_r, 0.032, 8, 16, TAU, C_WOOD_DARK, xf * Transform3D(wheel_x_basis, wpos))
-		metal.add_torus(wheel_r + 0.025, 0.015, 6, 16, TAU, C_IRON, xf * Transform3D(wheel_x_basis, wpos))
+		metal.add_torus(wheel_r, 0.032, 8, 16, TAU, C_WOOD_DARK, xf * Transform3D(wheel_torus_basis, wpos))
+		metal.add_torus(wheel_r + 0.025, 0.015, 6, 16, TAU, C_IRON, xf * Transform3D(wheel_torus_basis, wpos))
 		# Brass hub
 		metal.add_cylinder_centered(0.08, 0.08, 0.10, 10, C_BRASS, xf * Transform3D(wheel_x_basis, wpos))
 		# 8 wooden spokes
@@ -412,67 +766,6 @@ static func _build_stage1_hero_cart(
 		# Wooden push handles extending from sides
 		matte.add_box_centered(Vector3(0.32, 0.05, 0.05), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(sd * (w_body * 0.5 + 0.14), 0.90, -0.20)))
 		matte.add_cylinder_centered(0.032, 0.032, 0.16, 6, C_WOOD, xf * Transform3D(wheel_x_basis, Vector3(sd * (w_body * 0.5 + 0.28), 0.90, -0.20)))
-
-
-static func _build_stage1_umbrella(matte: LowPolyBuilder, metal: LowPolyBuilder, origin: Vector3, radius: float, height: float) -> void:
-	metal.add_cylinder_grounded(0.22, 0.26, 0.06, 8, C_IRON, Transform3D(Basis.IDENTITY, origin))
-	matte.add_cylinder_grounded(0.038, 0.045, height, 8, C_WOOD_DARK, Transform3D(Basis.IDENTITY, origin))
-	metal.add_sphere(0.05, 6, 4, C_BRASS, Vector3.ONE, Transform3D(Basis.IDENTITY, origin + Vector3(0.0, height + 0.08, 0.0)))
-	var top := origin + Vector3(0.0, height, 0.0)
-	var segs: int = 8
-	for i: int in range(segs):
-		var a0: float = TAU * float(i) / float(segs)
-		var a1: float = TAU * float(i + 1) / float(segs)
-		var p0 := top + Vector3(cos(a0) * radius, -0.28, sin(a0) * radius)
-		var p1 := top + Vector3(cos(a1) * radius, -0.28, sin(a1) * radius)
-		var col: Color = C_AWN_GREEN if (i % 2 == 0) else C_AWN_CREAM
-		matte.add_tri_double(top + Vector3(0.0, 0.06, 0.0), p1, p0, col)
-		var d0 := p0 + Vector3(0.0, -0.11, 0.0)
-		var d1 := p1 + Vector3(0.0, -0.11, 0.0)
-		matte.add_tri_double(p0, p1, d1, col)
-		matte.add_tri_double(p0, d1, d0, col)
-
-
-static func _build_stage1_tables_and_stools(matte: LowPolyBuilder, tables: Array) -> void:
-	for t_var in tables:
-		if not (t_var is Dictionary):
-			continue
-		var t: Dictionary = t_var
-		var c: Vector3 = t["center"]
-		var t_col: Color = t.get("color", C_MARBLE)
-		# Round cream cafe tabletop + dark pedestal base + ful bowls & plates on top
-		matte.add_cylinder_grounded(0.48, 0.48, 0.05, 14, t_col, Transform3D(Basis.IDENTITY, c + Vector3(0.0, 0.65, 0.0)))
-		matte.add_cylinder_grounded(0.055, 0.07, 0.65, 8, C_IRON, Transform3D(Basis.IDENTITY, c))
-		matte.add_cylinder_grounded(0.24, 0.28, 0.05, 10, C_IRON, Transform3D(Basis.IDENTITY, c))
-
-		# Ful bowl, flatbread & side plate on tabletop
-		matte.add_cylinder_grounded(0.12, 0.09, 0.03, 10, C_BOWL, Transform3D(Basis.IDENTITY, c + Vector3(-0.10, 0.70, 0.04)))
-		matte.add_cylinder_grounded(0.085, 0.07, 0.035, 10, C_FUL_BROWN, Transform3D(Basis.IDENTITY, c + Vector3(-0.10, 0.715, 0.04)))
-		matte.add_cylinder_grounded(0.10, 0.10, 0.025, 10, C_BREAD, Transform3D(Basis.IDENTITY, c + Vector3(0.12, 0.70, -0.05)))
-		matte.add_cylinder_grounded(0.07, 0.055, 0.025, 8, C_BOWL, Transform3D(Basis.IDENTITY, c + Vector3(-0.08, 0.70, -0.14)))
-
-		var stools: Array = t.get("stools", [])
-		var scols: Array = t.get("stool_colors", [])
-		for k: int in range(stools.size()):
-			var spos: Vector3 = stools[k]
-			var scol: Color = scols[k] if k < scols.size() else C_STOOL_RED
-			matte.add_cylinder_grounded(0.17, 0.155, 0.05, 10, scol, Transform3D(Basis.IDENTITY, spos + Vector3(0.0, 0.36, 0.0)))
-			matte.add_cylinder_grounded(0.155, 0.155, 0.025, 10, C_WOOD, Transform3D(Basis.IDENTITY, spos + Vector3(0.0, 0.335, 0.0)))
-			for lx: float in [-0.08, 0.08]:
-				for lz: float in [-0.08, 0.08]:
-					matte.add_cylinder_grounded(0.02, 0.024, 0.34, 6, C_WOOD_DARK, Transform3D(Basis.IDENTITY, spos + Vector3(lx, 0.0, lz)))
-
-
-static func _build_stage1_crate(matte: LowPolyBuilder, origin: Vector3) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, 0.08), origin)
-	matte.add_box_grounded(Vector3(0.56, 0.04, 0.40), C_WOOD_DARK, xf)
-	for sz: float in [-0.18, 0.18]:
-		matte.add_box_grounded(Vector3(0.56, 0.24, 0.04), C_WOOD, xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.04, sz)))
-	for sx: float in [-0.26, 0.26]:
-		matte.add_box_grounded(Vector3(0.04, 0.24, 0.40), C_WOOD, xf * Transform3D(Basis.IDENTITY, Vector3(sx, 0.04, 0.0)))
-	for cx: float in [-0.25, 0.25]:
-		for cz: float in [-0.17, 0.17]:
-			matte.add_box_grounded(Vector3(0.05, 0.28, 0.05), C_WOOD_DARK, xf * Transform3D(Basis.IDENTITY, Vector3(cx, 0.0, cz)))
 
 
 static func _build_stage1_ginger_cat(matte: LowPolyBuilder, origin: Vector3) -> void:

@@ -71,12 +71,14 @@ func set_compact_stage1(compact: bool) -> void:
 		_compact_stand_mesh.visible = compact
 	for i: int in range(_bread_meshes.size()):
 		var loaf := _bread_meshes[i]
-		var col := i / 6
-		var row := i % 6
+		var row := i / 6
+		var col := i % 6
 		if compact:
-			var lx := -0.08 if col == 0 else 0.08
-			loaf.position = Vector3(lx, 0.45 + float(row) * 0.055, 0.0)
-			loaf.scale = Vector3.ONE * 0.65
+			# Piled flatbreads on the wooden bread counter in front of the bakery shop
+			var lx := -0.55 + 0.22 * float(col)
+			var lz := 0.05 if row == 0 else -0.17
+			loaf.position = Vector3(lx, 0.63 + float(row) * 0.045, lz)
+			loaf.scale = Vector3.ONE * 0.8
 		else:
 			var lx := 0.38
 			var lz := 0.02 if col == 0 else 0.30
@@ -134,17 +136,19 @@ func _build_visuals() -> void:
 
 func _build_compact_bread_stand_mesh() -> ArrayMesh:
 	var st := LoopMeshes.begin_surface()
-	# Subtle low wooden stool + shallow bread basket tucked right beside the Stage 1 ful cart
+	# Stage 1 hara corner: wooden bread counter in front of the bakery shop doorway,
+	# piled with baladi flatbreads (the pooled loaves) where the player picks up bread
 	var walnut := Color("#5A3624")
-	for lx: float in [-0.15, 0.15]:
-		for lz: float in [-0.13, 0.13]:
-			LoopMeshes.add_box(st, Vector3(0.036, 0.40, 0.036), walnut, Vector3(lx, 0.20, lz))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.036, 0.34), LoopMeshes.COL_WOOD, Vector3(0.0, 0.40, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.36, 0.03, 0.30), LoopMeshes.COL_BREAD_EDGE, Vector3(0.0, 0.43, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, 0.15))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, -0.15))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(-0.18, 0.455, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(0.18, 0.455, 0.0))
+	var wood := Color("#7A563A")
+	# Counter base slab + side panels + front/back panels
+	LoopMeshes.add_box(st, Vector3(1.70, 0.10, 0.62), walnut, Vector3(0.0, 0.05, 0.0))
+	for lx: float in [-0.78, 0.78]:
+		LoopMeshes.add_box(st, Vector3(0.12, 0.44, 0.56), walnut, Vector3(lx, 0.27, 0.0))
+	LoopMeshes.add_box(st, Vector3(1.70, 0.40, 0.05), wood, Vector3(0.0, 0.27, 0.28))
+	LoopMeshes.add_box(st, Vector3(1.70, 0.40, 0.05), wood, Vector3(0.0, 0.27, -0.28))
+	# Thick countertop with a lighter worn top surface
+	LoopMeshes.add_box(st, Vector3(1.82, 0.06, 0.72), walnut, Vector3(0.0, 0.55, 0.0))
+	LoopMeshes.add_box(st, Vector3(1.74, 0.03, 0.64), Color("#8A6A48"), Vector3(0.0, 0.585, 0.0))
 	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 

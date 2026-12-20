@@ -222,10 +222,10 @@ func _apply_tier_ambient(tier: int) -> void:
 	if we != null and we.environment != null:
 		var base_col := Color(0.95, 0.86, 0.75, 1.0)
 		if tier == 1:
-			we.environment.ambient_light_color = Color(0.94, 0.84, 0.72, 1.0)
-			we.environment.ambient_light_sky_contribution = 0.55
-			we.environment.ambient_light_energy = 0.48
-			we.environment.tonemap_exposure = 0.82
+			we.environment.ambient_light_color = Color(0.93, 0.80, 0.66, 1.0)
+			we.environment.ambient_light_sky_contribution = 0.50
+			we.environment.ambient_light_energy = 0.42
+			we.environment.tonemap_exposure = 0.80
 		elif tier >= 5:
 			we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
 			we.environment.ambient_light_sky_contribution = 0.85
@@ -245,11 +245,11 @@ func _apply_tier_ambient(tier: int) -> void:
 	var sun := get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null:
 		if tier == 1:
-			sun.light_color = Color(1.0, 0.93, 0.80, 1.0)
-			sun.light_energy = 1.12
+			sun.light_color = Color(1.0, 0.90, 0.72, 1.0)
+			sun.light_energy = 1.30
 			sun.shadow_normal_bias = 0.35
 			sun.shadow_blur = 1.0
-			sun.directional_shadow_max_distance = 28.0
+			sun.directional_shadow_max_distance = 30.0
 		else:
 			sun.light_color = Color(1.0, 0.945098, 0.839216, 1.0)
 			sun.light_energy = BASE_SUN_ENERGY
@@ -1100,20 +1100,15 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	_add_collider(wc, "RightBoundCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(right_x_col, 3.0, mid_z))
 	_add_collider(wc, "FrontBoundCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, front_z_col))
 
-	# Core station colliders sized to compact Stage 1 cart & side stands
+	# Core station colliders sized to the hara corner cart, bakery counter & fry station
 	var cart_pos: Vector3 = layout["cart_pos"]
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
 	_add_collider(wc, "CartCollider", Vector3(1.90, 2.0, 1.00), Vector3(cart_pos.x, 1.0, cart_pos.z))
-	_add_collider(wc, "BakeryCollider", Vector3(0.48, 0.8, 0.44), Vector3(bakery_pos.x, 0.4, bakery_pos.z))
-	_add_collider(wc, "PanStandCollider", Vector3(0.48, 0.9, 0.48), Vector3(taameya_pos.x, 0.45, taameya_pos.z))
+	_add_collider(wc, "BakeryCollider", Vector3(1.85, 1.0, 0.75), Vector3(bakery_pos.x, 0.5, bakery_pos.z))
+	_add_collider(wc, "PanStandCollider", Vector3(1.55, 1.2, 0.80), Vector3(taameya_pos.x, 0.6, taameya_pos.z))
 
-	# Dynamic table colliders for Stage 1 cafe tables
-	var tables: Array = layout["tables"]
-	for i: int in range(tables.size()):
-		var t_dict: Dictionary = tables[i]
-		var tc: Vector3 = t_dict["center"]
-		_add_collider(wc, "TableCollider_%d" % i, Vector3(1.05, 1.2, 1.05), Vector3(tc.x, 0.6, tc.z))
+	# Stage 1 hara corner has no physical tables (customers eat standing) — no table colliders
 
 
 func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:

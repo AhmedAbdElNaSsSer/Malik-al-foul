@@ -185,18 +185,22 @@ static func get_layout(stage_num: int) -> Dictionary:
 
 
 static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
+	# Hara Shaabi corner (approved reference docs/design/env-redesign-final/stage1_hara_approved.jpg):
+	# bakery shop in the left building, narrow alley, ful cart in front of the alley,
+	# taameya frying station before the right building, closed ironing shop at far right.
+	# The queue stands at the cart; served customers eat STANDING on the sidewalk (no tables/stools).
 	var counter_slots: Array[Vector3] = [
-		Vector3(0.15, 0.0, 0.25),
-		Vector3(0.15, 0.0, 1.10),
-		Vector3(0.15, 0.0, 1.95),
+		Vector3(0.05, 0.0, 0.35),
+		Vector3(0.05, 0.0, 1.15),
+		Vector3(0.05, 0.0, 1.95),
 	]
 	# Order matches economy.json Stage 1 pads:
 	# [0] upgrade_bakery_speed, [1] upgrade_capacity, [2] upgrade_production_speed, [3] stage_1_transform
 	var pad_positions: Array[Vector3] = [
-		Vector3(2.25, 0.0, 2.95),
-		Vector3(-2.5, 0.0, 2.95),
-		Vector3(0.65, 0.0, 2.95),
-		Vector3(-0.9, 0.0, 2.95),
+		Vector3(2.7, 0.0, 3.05),
+		Vector3(-2.7, 0.0, 3.05),
+		Vector3(0.9, 0.0, 3.05),
+		Vector3(-0.9, 0.0, 3.05),
 	]
 	var tables: Array = _tables_for_tier_1()
 	var extra_stations: Dictionary = {
@@ -227,35 +231,36 @@ static func _get_stage_1_layout(s: int, signs: Dictionary) -> Dictionary:
 		"tier": 1,
 		"camera_use_ortho": true,
 		"camera_distance": 40.0,
-		"camera_ortho_size": 16.0,
+		"camera_ortho_size": 21.0,
 		"camera_elevation_deg": 54.0,
 		"camera_azimuth_deg": -10.0,
 		"camera_target_y": 0.0,
 		"camera_bias_xz": Vector2(0.25, -1.95),
-		"bounds_min_xz": Vector2(-3.6, -3.0),
-		"bounds_max_xz": Vector2(3.6, 3.4),
+		"bounds_min_xz": Vector2(-4.35, -2.75),
+		"bounds_max_xz": Vector2(4.35, 3.65),
 		"player_spawn": Vector3(-0.9, 0.0, 1.25),
-		"bakery_pos": Vector3(-2.05, 0.0, -1.45),
-		"bakery_standing": Vector3(-2.10, 0.0, -0.55),
+		"bakery_pos": Vector3(-2.55, 0.0, -2.92),
+		"bakery_standing": Vector3(-2.55, 0.0, -2.0),
 		"cart_pos": Vector3(-0.9, 0.0, -1.4),
 		"cook_spot": Vector3(-0.9, 0.0, -0.35),
 		"cart_compact_z": 1.05,
 		"cart_zone_spread": 0.65,
-		"taameya_pos": Vector3(0.15, 0.0, -1.45),
-		"taameya_standing": Vector3(0.25, 0.0, -0.55),
-		"trash_pos": Vector3(-3.15, 0.0, 0.85),
+		"taameya_pos": Vector3(1.5, 0.0, -2.35),
+		"taameya_standing": Vector3(1.5, 0.0, -1.45),
+		"trash_pos": Vector3(-4.0, 0.0, 2.9),
 		"counter_slots": counter_slots,
-		"counter_serve_spot": Vector3(-0.05, 0.0, 0.25),
+		"counter_serve_spot": Vector3(0.15, 0.0, 1.05),
 		"counter_serve_radius": 1.35,
-		"counter_yaw": -2.35,
-		"waiting_area_center": Vector3(0.15, 0.0, 1.10),
-		"table_approach": Vector3(1.15, 0.0, 0.85),
-		"table_wait_spot": Vector3(1.15, 0.0, 1.25),
+		"counter_yaw": -2.65,
+		"waiting_area_center": Vector3(0.05, 0.0, 1.15),
+		"table_approach": Vector3(0.4, 0.0, 0.9),
+		"table_wait_spot": Vector3(0.4, 0.0, 1.5),
+		"eat_standing": true,
 		"tables": tables,
 		"extra_stations": extra_stations,
 		"pad_positions": pad_positions,
-		"street_entry": Vector3(4.6, 0.0, 3.8),
-		"street_exit": Vector3(-4.6, 0.0, 3.8),
+		"street_entry": Vector3(4.8, 0.0, 3.9),
+		"street_exit": Vector3(-4.8, 0.0, 3.9),
 		"sign_cart": str(signs["cart"]),
 		"sign_street": str(signs["street"]),
 		"sign_sub": str(signs["sub"]),
@@ -423,39 +428,42 @@ static func _pads_for_stage(s: int, tier: int, spec: Dictionary) -> Array[Vector
 
 
 static func _tables_for_tier_1() -> Array:
-	var c0 := Vector3(2.0, 0.0, -0.3)
-	var c1 := Vector3(2.0, 0.0, 1.9)
+	# Stage 1 has NO physical tables or stools: these entries are STANDING eat spots
+	# on the sidewalk (layout "eat_standing" = true, customers eat standing and drop
+	# cash at their feet). Centres sit towards the street so every spot faces the cart.
+	var a := Vector3(-2.6, 0.0, 3.4)
+	var b := Vector3(2.9, 0.0, 3.3)
 	return [
 		{
-			"center": c0,
-			"color": C_TABLE_CREAM,
+			"center": a,
+			"color": Color.WHITE,
 			"is_vip": false,
 			"stools": [
-				c0 + Vector3(-0.35, 0.0, -0.56),
-				c0 + Vector3(-0.55, 0.0, 0.42),
-				c0 + Vector3(0.58, 0.0, 0.15),
+				a + Vector3(-0.75, 0.0, -3.1),
+				a + Vector3(0.0, 0.0, -2.35),
+				a + Vector3(0.75, 0.0, -3.1),
 			],
-			"stool_colors": [C_STOOL_BLUE, C_STOOL_RED, C_STOOL_BLUE],
+			"stool_colors": [],
 			"cash_spots": [
-				c0 + Vector3(-0.15, 0.72, -0.22),
-				c0 + Vector3(-0.20, 0.72, 0.18),
-				c0 + Vector3(0.22, 0.72, 0.08),
+				a + Vector3(-0.75, 0.05, -2.6),
+				a + Vector3(0.0, 0.05, -1.85),
+				a + Vector3(0.75, 0.05, -2.6),
 			],
 		},
 		{
-			"center": c1,
-			"color": C_TABLE_CREAM,
+			"center": b,
+			"color": Color.WHITE,
 			"is_vip": false,
 			"stools": [
-				c1 + Vector3(-0.55, 0.0, 0.12),
-				c1 + Vector3(0.52, 0.0, -0.30),
-				c1 + Vector3(0.15, 0.0, 0.50),
+				b + Vector3(-0.75, 0.0, -3.05),
+				b + Vector3(0.0, 0.0, -2.3),
+				b + Vector3(0.75, 0.0, -3.05),
 			],
-			"stool_colors": [C_STOOL_RED, C_STOOL_RED, C_STOOL_RED],
+			"stool_colors": [],
 			"cash_spots": [
-				c1 + Vector3(-0.20, 0.72, 0.05),
-				c1 + Vector3(0.18, 0.72, -0.14),
-				c1 + Vector3(0.06, 0.72, 0.20),
+				b + Vector3(-0.75, 0.05, -2.55),
+				b + Vector3(0.0, 0.05, -1.8),
+				b + Vector3(0.75, 0.05, -2.55),
 			],
 		},
 	]

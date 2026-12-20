@@ -51,6 +51,7 @@ var _bubble: Sprite3D
 var _char_type: String = "effendi"
 var _ordered_item: String = "sandwich"
 var _sit_offset_y: float = 0.0
+var _eat_standing: bool = false
 
 var _state: State = State.WALKING_TO_COUNTER
 var _queue_index: int = 0
@@ -247,6 +248,13 @@ func wait_for_free_stool(wait_pos: Vector3, approach_pos: Vector3 = Vector3(2.55
 	_update_bubble()
 
 
+func set_eat_standing(standing: bool) -> void:
+	# Stage 1 hara corner: no tables/stools — customers eat standing on the sidewalk.
+	_eat_standing = standing
+	if _eat_standing and _state == State.SITTING_EATING:
+		_set_standing_pose()
+
+
 func send_to_exit(exit_path: Array[Vector3]) -> void:
 	_set_standing_pose()
 	_set_held_item_visible(false)
@@ -378,7 +386,10 @@ func _physics_process(delta: float) -> void:
 				_state = State.SITTING_EATING
 				_eat_timer = get_effective_eat_duration()
 				_idle_phase = 0.0
-				_set_sitting_pose()
+				if _eat_standing:
+					_set_standing_pose()
+				else:
+					_set_sitting_pose()
 		State.WAITING_FOR_STOOL:
 			if _waypoint_idx < _waypoints.size():
 				_follow_waypoints(delta)
@@ -496,7 +507,10 @@ func _process_sitting_eating(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw, minf(1.0, delta * 12.0))
 	var rush_eat_rate := (1.0 / 0.75) if _is_rush_hour_active() else 1.0
 	_idle_phase += delta * rush_eat_rate
-	_body_pivot.position.y = SIT_HIP_Y + sin(_idle_phase * 5.0) * 0.012
+	if _eat_standing:
+		_body_pivot.position.y = STAND_HIP_Y + sin(_idle_phase * 2.4) * 0.008
+	else:
+		_body_pivot.position.y = SIT_HIP_Y + sin(_idle_phase * 5.0) * 0.012
 	_arm_r.rotation.x = -0.85 + sin(_idle_phase * 7.5) * 0.25
 	_arm_l.rotation.x = -0.60
 	if _held_item != null:

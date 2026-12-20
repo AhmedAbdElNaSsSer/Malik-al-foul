@@ -67,34 +67,40 @@ func _exit_tree() -> void:
 
 func set_compact_stage1(compact: bool) -> void:
 	if _qidra_root != null:
+		var q_body: Node = _qidra_root.get_node_or_null("QidraBody")
+		if q_body is Node3D:
+			(q_body as Node3D).visible = not compact
+		if _qidra_lid != null:
+			_qidra_lid.visible = not compact
 		if compact:
-			_qidra_root.position = Vector3(-0.48, 1.06, -0.22)
-			_qidra_root.scale = Vector3.ONE * 0.74
+			# Align steam puffs above the hero brass ful pot on the Stage 1 Hara cart
+			_qidra_root.position = Vector3(0.30, 0.98, -0.02)
+			_qidra_root.scale = Vector3.ONE * 0.82
 		else:
 			_qidra_root.position = Vector3(-0.70, 1.30, -0.22)
 			_qidra_root.scale = Vector3.ONE
 	if _bread_board_root != null:
 		if compact:
-			_bread_board_root.position = Vector3(-0.56, 1.06, 0.22)
-			_bread_board_root.scale = Vector3.ONE * 0.68
+			_bread_board_root.position = Vector3(-0.56, 1.02, 0.14)
+			_bread_board_root.scale = Vector3.ONE * 0.56
 		else:
 			_bread_board_root.position = Vector3(-1.02, 1.31, 0.30)
 			_bread_board_root.scale = Vector3.ONE
 	if _taameya_board_root != null:
 		if compact:
-			_taameya_board_root.position = Vector3(-0.02, 1.06, 0.22)
-			_taameya_board_root.scale = Vector3.ONE * 0.68
+			_taameya_board_root.position = Vector3(-0.18, 1.02, 0.24)
+			_taameya_board_root.scale = Vector3.ONE * 0.54
 		else:
 			_taameya_board_root.position = Vector3(-0.14, 1.31, 0.30)
 			_taameya_board_root.scale = Vector3.ONE
 	if _tray_root != null:
 		if compact:
-			_tray_root.position = Vector3(0.52, 1.06, 0.22)
-			_tray_root.scale = Vector3.ONE * 0.68
+			_tray_root.position = Vector3(0.45, 1.02, 0.26)
+			_tray_root.scale = Vector3.ONE * 0.56
 		else:
 			_tray_root.position = Vector3(0.74, 1.31, 0.28)
 			_tray_root.scale = Vector3.ONE
-	var r_scale := Vector3(0.80, 1.0, 0.80) if compact else Vector3.ONE
+	var r_scale := Vector3(0.72, 1.0, 0.72) if compact else Vector3.ONE
 	if _bread_ring != null:
 		_bread_ring.scale = r_scale
 	if _asm_ring != null:

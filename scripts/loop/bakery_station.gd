@@ -71,19 +71,22 @@ func set_compact_stage1(compact: bool) -> void:
 		_compact_stand_mesh.visible = compact
 	for i: int in range(_bread_meshes.size()):
 		var loaf := _bread_meshes[i]
-		var col := i / 6
-		var row := i % 6
 		if compact:
-			var lx := -0.08 if col == 0 else 0.08
-			loaf.position = Vector3(lx, 0.45 + float(row) * 0.055, 0.0)
-			loaf.scale = Vector3.ONE * 0.65
+			var pile: int = i % 4
+			var tier_row: int = i / 4
+			var px: float = -0.56 + float(pile) * 0.375
+			var pz: float = -0.04 if (pile % 2 == 0) else 0.06
+			loaf.position = Vector3(px, 0.85 + float(tier_row) * 0.055, pz)
+			loaf.scale = Vector3(0.95, 0.65, 0.95)
 		else:
+			var col := i / 6
+			var row := i % 6
 			var lx := 0.38
 			var lz := 0.02 if col == 0 else 0.30
 			loaf.position = Vector3(lx, 0.94 + float(row) * BREAD_LAYER_H, lz)
 			loaf.scale = Vector3.ONE
 	if _floor_ring != null:
-		_floor_ring.scale = Vector3(0.48, 1.0, 0.48) if compact else Vector3.ONE
+		_floor_ring.scale = Vector3(0.55, 1.0, 0.55) if compact else Vector3.ONE
 
 
 func _build_visuals() -> void:
@@ -134,17 +137,42 @@ func _build_visuals() -> void:
 
 func _build_compact_bread_stand_mesh() -> ArrayMesh:
 	var st := LoopMeshes.begin_surface()
-	# Subtle low wooden stool + shallow bread basket tucked right beside the Stage 1 ful cart
-	var walnut := Color("#5A3624")
-	for lx: float in [-0.15, 0.15]:
-		for lz: float in [-0.13, 0.13]:
-			LoopMeshes.add_box(st, Vector3(0.036, 0.40, 0.036), walnut, Vector3(lx, 0.20, lz))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.036, 0.34), LoopMeshes.COL_WOOD, Vector3(0.0, 0.40, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.36, 0.03, 0.30), LoopMeshes.COL_BREAD_EDGE, Vector3(0.0, 0.43, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, 0.15))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, -0.15))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(-0.18, 0.455, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(0.18, 0.455, 0.0))
+	# Stage 1 Hara Shaabi rustic wooden baladi bread counter in front of «فرن الحاج سيد»
+	var oak_dark := Color("#4B311F")
+	var oak_mid := Color("#6D482C")
+	var oak_top := Color("#8B5F3B")
+	var bread_base := Color("#D8A658")
+	var bread_top := Color("#E8C078")
+	var bread_crust := Color("#9A6830")
+
+	# Base plinth + main cabinet body
+	LoopMeshes.add_box(st, Vector3(1.66, 0.08, 0.66), oak_dark, Vector3(0.0, 0.04, 0.0))
+	LoopMeshes.add_box(st, Vector3(1.60, 0.62, 0.62), oak_mid, Vector3(0.0, 0.39, 0.0))
+	# Vertical wooden slats along front & back panels
+	for si: int in range(9):
+		var sx: float = lerpf(-0.74, 0.74, float(si) / 8.0)
+		LoopMeshes.add_box(st, Vector3(0.045, 0.60, 0.65), oak_dark, Vector3(sx, 0.39, 0.0))
+	# Side corner trim rails & upper molding
+	LoopMeshes.add_box(st, Vector3(1.68, 0.055, 0.68), oak_dark, Vector3(0.0, 0.68, 0.0))
+	# Thick wooden countertop
+	LoopMeshes.add_box(st, Vector3(1.76, 0.06, 0.74), oak_top, Vector3(0.0, 0.73, 0.0))
+	# Shallow wooden rim keeping loaves neat
+	LoopMeshes.add_box(st, Vector3(1.76, 0.04, 0.035), oak_dark, Vector3(0.0, 0.77, -0.35))
+
+	# Base piles of golden baladi flatbreads displayed across the wooden counter
+	var pile_xs: Array[float] = [-0.56, -0.185, 0.19, 0.565]
+	for pi: int in range(pile_xs.size()):
+		var px: float = pile_xs[pi]
+		var pz: float = -0.04 if (pi % 2 == 0) else 0.06
+		for layer: int in range(3):
+			var ly: float = 0.785 + float(layer) * 0.042
+			var rad: float = 0.175 - float(layer) * 0.008
+			LoopMeshes.add_cyl(st, rad, rad * 1.03, 0.036, 10, bread_base if layer < 2 else bread_top, Vector3(px, ly, pz))
+			LoopMeshes.add_cyl(st, rad * 0.68, rad * 0.74, 0.014, 8, bread_crust, Vector3(px + 0.01, ly + 0.020, pz - 0.01))
+		# Second smaller back row loaf behind each front stack
+		LoopMeshes.add_cyl(st, 0.155, 0.16, 0.038, 10, bread_top, Vector3(px, 0.785, -0.18 if pz > 0.0 else 0.18))
+		LoopMeshes.add_cyl(st, 0.145, 0.15, 0.034, 10, bread_base, Vector3(px, 0.823, -0.18 if pz > 0.0 else 0.18))
+
 	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 

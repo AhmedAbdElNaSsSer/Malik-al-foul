@@ -61,7 +61,7 @@ func _rebuild_pads(stage_num: int) -> void:
 
 		pad.position = pos
 		pad.rotation = Vector3.ZERO if stage_num == 1 else Vector3(0.0, deg_to_rad(8.0), 0.0)
-		pad.scale = Vector3(0.72, 1.0, 0.72) if stage_num == 1 else Vector3.ONE
+		pad.scale = Vector3(0.68, 1.0, 0.68) if stage_num == 1 else Vector3.ONE
 		pad.visible = true
 		pad.monitoring = true
 		pad.call("reconfigure", pid)

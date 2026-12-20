@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/pads/unlock_pad.gd" id="1_pad"]
 [ext_resource type="Shader" path="res://scripts/pads/unlock_pad.gdshader" id="2_shader"]
@@ -21,6 +21,16 @@ shader_parameter/unlocked_color = Color(0.85098, 0.780392, 0.603922, 1)
 shader_parameter/border_color = Color(0.180392, 0.478431, 0.454902, 1)
 shader_parameter/stripe_color = Color(0.721569, 0.25098, 0.184314, 1)
 
+[sub_resource type="PlaneMesh" id="PlaneMesh_chip"]
+resource_local_to_scene = true
+size = Vector2(1.12, 0.56)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_chip"]
+resource_local_to_scene = true
+transparency = 1
+shading_mode = 0
+texture_filter = 1
+
 [node name="UnlockPad" type="Area3D"]
 transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 0, 0, 0)
 collision_layer = 0
@@ -38,23 +48,34 @@ material_override = SubResource("ShaderMaterial_pad")
 cast_shadow = 0
 mesh = SubResource("PlaneMesh_pad")
 
-[node name="ChipLayer" type="CanvasLayer" parent="."]
-layer = 0
+[node name="ChipQuad" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+material_override = SubResource("StandardMaterial3D_chip")
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_chip")
 
-[node name="ChipRoot" type="VBoxContainer" parent="ChipLayer"]
+[node name="ChipViewport" type="SubViewport" parent="."]
+disable_3d = true
+transparent_bg = true
+handle_input_locally = false
+gui_disable_input = true
+size = Vector2i(220, 110)
+render_target_update_mode = 1
+
+[node name="ChipRoot" type="VBoxContainer" parent="ChipViewport"]
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
 theme_override_constants/separation = 0
 alignment = 1
 
-[node name="CostChip" type="PanelContainer" parent="ChipLayer/ChipRoot"]
+[node name="CostChip" type="PanelContainer" parent="ChipViewport/ChipRoot"]
 custom_minimum_size = Vector2(136, 60)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
 
-[node name="Margin" type="MarginContainer" parent="ChipLayer/ChipRoot/CostChip"]
+[node name="Margin" type="MarginContainer" parent="ChipViewport/ChipRoot/CostChip"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/margin_left = 15
@@ -62,33 +83,33 @@ theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 15
 theme_override_constants/margin_bottom = 8
 
-[node name="VBox" type="VBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin"]
+[node name="VBox" type="VBoxContainer" parent="ChipViewport/ChipRoot/CostChip/Margin"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 1
 alignment = 1
 
-[node name="HBox" type="HBoxContainer" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox"]
+[node name="HBox" type="HBoxContainer" parent="ChipViewport/ChipRoot/CostChip/Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="CoinIcon" type="Control" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox"]
+[node name="CoinIcon" type="Control" parent="ChipViewport/ChipRoot/CostChip/Margin/VBox/HBox"]
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("3_coin")
 
-[node name="CostLabel" type="Label" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox/HBox"]
+[node name="CostLabel" type="Label" parent="ChipViewport/ChipRoot/CostChip/Margin/VBox/HBox"]
 layout_mode = 2
 mouse_filter = 2
 text = "50"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="PadLabel" type="Label" parent="ChipLayer/ChipRoot/CostChip/Margin/VBox"]
+[node name="PadLabel" type="Label" parent="ChipViewport/ChipRoot/CostChip/Margin/VBox"]
 custom_minimum_size = Vector2(190, 0)
 layout_mode = 2
 size_flags_horizontal = 4

@@ -256,6 +256,18 @@ func send_to_exit(exit_path: Array[Vector3]) -> void:
 	_update_bubble()
 
 
+func complete_takeaway_and_exit(cash_pos: Vector3, exit_path: Array[Vector3]) -> void:
+	_record_service_in_game()
+	payment_dropped.emit(_pending_payment, cash_pos)
+	_stool_index = -1
+	_set_standing_pose()
+	_set_held_item_visible(true)
+	_waypoints = exit_path.duplicate()
+	_waypoint_idx = 0
+	_state = State.WALKING_OUT
+	_update_bubble()
+
+
 func get_state() -> State:
 	return _state
 

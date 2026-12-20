@@ -110,6 +110,8 @@ var _ceiling_fans: Array[MeshInstance3D] = []
 var _fan_rotor_mesh: ArrayMesh = null
 var _transform_tween: Tween = null
 var _sweep_quad: MeshInstance3D = null
+var _has_default_sun_xform: bool = false
+var _default_sun_xform: Transform3D = Transform3D.IDENTITY
 
 
 func _process(delta: float) -> void:
@@ -222,10 +224,10 @@ func _apply_tier_ambient(tier: int) -> void:
 	if we != null and we.environment != null:
 		var base_col := Color(0.95, 0.86, 0.75, 1.0)
 		if tier == 1:
-			we.environment.ambient_light_color = Color(0.94, 0.84, 0.72, 1.0)
-			we.environment.ambient_light_sky_contribution = 0.55
-			we.environment.ambient_light_energy = 0.48
-			we.environment.tonemap_exposure = 0.82
+			we.environment.ambient_light_color = Color(0.96, 0.87, 0.74, 1.0)
+			we.environment.ambient_light_sky_contribution = 0.50
+			we.environment.ambient_light_energy = 0.54
+			we.environment.tonemap_exposure = 0.92
 		elif tier >= 5:
 			we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
 			we.environment.ambient_light_sky_contribution = 0.85
@@ -244,13 +246,20 @@ func _apply_tier_ambient(tier: int) -> void:
 
 	var sun := get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null:
+		if not _has_default_sun_xform:
+			_default_sun_xform = sun.transform
+			_has_default_sun_xform = true
 		if tier == 1:
-			sun.light_color = Color(1.0, 0.93, 0.80, 1.0)
-			sun.light_energy = 1.12
+			# Warm morning Cairo sunlight from upper-left-front casting soft shadows to right/back-right
+			var sun_pos := Vector3(-9.0, 12.5, 6.0)
+			sun.transform = Transform3D(Basis.looking_at(-sun_pos.normalized(), Vector3.UP), sun_pos)
+			sun.light_color = Color(1.0, 0.925, 0.785, 1.0)
+			sun.light_energy = 1.26
 			sun.shadow_normal_bias = 0.35
-			sun.shadow_blur = 1.0
-			sun.directional_shadow_max_distance = 28.0
+			sun.shadow_blur = 1.35
+			sun.directional_shadow_max_distance = 34.0
 		else:
+			sun.transform = _default_sun_xform
 			sun.light_color = Color(1.0, 0.945098, 0.839216, 1.0)
 			sun.light_energy = BASE_SUN_ENERGY
 			sun.shadow_normal_bias = 1.0
@@ -1100,13 +1109,13 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	_add_collider(wc, "RightBoundCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(right_x_col, 3.0, mid_z))
 	_add_collider(wc, "FrontBoundCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, front_z_col))
 
-	# Core station colliders sized to compact Stage 1 cart & side stands
+	# Core station colliders sized to Stage 1 Hara Shaabi cart, wooden bread counter & taameya frying station
 	var cart_pos: Vector3 = layout["cart_pos"]
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
-	_add_collider(wc, "CartCollider", Vector3(1.90, 2.0, 1.00), Vector3(cart_pos.x, 1.0, cart_pos.z))
-	_add_collider(wc, "BakeryCollider", Vector3(0.48, 0.8, 0.44), Vector3(bakery_pos.x, 0.4, bakery_pos.z))
-	_add_collider(wc, "PanStandCollider", Vector3(0.48, 0.9, 0.48), Vector3(taameya_pos.x, 0.45, taameya_pos.z))
+	_add_collider(wc, "CartCollider", Vector3(1.92, 2.0, 1.02), Vector3(cart_pos.x, 1.0, cart_pos.z))
+	_add_collider(wc, "BakeryCollider", Vector3(1.78, 0.9, 0.78), Vector3(bakery_pos.x, 0.45, bakery_pos.z))
+	_add_collider(wc, "PanStandCollider", Vector3(1.26, 0.95, 1.02), Vector3(taameya_pos.x, 0.48, taameya_pos.z))
 
 	# Dynamic table colliders for Stage 1 cafe tables
 	var tables: Array = layout["tables"]

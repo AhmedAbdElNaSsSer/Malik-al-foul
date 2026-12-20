@@ -45,6 +45,7 @@ var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
 var _table_wait_spot: Vector3 = DEFAULT_TABLE_WAIT_SPOT
 var _table_approach: Vector3 = DEFAULT_TABLE_APPROACH
+var _cash_drop_spot: Vector3 = Vector3(-0.95, 0.04, 0.15)
 
 var _stage_num: int = 1
 var _active_pool_count: int = 3
@@ -231,6 +232,7 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_street_exit = layout.get("street_exit", DEFAULT_STREET_EXIT)
 	_table_approach = layout.get("table_approach", DEFAULT_TABLE_APPROACH)
 	_table_wait_spot = layout.get("table_wait_spot", DEFAULT_TABLE_WAIT_SPOT)
+	_cash_drop_spot = layout.get("cash_drop_spot", _counter_serve_spot + Vector3(0.0, 0.04, 0.0))
 
 	# Tables & stools
 	_rebuild_tables(layout)
@@ -250,11 +252,11 @@ func _rebuild_tables(layout: Dictionary) -> void:
 	_stool_occupants.clear()
 
 	var tables_data: Array = []
-	if layout.has("tables") and layout["tables"] is Array and not (layout["tables"] as Array).is_empty():
+	if layout.has("tables") and layout["tables"] is Array:
 		tables_data = layout["tables"]
 	else:
 		var table_count: int = int(layout.get("table_count", 1 if _stage_num <= 3 else (2 if _stage_num <= 5 else 3)))
-		tables_data = _default_tables_for_count(table_count)
+		tables_data = _default_tables_for_count(table_count) if table_count > 0 else []
 
 	for t_idx in tables_data.size():
 		var td: Variant = tables_data[t_idx]
@@ -325,7 +327,7 @@ func _reset_active_customers() -> void:
 	for i in _stool_occupants.size():
 		_stool_occupants[i] = null
 
-	var initial_active: int = mini(2, _active_pool_count)
+	var initial_active: int = mini(3 if _stage_num == 1 else 2, _active_pool_count)
 	for i in _pool.size():
 		var c := _pool[i]
 		if i < initial_active:
@@ -338,10 +340,13 @@ func _reset_active_customers() -> void:
 
 	for i in _active_customers.size():
 		var c := _active_customers[i]
-		if i == 0:
+		if _stage_num == 1:
+			var slot_idx: int = mini(i, _counter_slots.size() - 1)
+			_enqueue_customer(c, true, _counter_slots[slot_idx], i == 0)
+		elif i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
 		else:
-			var start_p: Vector3 = _street_entry if _stage_num == 1 else Vector3(3.2, 0.0, -0.4)
+			var start_p: Vector3 = Vector3(3.2, 0.0, -0.4)
 			_enqueue_customer(c, false, start_p, false)
 
 
@@ -415,7 +420,8 @@ func _pick_character_type(is_initial_front: bool) -> String:
 	if _stage_num == 1:
 		if is_initial_front:
 			return "effendi"
-		return "effendi" if _rng.randf() < 0.70 else "schoolkid"
+		var s1_choices: Array[String] = ["grandmother", "elderly_man", "effendi"]
+		return s1_choices[(_total_spawned_count - 1) % s1_choices.size()]
 
 	if _stage_num >= 9:
 		var vip_chance: float = 0.45 if _stage_num >= 10 else 0.35
@@ -515,6 +521,11 @@ func _on_customer_order_served(customer: Node3D, _amount: int) -> void:
 	if q_idx >= 0:
 		_counter_queue.remove_at(q_idx)
 		_refresh_counter_queue()
+
+	if _stool_positions.is_empty():
+		var jitter := Vector3(_rng.randf_range(-0.18, 0.18), 0.0, _rng.randf_range(-0.14, 0.14))
+		c.complete_takeaway_and_exit(_cash_drop_spot + jitter, [_street_exit])
+		return
 
 	var free_stool := _find_free_stool()
 	if free_stool >= 0:

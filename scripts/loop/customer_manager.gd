@@ -232,6 +232,9 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_table_approach = layout.get("table_approach", DEFAULT_TABLE_APPROACH)
 	_table_wait_spot = layout.get("table_wait_spot", DEFAULT_TABLE_WAIT_SPOT)
 
+	for c in _pool:
+		c.set_eat_standing(_stage_num == 1)
+
 	# Tables & stools
 	_rebuild_tables(layout)
 
@@ -325,7 +328,7 @@ func _reset_active_customers() -> void:
 	for i in _stool_occupants.size():
 		_stool_occupants[i] = null
 
-	var initial_active: int = mini(2, _active_pool_count)
+	var initial_active: int = mini(3 if _stage_num == 1 else 2, _active_pool_count)
 	for i in _pool.size():
 		var c := _pool[i]
 		if i < initial_active:
@@ -338,11 +341,13 @@ func _reset_active_customers() -> void:
 
 	for i in _active_customers.size():
 		var c := _active_customers[i]
-		if i == 0:
+		if _stage_num == 1:
+			var slot := mini(i, _counter_slots.size() - 1)
+			_enqueue_customer(c, true, _counter_slots[slot], i == 0)
+		elif i == 0:
 			_enqueue_customer(c, true, _counter_slots[0], true)
 		else:
-			var start_p: Vector3 = _street_entry if _stage_num == 1 else Vector3(3.2, 0.0, -0.4)
-			_enqueue_customer(c, false, start_p, false)
+			_enqueue_customer(c, false, Vector3(3.2, 0.0, -0.4), false)
 
 
 func get_front_customer() -> CustomerScript:
@@ -413,9 +418,9 @@ func _enqueue_customer(c: CustomerScript, immediate: bool, start_pos: Vector3, i
 
 func _pick_character_type(is_initial_front: bool) -> String:
 	if _stage_num == 1:
-		if is_initial_front:
-			return "effendi"
-		return "effendi" if _rng.randf() < 0.70 else "schoolkid"
+		# Queue reads as the hara corner: galabeya, headscarf, then a driver.
+		var cycle: Array[String] = ["elderly_man", "grandmother", "tuktuk_driver"]
+		return cycle[maxi(0, _total_spawned_count - 1) % cycle.size()]
 
 	if _stage_num >= 9:
 		var vip_chance: float = 0.45 if _stage_num >= 10 else 0.35
@@ -470,14 +475,7 @@ func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
 	if _stage_num == 1:
-		var t_idx := _stool_table_indices[stool_idx]
-		var pts: Array[Vector3] = [_table_approach]
-		if stool_pos.x > center.x + 0.15:
-			var pass_z: float = center.z + (0.95 if t_idx == 0 else -0.95)
-			pts.append(Vector3(center.x, 0.0, pass_z))
-		pts.append(stool_pos + out_dir * 0.55)
-		pts.append(stool_pos)
-		return pts
+		return [_table_approach, stool_pos]
 	return [_table_approach, stool_pos + out_dir * 0.75, stool_pos]
 
 
@@ -491,13 +489,7 @@ func _build_exit_path(stool_idx: int) -> Array[Vector3]:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
 	if _stage_num == 1:
-		var pts: Array[Vector3] = [stool_pos + out_dir * 0.55]
-		if stool_pos.x > center.x + 0.15:
-			pts.append(Vector3(3.15, 0.0, 3.65))
-		else:
-			pts.append(Vector3(1.15, 0.0, 3.65))
-		pts.append(_street_exit)
-		return pts
+		return [stool_pos, _table_approach, _street_exit]
 	return [stool_pos + out_dir * 0.85, _street_exit]
 
 

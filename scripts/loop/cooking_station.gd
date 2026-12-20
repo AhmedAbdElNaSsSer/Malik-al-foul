@@ -68,29 +68,30 @@ func _exit_tree() -> void:
 func set_compact_stage1(compact: bool) -> void:
 	if _qidra_root != null:
 		if compact:
-			_qidra_root.position = Vector3(-0.48, 1.06, -0.22)
-			_qidra_root.scale = Vector3.ONE * 0.74
+			# Big ful pot sitting on the hara cart counter.
+			_qidra_root.position = Vector3(0.02, 0.96, -0.04)
+			_qidra_root.scale = Vector3.ONE * 0.88
 		else:
 			_qidra_root.position = Vector3(-0.70, 1.30, -0.22)
 			_qidra_root.scale = Vector3.ONE
 	if _bread_board_root != null:
 		if compact:
-			_bread_board_root.position = Vector3(-0.56, 1.06, 0.22)
-			_bread_board_root.scale = Vector3.ONE * 0.68
+			_bread_board_root.position = Vector3(-0.46, 0.96, 0.26)
+			_bread_board_root.scale = Vector3.ONE * 0.5
 		else:
 			_bread_board_root.position = Vector3(-1.02, 1.31, 0.30)
 			_bread_board_root.scale = Vector3.ONE
 	if _taameya_board_root != null:
 		if compact:
-			_taameya_board_root.position = Vector3(-0.02, 1.06, 0.22)
-			_taameya_board_root.scale = Vector3.ONE * 0.68
+			_taameya_board_root.position = Vector3(0.08, 0.96, 0.30)
+			_taameya_board_root.scale = Vector3.ONE * 0.42
 		else:
 			_taameya_board_root.position = Vector3(-0.14, 1.31, 0.30)
 			_taameya_board_root.scale = Vector3.ONE
 	if _tray_root != null:
 		if compact:
-			_tray_root.position = Vector3(0.52, 1.06, 0.22)
-			_tray_root.scale = Vector3.ONE * 0.68
+			_tray_root.position = Vector3(0.50, 0.96, 0.24)
+			_tray_root.scale = Vector3.ONE * 0.48
 		else:
 			_tray_root.position = Vector3(0.74, 1.31, 0.28)
 			_tray_root.scale = Vector3.ONE

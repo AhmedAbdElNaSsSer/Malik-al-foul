@@ -64,6 +64,7 @@ var _walk_phase: float = 0.0
 var _idle_phase: float = 0.0
 var _bubble_base_y: float = 2.25
 var _target_yaw: float = -2.35
+var _eat_standing: bool = false
 
 var _waypoints: Array[Vector3] = []
 var _waypoint_idx: int = 0
@@ -136,6 +137,10 @@ func _build_rig() -> void:
 	_vip_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_vip_ring.visible = false
 	add_child(_vip_ring)
+
+
+func set_eat_standing(enabled: bool) -> void:
+	_eat_standing = enabled
 
 
 func set_character_type(char_type: String) -> void:
@@ -496,7 +501,10 @@ func _process_sitting_eating(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw, minf(1.0, delta * 12.0))
 	var rush_eat_rate := (1.0 / 0.75) if _is_rush_hour_active() else 1.0
 	_idle_phase += delta * rush_eat_rate
-	_body_pivot.position.y = SIT_HIP_Y + sin(_idle_phase * 5.0) * 0.012
+	if _eat_standing:
+		_body_pivot.position.y = STAND_HIP_Y + sin(_idle_phase * 2.4) * 0.008
+	else:
+		_body_pivot.position.y = SIT_HIP_Y + sin(_idle_phase * 5.0) * 0.012
 	_arm_r.rotation.x = -0.85 + sin(_idle_phase * 7.5) * 0.25
 	_arm_l.rotation.x = -0.60
 	if _held_item != null:
@@ -529,6 +537,11 @@ func _set_standing_pose() -> void:
 
 func _set_sitting_pose() -> void:
 	if _body_pivot == null:
+		return
+	if _eat_standing:
+		_set_standing_pose()
+		_arm_l.rotation.x = -0.65
+		_arm_r.rotation.x = -0.85
 		return
 	if _rig_root != null:
 		_rig_root.position.y = _sit_offset_y

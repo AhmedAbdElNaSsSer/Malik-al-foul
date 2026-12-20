@@ -74,9 +74,9 @@ func set_compact_stage1(compact: bool) -> void:
 		var col := i / 6
 		var row := i % 6
 		if compact:
-			var lx := -0.08 if col == 0 else 0.08
-			loaf.position = Vector3(lx, 0.45 + float(row) * 0.055, 0.0)
-			loaf.scale = Vector3.ONE * 0.65
+			var lx := -0.22 + float(col) * 0.44
+			loaf.position = Vector3(lx, 0.80 + float(row) * 0.05, 0.02)
+			loaf.scale = Vector3(0.9, 0.55, 0.9)
 		else:
 			var lx := 0.38
 			var lz := 0.02 if col == 0 else 0.30
@@ -134,17 +134,17 @@ func _build_visuals() -> void:
 
 func _build_compact_bread_stand_mesh() -> ArrayMesh:
 	var st := LoopMeshes.begin_surface()
-	# Subtle low wooden stool + shallow bread basket tucked right beside the Stage 1 ful cart
+	# Wooden baladi counter in front of the bakery doorway. The player takes bread from the top.
 	var walnut := Color("#5A3624")
-	for lx: float in [-0.15, 0.15]:
-		for lz: float in [-0.13, 0.13]:
-			LoopMeshes.add_box(st, Vector3(0.036, 0.40, 0.036), walnut, Vector3(lx, 0.20, lz))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.036, 0.34), LoopMeshes.COL_WOOD, Vector3(0.0, 0.40, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.36, 0.03, 0.30), LoopMeshes.COL_BREAD_EDGE, Vector3(0.0, 0.43, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, 0.15))
-	LoopMeshes.add_box(st, Vector3(0.38, 0.06, 0.03), LoopMeshes.COL_WOOD, Vector3(0.0, 0.455, -0.15))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(-0.18, 0.455, 0.0))
-	LoopMeshes.add_box(st, Vector3(0.03, 0.06, 0.32), LoopMeshes.COL_WOOD, Vector3(0.18, 0.455, 0.0))
+	var plank := Color("#8A5A38")
+	for lx: float in [-0.62, 0.62]:
+		for lz: float in [-0.24, 0.24]:
+			LoopMeshes.add_box(st, Vector3(0.08, 0.7, 0.08), walnut, Vector3(lx, 0.35, lz))
+	LoopMeshes.add_box(st, Vector3(1.5, 0.08, 0.64), plank, Vector3(0.0, 0.72, 0.0))
+	LoopMeshes.add_box(st, Vector3(1.46, 0.1, 0.08), walnut, Vector3(0.0, 0.4, 0.28))
+	LoopMeshes.add_box(st, Vector3(1.46, 0.1, 0.08), walnut, Vector3(0.0, 0.4, -0.28))
+	LoopMeshes.add_box(st, Vector3(0.08, 0.5, 0.56), walnut, Vector3(-0.7, 0.32, 0.0))
+	LoopMeshes.add_box(st, Vector3(0.08, 0.5, 0.56), walnut, Vector3(0.7, 0.32, 0.0))
 	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 

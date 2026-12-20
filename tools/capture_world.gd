@@ -90,6 +90,7 @@ func _process(_d: float) -> bool:
 	if _phase == 1:
 		_phase = 2
 		_report_tris(s)
+		_report_render_info()
 		_report_projection()
 		_shot("stage_%02d" % s)
 		return false
@@ -132,6 +133,13 @@ func _report_tris(s: int) -> void:
 		var mi2: MeshInstance3D = art.get_node_or_null(mesh_name) as MeshInstance3D
 		if mi2 != null:
 			print("AABB %s %s" % [mesh_name, str(mi2.get_aabb())])
+
+
+func _report_render_info() -> void:
+	var rid: RID = root.get_viewport().get_viewport_rid()
+	var prims: int = RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	var draws: int = RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	print("RENDER_INFO prims=%d draw_calls=%d viewport=%s" % [prims, draws, str(root.size)])
 
 
 func _report_projection() -> void:

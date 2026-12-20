@@ -110,6 +110,8 @@ var _ceiling_fans: Array[MeshInstance3D] = []
 var _fan_rotor_mesh: ArrayMesh = null
 var _transform_tween: Tween = null
 var _sweep_quad: MeshInstance3D = null
+var _base_sun_xform: Transform3D = Transform3D.IDENTITY
+var _base_sun_saved: bool = false
 
 
 func _process(delta: float) -> void:
@@ -244,13 +246,19 @@ func _apply_tier_ambient(tier: int) -> void:
 
 	var sun := get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null:
+		if not _base_sun_saved:
+			_base_sun_xform = sun.transform
+			_base_sun_saved = true
 		if tier == 1:
-			sun.light_color = Color(1.0, 0.93, 0.80, 1.0)
-			sun.light_energy = 1.12
-			sun.shadow_normal_bias = 0.35
-			sun.shadow_blur = 1.0
-			sun.directional_shadow_max_distance = 28.0
+			# Warm morning sun, soft shadows across the hara corner.
+			sun.rotation = Vector3(deg_to_rad(-50.0), deg_to_rad(-36.0), 0.0)
+			sun.light_color = Color(1.0, 0.90, 0.74, 1.0)
+			sun.light_energy = 1.18
+			sun.shadow_normal_bias = 0.4
+			sun.shadow_blur = 1.8
+			sun.directional_shadow_max_distance = 36.0
 		else:
+			sun.transform = _base_sun_xform
 			sun.light_color = Color(1.0, 0.945098, 0.839216, 1.0)
 			sun.light_energy = BASE_SUN_ENERGY
 			sun.shadow_normal_bias = 1.0
@@ -1089,31 +1097,24 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 	var mid_x: float = (bmin.x + bmax.x) * 0.5
 	var mid_z: float = (bmin.y + bmax.y) * 0.5
 
-	# Outer wall colliders keeping player inside Stage 1 checkered tile mat ([-3.6..3.6] x [-3.0..3.4])
-	var back_z_col: float = bmin.y - 0.60
-	var left_x_col: float = bmin.x - 0.55
-	var right_x_col: float = bmax.x + 0.55
-	var front_z_col: float = bmax.y + 0.75
+	# Hara corner bounds: building fronts, sidewalk edges, curb. No cafe tables.
+	var back_z_col: float = bmin.y - 1.15
+	var left_x_col: float = bmin.x - 0.45
+	var right_x_col: float = bmax.x + 0.40
+	var front_z_col: float = bmax.y + 0.45
 
-	_add_collider(wc, "BackWallCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, back_z_col))
-	_add_collider(wc, "LeftWallCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(left_x_col, 3.0, mid_z))
-	_add_collider(wc, "RightBoundCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(right_x_col, 3.0, mid_z))
-	_add_collider(wc, "FrontBoundCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, front_z_col))
+	_add_collider(wc, "BackWallCollider", Vector3(wall_span_x, 6.0, 0.7), Vector3(mid_x, 3.0, back_z_col))
+	_add_collider(wc, "LeftWallCollider", Vector3(0.6, 6.0, wall_span_z), Vector3(left_x_col, 3.0, mid_z))
+	_add_collider(wc, "RightBoundCollider", Vector3(0.6, 6.0, wall_span_z), Vector3(right_x_col, 3.0, mid_z))
+	_add_collider(wc, "FrontBoundCollider", Vector3(wall_span_x, 6.0, 0.55), Vector3(mid_x, 3.0, front_z_col))
 
-	# Core station colliders sized to compact Stage 1 cart & side stands
+	# Cart, bread counter, and taameya range. Sized to the hara props.
 	var cart_pos: Vector3 = layout["cart_pos"]
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
-	_add_collider(wc, "CartCollider", Vector3(1.90, 2.0, 1.00), Vector3(cart_pos.x, 1.0, cart_pos.z))
-	_add_collider(wc, "BakeryCollider", Vector3(0.48, 0.8, 0.44), Vector3(bakery_pos.x, 0.4, bakery_pos.z))
-	_add_collider(wc, "PanStandCollider", Vector3(0.48, 0.9, 0.48), Vector3(taameya_pos.x, 0.45, taameya_pos.z))
-
-	# Dynamic table colliders for Stage 1 cafe tables
-	var tables: Array = layout["tables"]
-	for i: int in range(tables.size()):
-		var t_dict: Dictionary = tables[i]
-		var tc: Vector3 = t_dict["center"]
-		_add_collider(wc, "TableCollider_%d" % i, Vector3(1.05, 1.2, 1.05), Vector3(tc.x, 0.6, tc.z))
+	_add_collider(wc, "CartCollider", Vector3(1.60, 2.0, 0.86), Vector3(cart_pos.x, 1.0, cart_pos.z))
+	_add_collider(wc, "BakeryCollider", Vector3(1.58, 0.95, 0.68), Vector3(bakery_pos.x, 0.48, bakery_pos.z))
+	_add_collider(wc, "PanStandCollider", Vector3(1.20, 1.05, 0.82), Vector3(taameya_pos.x, 0.52, taameya_pos.z))
 
 
 func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:

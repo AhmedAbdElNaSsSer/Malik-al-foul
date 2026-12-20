@@ -97,6 +97,7 @@ const FONT_TITLE_PATH := "res://assets/fonts/Lalezar-Regular.ttf"
 const FONT_LABEL_PATH := "res://assets/fonts/Cairo-VariableFont_slnt,wght.ttf"
 
 const BASE_SUN_ENERGY: float = 1.45
+const BASE_BACKGROUND_COLOR := Color(0.603922, 0.545098, 0.470588, 1)
 
 var _mat_matte: StandardMaterial3D
 var _mat_metal: StandardMaterial3D
@@ -110,6 +111,8 @@ var _ceiling_fans: Array[MeshInstance3D] = []
 var _fan_rotor_mesh: ArrayMesh = null
 var _transform_tween: Tween = null
 var _sweep_quad: MeshInstance3D = null
+var _sun_base_basis: Basis = Basis.IDENTITY
+var _sun_basis_saved: bool = false
 
 
 func _process(delta: float) -> void:
@@ -222,10 +225,12 @@ func _apply_tier_ambient(tier: int) -> void:
 	if we != null and we.environment != null:
 		var base_col := Color(0.95, 0.86, 0.75, 1.0)
 		if tier == 1:
-			we.environment.ambient_light_color = Color(0.94, 0.84, 0.72, 1.0)
-			we.environment.ambient_light_sky_contribution = 0.55
-			we.environment.ambient_light_energy = 0.48
-			we.environment.tonemap_exposure = 0.82
+			# Warm Cairo morning: amber ambient fill, soft background haze behind the rooftops.
+			we.environment.background_color = Color("#C9B08C")
+			we.environment.ambient_light_color = Color(1.0, 0.86, 0.68, 1.0)
+			we.environment.ambient_light_sky_contribution = 0.35
+			we.environment.ambient_light_energy = 0.62
+			we.environment.tonemap_exposure = 0.95
 		elif tier >= 5:
 			we.environment.ambient_light_color = base_col.lerp(Color("#FFC27A"), 0.35)
 			we.environment.ambient_light_sky_contribution = 0.85
@@ -241,16 +246,28 @@ func _apply_tier_ambient(tier: int) -> void:
 			we.environment.ambient_light_sky_contribution = 0.85
 			we.environment.ambient_light_energy = 0.85
 			we.environment.tonemap_exposure = 1.0
+		if tier != 1:
+			we.environment.background_color = BASE_BACKGROUND_COLOR
 
 	var sun := get_node_or_null("SunLight") as DirectionalLight3D
 	if sun != null:
+		if not _sun_basis_saved:
+			_sun_base_basis = sun.basis
+			_sun_basis_saved = true
+		var aim_sun: bool = not Engine.is_editor_hint()
 		if tier == 1:
-			sun.light_color = Color(1.0, 0.93, 0.80, 1.0)
-			sun.light_energy = 1.12
-			sun.shadow_normal_bias = 0.35
-			sun.shadow_blur = 1.0
-			sun.directional_shadow_max_distance = 28.0
+			# Low morning sun from behind the left building: shadows fall to the lower right of
+			# the screen and the right building's shop fronts catch the light.
+			if aim_sun:
+				sun.basis = Basis.looking_at(Vector3(0.78, -0.58, -0.24), Vector3.UP)
+			sun.light_color = Color(1.0, 0.87, 0.68, 1.0)
+			sun.light_energy = 1.35
+			sun.shadow_normal_bias = 0.6
+			sun.shadow_blur = 1.6
+			sun.directional_shadow_max_distance = 48.0
 		else:
+			if aim_sun:
+				sun.basis = _sun_base_basis
 			sun.light_color = Color(1.0, 0.945098, 0.839216, 1.0)
 			sun.light_energy = BASE_SUN_ENERGY
 			sun.shadow_normal_bias = 1.0
@@ -1081,39 +1098,29 @@ func _rebuild_world_collision(layout: Dictionary, _s: int) -> void:
 		_rebuild_tier_shop_collision(wc, layout)
 		return
 
-	var bmin: Vector2 = layout["bounds_min_xz"]
-	var bmax: Vector2 = layout["bounds_max_xz"]
+	# Stage 1 street corner: building fronts at x = -h and z = -h, curbs at x = +h and z = +h.
+	var h: float = StageLayoutsScript.S1_HALF
+	var bl: float = EnvTiersScript.S1_BLOCK_EDGE
+	_add_collider(wc, "LeftBlockCollider", Vector3(12.0, 6.0, h + bl), Vector3(-h - 6.0, 3.0, (bl - h) * 0.5))
+	_add_collider(wc, "BakeryFrontCollider", Vector3(0.6, 3.0, 2.8), Vector3(-h + 0.3, 1.5, 0.9))
+	_add_collider(wc, "RightBlockCollider", Vector3(h + bl, 6.0, 12.0), Vector3((bl - h) * 0.5, 3.0, -h - 6.0))
+	_add_collider(wc, "AlleyCollider", Vector3(4.7, 6.0, 4.7), Vector3(-5.65, 3.0, -5.65))
+	_add_collider(wc, "LeftStripCollider", Vector3(12.0, 6.0, 2.2), Vector3(-h - 6.2, 3.0, h - 0.6))
+	_add_collider(wc, "RightStripCollider", Vector3(2.2, 6.0, 12.0), Vector3(h - 0.6, 3.0, -h - 6.2))
+	_add_collider(wc, "LeftCurbCollider", Vector3(32.0, 6.0, 1.0), Vector3(0.0, 3.0, h + 0.65))
+	_add_collider(wc, "RightCurbCollider", Vector3(1.0, 6.0, 32.0), Vector3(h + 0.65, 3.0, 0.0))
 
-	var wall_span_x: float = (bmax.x - bmin.x) + 4.0
-	var wall_span_z: float = (bmax.y - bmin.y) + 4.0
-	var mid_x: float = (bmin.x + bmax.x) * 0.5
-	var mid_z: float = (bmin.y + bmax.y) * 0.5
-
-	# Outer wall colliders keeping player inside Stage 1 checkered tile mat ([-3.6..3.6] x [-3.0..3.4])
-	var back_z_col: float = bmin.y - 0.60
-	var left_x_col: float = bmin.x - 0.55
-	var right_x_col: float = bmax.x + 0.55
-	var front_z_col: float = bmax.y + 0.75
-
-	_add_collider(wc, "BackWallCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, back_z_col))
-	_add_collider(wc, "LeftWallCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(left_x_col, 3.0, mid_z))
-	_add_collider(wc, "RightBoundCollider", Vector3(1.0, 6.0, wall_span_z), Vector3(right_x_col, 3.0, mid_z))
-	_add_collider(wc, "FrontBoundCollider", Vector3(wall_span_x, 6.0, 1.0), Vector3(mid_x, 3.0, front_z_col))
-
-	# Core station colliders sized to compact Stage 1 cart & side stands
 	var cart_pos: Vector3 = layout["cart_pos"]
 	var bakery_pos: Vector3 = layout["bakery_pos"]
 	var taameya_pos: Vector3 = layout["taameya_pos"]
-	_add_collider(wc, "CartCollider", Vector3(1.90, 2.0, 1.00), Vector3(cart_pos.x, 1.0, cart_pos.z))
-	_add_collider(wc, "BakeryCollider", Vector3(0.48, 0.8, 0.44), Vector3(bakery_pos.x, 0.4, bakery_pos.z))
-	_add_collider(wc, "PanStandCollider", Vector3(0.48, 0.9, 0.48), Vector3(taameya_pos.x, 0.45, taameya_pos.z))
-
-	# Dynamic table colliders for Stage 1 cafe tables
-	var tables: Array = layout["tables"]
-	for i: int in range(tables.size()):
-		var t_dict: Dictionary = tables[i]
-		var tc: Vector3 = t_dict["center"]
-		_add_collider(wc, "TableCollider_%d" % i, Vector3(1.05, 1.2, 1.05), Vector3(tc.x, 0.6, tc.z))
+	var taameya_rot: float = float(layout.get("taameya_rot_y", 0.0))
+	_add_collider_yaw(wc, "CartCollider", Vector3(2.1, 2.0, 1.05), Vector3(cart_pos.x, 1.0, cart_pos.z), float(layout.get("cart_rot_y", 0.0)))
+	_add_collider_yaw(wc, "BakeryCollider", Vector3(2.0, 1.0, 0.8), Vector3(bakery_pos.x, 0.5, bakery_pos.z), float(layout.get("bakery_rot_y", 0.0)))
+	# Frying range plus the cook standing behind it
+	var fry_back := Basis(Vector3.UP, taameya_rot) * Vector3(0.0, 0.0, -0.32)
+	_add_collider_yaw(wc, "PanStandCollider", Vector3(1.5, 1.2, 1.6), Vector3(taameya_pos.x + fry_back.x, 0.6, taameya_pos.z + fry_back.z), taameya_rot)
+	var lamp: Vector3 = EnvTiersScript.S1_STREETLAMP_POS
+	_add_collider(wc, "StreetlampCollider", Vector3(0.36, 3.0, 0.36), Vector3(lamp.x, 1.5, lamp.z))
 
 
 func _rebuild_tier_shop_collision(wc: StaticBody3D, layout: Dictionary) -> void:
@@ -1220,7 +1227,7 @@ func _add_striped_umbrella(matte: LowPolyBuilder, metal: LowPolyBuilder, origin:
 		matte.add_tri_double(p0, d1, d0, col)
 
 
-func _add_collider(parent: StaticBody3D, col_name: String, box_size: Vector3, pos: Vector3) -> void:
+func _add_collider(parent: StaticBody3D, col_name: String, box_size: Vector3, pos: Vector3) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
 	cs.name = col_name
 	var box := BoxShape3D.new()
@@ -1228,6 +1235,11 @@ func _add_collider(parent: StaticBody3D, col_name: String, box_size: Vector3, po
 	cs.shape = box
 	cs.position = pos
 	parent.add_child(cs)
+	return cs
+
+
+func _add_collider_yaw(parent: StaticBody3D, col_name: String, box_size: Vector3, pos: Vector3, yaw: float) -> void:
+	_add_collider(parent, col_name, box_size, pos).rotation.y = yaw
 
 
 # ==============================================================================

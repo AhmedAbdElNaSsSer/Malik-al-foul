@@ -51,6 +51,8 @@ var _bubble: Sprite3D
 var _char_type: String = "effendi"
 var _ordered_item: String = "sandwich"
 var _sit_offset_y: float = 0.0
+## Stages without seating (Stage 1 street corner): the customer eats standing at its spot.
+var _eat_standing: bool = false
 
 var _state: State = State.WALKING_TO_COUNTER
 var _queue_index: int = 0
@@ -492,11 +494,16 @@ func _apply_served_count(removed: int) -> void:
 		order_served.emit(self, _pending_payment)
 
 
+func set_eat_standing(standing: bool) -> void:
+	_eat_standing = standing
+
+
 func _process_sitting_eating(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw, minf(1.0, delta * 12.0))
 	var rush_eat_rate := (1.0 / 0.75) if _is_rush_hour_active() else 1.0
 	_idle_phase += delta * rush_eat_rate
-	_body_pivot.position.y = SIT_HIP_Y + sin(_idle_phase * 5.0) * 0.012
+	var hip_y: float = STAND_HIP_Y if _eat_standing else SIT_HIP_Y
+	_body_pivot.position.y = hip_y + sin(_idle_phase * 5.0) * 0.012
 	_arm_r.rotation.x = -0.85 + sin(_idle_phase * 7.5) * 0.25
 	_arm_l.rotation.x = -0.60
 	if _held_item != null:
@@ -529,6 +536,11 @@ func _set_standing_pose() -> void:
 
 func _set_sitting_pose() -> void:
 	if _body_pivot == null:
+		return
+	if _eat_standing:
+		_set_standing_pose()
+		_arm_l.rotation.x = -0.60
+		_arm_r.rotation.x = -0.80
 		return
 	if _rig_root != null:
 		_rig_root.position.y = _sit_offset_y

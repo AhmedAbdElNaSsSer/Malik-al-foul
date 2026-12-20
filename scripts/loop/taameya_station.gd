@@ -8,6 +8,8 @@ const LoopMeshes := preload("res://scripts/loop/loop_meshes.gd")
 @export var side_pickup_radius: float = 1.30
 @export var standing_offset: Vector3 = Vector3(0.15, -0.12, 1.35)
 
+const COMPACT_OIL_Y: float = 0.96
+
 var _standing_marker: Marker3D
 var _floor_ring: MeshInstance3D
 var _sizzle_batch: MeshInstance3D
@@ -59,8 +61,8 @@ func set_compact_stage1(compact: bool) -> void:
 	if _compact_stand != null:
 		_compact_stand.visible = compact
 	if _sizzle_batch != null:
-		_sizzle_batch.position.y = 0.78 if compact else 1.00
-		_sizzle_batch.scale = Vector3.ONE * (0.65 if compact else 1.0)
+		_sizzle_batch.position = Vector3(-0.08, COMPACT_OIL_Y, 0.0) if compact else Vector3(0.0, 1.00, 0.05)
+		_sizzle_batch.scale = Vector3.ONE * (0.75 if compact else 1.0)
 	if _floor_ring != null:
 		_floor_ring.scale = Vector3(0.48, 1.0, 0.48) if compact else Vector3.ONE
 
@@ -95,17 +97,38 @@ func _build_visuals() -> void:
 
 func _build_compact_stand_mesh() -> ArrayMesh:
 	var st := LoopMeshes.begin_surface()
-	# Small round brass frying pan stand tucked right beside the Stage 1 cart
-	var walnut := Color("#5A3624")
-	var brass := Color("#B89452")
-	var brass_dark := Color("#8C6E3A")
-	for i: int in range(3):
-		var a: float = float(i) * TAU / 3.0 + 0.3
-		LoopMeshes.add_box(st, Vector3(0.032, 0.68, 0.032), walnut, Vector3(cos(a) * 0.14, 0.34, sin(a) * 0.14))
-	LoopMeshes.add_cyl(st, 0.16, 0.16, 0.025, 10, brass_dark, Vector3(0.0, 0.32, 0.0))
-	LoopMeshes.add_cyl(st, 0.24, 0.20, 0.07, 12, brass, Vector3(0.0, 0.71, 0.0))
-	LoopMeshes.add_cyl(st, 0.20, 0.18, 0.04, 12, LoopMeshes.COL_STEEL_DARK, Vector3(0.0, 0.76, 0.0))
-	LoopMeshes.add_cyl(st, 0.16, 0.16, 0.018, 10, Color("#5A3A18"), Vector3(0.0, 0.775, 0.0))
+	# Stage 1 street frying station: dark steel range, big black pan of hot oil, side draining tray.
+	var steel := Color("#46494C")
+	var steel_dark := Color("#2C2E30")
+	var steel_edge := Color("#6A6E71")
+	var pan_black := Color("#1E1E20")
+	var oil := Color("#B59A2E")
+	var range_h: float = 0.76
+	LoopMeshes.add_box(st, Vector3(1.40, range_h - 0.10, 0.86), steel, Vector3(0.0, 0.10 + (range_h - 0.10) * 0.5, 0.0))
+	LoopMeshes.add_box(st, Vector3(1.44, 0.05, 0.90), steel_edge, Vector3(0.0, range_h, 0.0))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			LoopMeshes.add_box(st, Vector3(0.07, 0.12, 0.07), steel_dark, Vector3(sx * 0.64, 0.06, sz * 0.38))
+	# Front panel: two oven doors with handles and burner knobs
+	for dx: float in [-0.34, 0.34]:
+		LoopMeshes.add_box(st, Vector3(0.60, 0.40, 0.02), steel_dark, Vector3(dx, 0.38, 0.435))
+		LoopMeshes.add_box(st, Vector3(0.36, 0.03, 0.03), steel_edge, Vector3(dx, 0.54, 0.45))
+	for kx: float in [-0.5, -0.3, 0.3, 0.5]:
+		LoopMeshes.add_cyl(st, 0.025, 0.025, 0.03, 6, steel_edge, Vector3(kx, 0.66, 0.45), Vector3(PI * 0.5, 0.0, 0.0))
+	# Big frying pan centred on the range with golden oil and frying patties
+	LoopMeshes.add_cyl(st, 0.12, 0.14, 0.06, 8, steel_dark, Vector3(-0.08, range_h + 0.05, 0.0))
+	LoopMeshes.add_cyl(st, 0.50, 0.40, 0.14, 16, pan_black, Vector3(-0.08, range_h + 0.15, 0.0))
+	LoopMeshes.add_cyl(st, 0.46, 0.46, 0.02, 16, oil, Vector3(-0.08, range_h + 0.215, 0.0))
+	LoopMeshes.add_box(st, Vector3(0.30, 0.04, 0.05), pan_black, Vector3(0.52, range_h + 0.2, 0.0))
+	var patties: Array[Vector2] = [
+		Vector2(-0.30, -0.12), Vector2(-0.12, -0.24), Vector2(0.08, -0.16), Vector2(0.18, 0.04),
+		Vector2(0.02, 0.20), Vector2(-0.20, 0.18), Vector2(-0.34, 0.06), Vector2(-0.08, 0.0),
+	]
+	for pp: Vector2 in patties:
+		LoopMeshes.add_cyl(st, 0.065, 0.07, 0.04, 7, LoopMeshes.COL_TAAMEYA_CRUST, Vector3(-0.08 + pp.x, range_h + 0.235, pp.y))
+	# Draining tray on the back-left corner
+	LoopMeshes.add_box(st, Vector3(0.40, 0.14, 0.34), pan_black, Vector3(-0.46, range_h + 0.07, -0.24))
+	LoopMeshes.add_box(st, Vector3(0.34, 0.02, 0.28), steel_edge, Vector3(-0.46, range_h + 0.13, -0.24))
 	return LoopMeshes.finish_surface(st, LoopMeshes.get_matte_material())
 
 
@@ -135,7 +158,7 @@ func _physics_process(delta: float) -> void:
 func _update_sizzle_fx(delta: float) -> void:
 	if _sizzle_batch == null:
 		return
-	var base_y: float = 0.78 if _compact_mode else 1.00
+	var base_y: float = COMPACT_OIL_Y if _compact_mode else 1.00
 	if _active:
 		_sizzle_phase += delta * 14.0
 		_sizzle_batch.position.y = base_y + 0.02 + absf(sin(_sizzle_phase)) * 0.06

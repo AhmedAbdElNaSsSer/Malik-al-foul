@@ -20,7 +20,9 @@ const TAAMEYA_LAYER_H: float = 0.09
 @export var transfer_interval: float = 0.12
 
 var _qidra_root: Node3D
+var _qidra_body: MeshInstance3D
 var _qidra_lid: MeshInstance3D
+var _brass_mat: StandardMaterial3D
 var _bread_board_root: Node3D
 var _taameya_board_root: Node3D
 var _tray_root: Node3D
@@ -68,29 +70,35 @@ func _exit_tree() -> void:
 func set_compact_stage1(compact: bool) -> void:
 	if _qidra_root != null:
 		if compact:
-			_qidra_root.position = Vector3(-0.48, 1.06, -0.22)
-			_qidra_root.scale = Vector3.ONE * 0.74
+			# Big squat brass ful pot in the middle of the Stage 1 cart top.
+			_qidra_root.position = Vector3(0.0, 1.06, -0.18)
+			_qidra_root.scale = Vector3(0.78, 0.58, 0.78)
 		else:
 			_qidra_root.position = Vector3(-0.70, 1.30, -0.22)
 			_qidra_root.scale = Vector3.ONE
+	var pot_mat: Material = _get_brass_material() if compact else null
+	if _qidra_body != null:
+		_qidra_body.material_override = pot_mat
+	if _qidra_lid != null:
+		_qidra_lid.material_override = pot_mat
 	if _bread_board_root != null:
 		if compact:
-			_bread_board_root.position = Vector3(-0.56, 1.06, 0.22)
-			_bread_board_root.scale = Vector3.ONE * 0.68
+			_bread_board_root.position = Vector3(-0.62, 1.06, 0.20)
+			_bread_board_root.scale = Vector3.ONE * 0.6
 		else:
 			_bread_board_root.position = Vector3(-1.02, 1.31, 0.30)
 			_bread_board_root.scale = Vector3.ONE
 	if _taameya_board_root != null:
 		if compact:
-			_taameya_board_root.position = Vector3(-0.02, 1.06, 0.22)
-			_taameya_board_root.scale = Vector3.ONE * 0.68
+			_taameya_board_root.position = Vector3(-0.62, 1.06, -0.25)
+			_taameya_board_root.scale = Vector3.ONE * 0.6
 		else:
 			_taameya_board_root.position = Vector3(-0.14, 1.31, 0.30)
 			_taameya_board_root.scale = Vector3.ONE
 	if _tray_root != null:
 		if compact:
-			_tray_root.position = Vector3(0.52, 1.06, 0.22)
-			_tray_root.scale = Vector3.ONE * 0.68
+			_tray_root.position = Vector3(0.62, 1.06, 0.0)
+			_tray_root.scale = Vector3.ONE * 0.6
 		else:
 			_tray_root.position = Vector3(0.74, 1.31, 0.28)
 			_tray_root.scale = Vector3.ONE
@@ -202,10 +210,10 @@ func _build_visuals() -> void:
 	_qidra_root.position = Vector3(-0.70, 1.30, -0.22)
 	add_child(_qidra_root)
 
-	var body := MeshInstance3D.new()
-	body.name = "QidraBody"
-	body.mesh = LoopMeshes.build_qidra_body_mesh(0.95)
-	_qidra_root.add_child(body)
+	_qidra_body = MeshInstance3D.new()
+	_qidra_body.name = "QidraBody"
+	_qidra_body.mesh = LoopMeshes.build_qidra_body_mesh(0.95)
+	_qidra_root.add_child(_qidra_body)
 
 	_qidra_lid = MeshInstance3D.new()
 	_qidra_lid.name = "QidraLid"
@@ -600,6 +608,15 @@ func _get_max_tray() -> int:
 		if val != null:
 			return maxi(1, int(val))
 	return MAX_TRAY_SANDWICHES
+
+
+func _get_brass_material() -> StandardMaterial3D:
+	if _brass_mat == null:
+		_brass_mat = StandardMaterial3D.new()
+		_brass_mat.albedo_color = Color("#C9A04A")
+		_brass_mat.metallic = 0.55
+		_brass_mat.roughness = 0.32
+	return _brass_mat
 
 
 static func _dist_xz_sq(a: Vector3, b: Vector3) -> float:

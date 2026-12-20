@@ -45,6 +45,8 @@ var _street_entry: Vector3 = DEFAULT_STREET_ENTRY
 var _street_exit: Vector3 = DEFAULT_STREET_EXIT
 var _table_wait_spot: Vector3 = DEFAULT_TABLE_WAIT_SPOT
 var _table_approach: Vector3 = DEFAULT_TABLE_APPROACH
+var _eat_standing: bool = false
+var _exit_waypoint: Vector3 = DEFAULT_STREET_EXIT
 
 var _stage_num: int = 1
 var _active_pool_count: int = 3
@@ -231,6 +233,10 @@ func configure_for_stage(stage_num: int, layout: Dictionary = {}) -> void:
 	_street_exit = layout.get("street_exit", DEFAULT_STREET_EXIT)
 	_table_approach = layout.get("table_approach", DEFAULT_TABLE_APPROACH)
 	_table_wait_spot = layout.get("table_wait_spot", DEFAULT_TABLE_WAIT_SPOT)
+	_eat_standing = bool(layout.get("eat_standing", false))
+	_exit_waypoint = layout.get("exit_waypoint", _street_exit)
+	for c in _pool:
+		c.set_eat_standing(_eat_standing)
 
 	# Tables & stools
 	_rebuild_tables(layout)
@@ -415,7 +421,8 @@ func _pick_character_type(is_initial_front: bool) -> String:
 	if _stage_num == 1:
 		if is_initial_front:
 			return "effendi"
-		return "effendi" if _rng.randf() < 0.70 else "schoolkid"
+		var hara_crowd: Array[String] = ["effendi", "effendi", "grandmother", "tuktuk_driver", "elderly_man", "schoolkid"]
+		return hara_crowd[_rng.randi_range(0, hara_crowd.size() - 1)]
 
 	if _stage_num >= 9:
 		var vip_chance: float = 0.45 if _stage_num >= 10 else 0.35
@@ -469,15 +476,8 @@ func _build_path_to_stool(stool_idx: int) -> Array[Vector3]:
 	if out_dir.length_squared() < 0.01:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
-	if _stage_num == 1:
-		var t_idx := _stool_table_indices[stool_idx]
-		var pts: Array[Vector3] = [_table_approach]
-		if stool_pos.x > center.x + 0.15:
-			var pass_z: float = center.z + (0.95 if t_idx == 0 else -0.95)
-			pts.append(Vector3(center.x, 0.0, pass_z))
-		pts.append(stool_pos + out_dir * 0.55)
-		pts.append(stool_pos)
-		return pts
+	if _eat_standing:
+		return [_table_approach, stool_pos]
 	return [_table_approach, stool_pos + out_dir * 0.75, stool_pos]
 
 
@@ -490,14 +490,8 @@ func _build_exit_path(stool_idx: int) -> Array[Vector3]:
 	if out_dir.length_squared() < 0.01:
 		out_dir = Vector3(0.0, 0.0, 1.0)
 	out_dir = out_dir.normalized()
-	if _stage_num == 1:
-		var pts: Array[Vector3] = [stool_pos + out_dir * 0.55]
-		if stool_pos.x > center.x + 0.15:
-			pts.append(Vector3(3.15, 0.0, 3.65))
-		else:
-			pts.append(Vector3(1.15, 0.0, 3.65))
-		pts.append(_street_exit)
-		return pts
+	if _eat_standing:
+		return [_exit_waypoint, _street_exit]
 	return [stool_pos + out_dir * 0.85, _street_exit]
 
 
